@@ -6,6 +6,7 @@
  * BUNDLES
  *   committees-world   CW1–CW6   commit COM-WORLD (people, committees, terms, meetings, ballot, sign-in personas)
  *   ballot-sealing     BS1–BS8   the Votes row filter, CloseBallot/BallotProgress as the personas, the entity registrations
+ *   organization-scope OS1–OS5   the Committees Organization Manager/Viewer roles and their row filters (no COM-WORLD)
  *
  * COM-WORLD COMMITS. Re-run to refresh relative dates. ballot-sealing creates its own motions and ballots and removes them.
  */
@@ -21,9 +22,11 @@ LoadCommitteesServer();
 
 import './checks/world.checks.js';
 import './checks/ballot-sealing.checks.js';
+import './checks/organization-scope.checks.js';
 
 export { CommitteesWorldChecks } from './checks/world.checks.js';
 export { BallotSealingChecks } from './checks/ballot-sealing.checks.js';
+export { OrganizationScopeChecks } from './checks/organization-scope.checks.js';
 export * from './fixture.js';
 export * from './world/world.js';
 export * from './world/load-world.js';

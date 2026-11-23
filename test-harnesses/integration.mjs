@@ -4,15 +4,23 @@
  *   node test-harnesses/integration.mjs
  *   node test-harnesses/integration.mjs committees-world
  *   node test-harnesses/integration.mjs ballot-sealing
+ *   node test-harnesses/integration.mjs organization-scope
  *
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
  */
-import sql from 'mssql';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { loadEnvFrom } from './load-env.mjs';
+
+// The pool must come from the same mssql the data provider uses: a second copy (this repo's own devDependency
+// can resolve to another major in a linked workspace) fails every parameterized query with
+// "type.generateTypeInfo is not a function".
+const providerRequire = createRequire(createRequire(import.meta.url).resolve('@memberjunction/sqlserver-dataprovider'));
+const { default: sql } = await import(pathToFileURL(providerRequire.resolve('mssql')).href);
 
 loadEnvFrom(import.meta.url);
 
-const ALL_BUNDLES = ['committees-world', 'ballot-sealing'];
+const ALL_BUNDLES = ['committees-world', 'ballot-sealing', 'organization-scope'];
 
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith('-'));

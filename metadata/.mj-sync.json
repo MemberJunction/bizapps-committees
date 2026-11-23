@@ -17,6 +17,7 @@
     "credential-types",
     "committee-types",
     "roles",
+    "security-roles",
     "artifact-types",
     "file-storage-providers",
     "prompts",

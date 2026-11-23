@@ -1,4 +1,5 @@
 import { IsValidUUID, UUIDSet, UUIDsEqual } from '@memberjunction/global';
+import type { CreateCommitteeInput } from '@mj-biz-apps/committees-core';
 
 /** An ID and display name, as the dialog's dropdowns list them. */
 export interface CommitteeLookupOption {
@@ -9,6 +10,16 @@ export interface CommitteeLookupOption {
 /** A committee as the parent-committee dropdown reads it. */
 export interface CommitteeParentCandidate extends CommitteeLookupOption {
     OrganizationID: string | null;
+}
+
+/** The fields of a new committee the dialog sends to `Committees.CreateCommittee`. */
+export interface CommitteeCreateFields {
+    Name: string | null;
+    TypeID: string | null;
+    Description: string | null;
+    MissionStatement: string | null;
+    ParentCommitteeID: string | null;
+    IsPublic: boolean;
 }
 
 /**
@@ -86,6 +97,39 @@ export class CommitteeEditOptions {
         if (!name?.trim()) return 'Committee name is required.';
         if (!CommitteeEditOptions.IsOfferedType(offered, typeID)) return 'Choose a committee type.';
         return null;
+    }
+
+    /**
+     * True when the dialog creates the committee through the `Committees.CreateCommittee` operation
+     * rather than saving the entity as the signed-in user: a new committee of a fixed organization.
+     * A host fixes the organization for a user confined to it, who usually holds no Create permission
+     * on committees; the operation decides whether that user may act for the organization and applies
+     * Committees' rules (the name unique within the organization). Without a fixed organization the
+     * dialog serves the Committees app's own users, who may create a committee with no organization.
+     */
+    public static CreatesThroughOperation(isNew: boolean, fixedOrganizationID: string | null): boolean {
+        return isNew && fixedOrganizationID != null;
+    }
+
+    /**
+     * The `Committees.CreateCommittee` input for a new committee of `organizationID`: blank optional
+     * text is sent as null; the operation trims and normalizes the name itself.
+     */
+    public static CreateInput(organizationID: string, fields: CommitteeCreateFields): CreateCommitteeInput {
+        return {
+            OrganizationID: organizationID,
+            Name: fields.Name ?? '',
+            TypeID: fields.TypeID ?? '',
+            Description: CommitteeEditOptions.textOrNull(fields.Description),
+            MissionStatement: CommitteeEditOptions.textOrNull(fields.MissionStatement),
+            ParentCommitteeID: fields.ParentCommitteeID ?? null,
+            IsPublic: fields.IsPublic,
+        };
+    }
+
+    private static textOrNull(value: string | null): string | null {
+        const trimmed = value?.trim() ?? '';
+        return trimmed.length > 0 ? trimmed : null;
     }
 
     private static allowedSet(allowedTypeIDs: readonly string[] | null): UUIDSet | null {

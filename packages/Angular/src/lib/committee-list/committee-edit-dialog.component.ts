@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { BaseEngine, Metadata, RunView, type IMetadataProvider } from '@memberjunction/core';
+import { CreateCommitteeOperation } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 import { CommitteeEditOptions, type CommitteeLookupOption, type CommitteeParentCandidate } from './committee-edit-options';
@@ -16,7 +17,11 @@ export interface CommitteeDialogResult {
  *
  * A host application can embed it for a user confined to one organization:
  * - `FixedOrganizationID` sets the owning organization, hides the organization picker, limits the
- *   parent-committee choices to that organization, and refuses to edit a committee of another one;
+ *   parent-committee choices to that organization, and refuses to edit a committee of another one.
+ *   A new committee is then created through the `Committees.CreateCommittee` operation, so a user
+ *   who holds no Create permission on committees can create one for an organization they may act
+ *   for (see `docs/committee-operations.md`); its Status (Active) and charter URL are set afterwards
+ *   by editing it;
  * - `AllowedTypeIDs` limits the committee types offered, `DefaultTypeID` preselects one;
  * - `Provider` is the data provider every load and save goes through (the default provider
  *   otherwise);
@@ -76,6 +81,11 @@ export class CommitteeEditDialogComponent implements OnInit {
         return this.FixedOrganizationID == null;
     }
 
+    /** True when a new committee is created through `Committees.CreateCommittee`. */
+    get CreatesThroughOperation(): boolean {
+        return CommitteeEditOptions.CreatesThroughOperation(this.IsNew, this.FixedOrganizationID);
+    }
+
     /** True when the form is read-only: asked for, or locked. */
     get IsReadOnly(): boolean {
         return this.ReadOnly || this.IsLocked;
@@ -100,6 +110,10 @@ export class CommitteeEditDialogComponent implements OnInit {
         if (reason != null) {
             this.ErrorMessage = reason;
             this.cdr.markForCheck();
+            return;
+        }
+        if (this.CreatesThroughOperation) {
+            await this.createThroughOperation('Failed to create committee. Please try again.');
             return;
         }
         await this.save('Failed to save committee. Please try again.');
@@ -158,6 +172,35 @@ export class CommitteeEditDialogComponent implements OnInit {
             this.CommitteeCreated.emit(committee.ID);
         }
         this.DialogClosed.emit({ Saved: true, Committee: committee, CommitteeID: committee.ID });
+    }
+
+    /**
+     * Creates the committee through `Committees.CreateCommittee` on the provider in use, then emits the
+     * new ID and the result. The committee is loaded for the result when the user can read it, else the
+     * result carries only its ID.
+     */
+    private async createThroughOperation(failureMessage: string): Promise<void> {
+        const committee = this.Committee;
+        const organizationID = this.FixedOrganizationID;
+        if (committee == null || organizationID == null) return;
+        this.IsSaving = true;
+        this.ErrorMessage = '';
+        this.cdr.markForCheck();
+
+        const input = CommitteeEditOptions.CreateInput(organizationID, committee);
+        const result = await new CreateCommitteeOperation().Execute(input, { provider: this.providerToUse });
+        if (!result.Success || result.Output == null) {
+            this.IsSaving = false;
+            this.ErrorMessage = result.ErrorMessage || failureMessage;
+            this.cdr.markForCheck();
+            return;
+        }
+        const committeeID = result.Output.CommitteeID;
+        const created = await this.providerToUse.GetEntityObject<mjBizAppsCommitteesCommitteeEntity>('Committees: Committees');
+        const loaded = await created.Load(committeeID);
+        this.IsSaving = false;
+        this.CommitteeCreated.emit(committeeID);
+        this.DialogClosed.emit({ Saved: true, Committee: loaded ? created : null, CommitteeID: committeeID });
     }
 
     /** A fixed organization always owns the committee, whatever the form holds. */

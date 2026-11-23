@@ -94,4 +94,50 @@ describe('CommitteeEditOptions', () => {
             expect(CommitteeEditOptions.ValidationReason('Board', STANDING, offered)).toBeNull();
         });
     });
+
+    describe('CreatesThroughOperation', () => {
+        it('creates through the operation only for a new committee of a fixed organization', () => {
+            expect(CommitteeEditOptions.CreatesThroughOperation(true, ORG_A)).toBe(true);
+            expect(CommitteeEditOptions.CreatesThroughOperation(true, null)).toBe(false);
+            expect(CommitteeEditOptions.CreatesThroughOperation(false, ORG_A)).toBe(false);
+            expect(CommitteeEditOptions.CreatesThroughOperation(false, null)).toBe(false);
+        });
+    });
+
+    describe('CreateInput', () => {
+        it('sends the fixed organization and the form fields, blank optional text as null', () => {
+            const input = CommitteeEditOptions.CreateInput(ORG_A, {
+                Name: '  Standards Board ',
+                TypeID: STANDING,
+                Description: '   ',
+                MissionStatement: ' Keep standards current. ',
+                ParentCommitteeID: null,
+                IsPublic: false,
+            });
+            expect(input).toEqual({
+                OrganizationID: ORG_A,
+                Name: '  Standards Board ',
+                TypeID: STANDING,
+                Description: null,
+                MissionStatement: 'Keep standards current.',
+                ParentCommitteeID: null,
+                IsPublic: false,
+            });
+        });
+
+        it('sends an empty name and type as empty text, for the operation to refuse with its sentence', () => {
+            const input = CommitteeEditOptions.CreateInput(ORG_B, {
+                Name: null,
+                TypeID: null,
+                Description: null,
+                MissionStatement: null,
+                ParentCommitteeID: AD_HOC,
+                IsPublic: true,
+            });
+            expect(input.Name).toBe('');
+            expect(input.TypeID).toBe('');
+            expect(input.ParentCommitteeID).toBe(AD_HOC);
+            expect(input.IsPublic).toBe(true);
+        });
+    });
 });

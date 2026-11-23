@@ -16,6 +16,11 @@ const set = await new SetCommitteeMemberOperation().Execute({ CommitteeID, Perso
 On the server, pass the acting user: `Execute(input, { provider, user })`. A refusal never throws: read
 `Success`, `ResultCode` and `ErrorMessage`.
 
+`committee-edit-dialog` (`@mj-biz-apps/committees-ng`) uses `CreateCommittee` when a host fixes the organization
+(`FixedOrganizationID`): a new committee is created through the operation on the dialog's `Provider`, so a user
+who holds no Create permission on `Committees: Committees` can create one for an organization they may act for.
+The dialog then hides Status and Charter Document URL on create; both are set by editing the committee.
+
 ## `Committees.CreateCommittee`
 
 | Input | |

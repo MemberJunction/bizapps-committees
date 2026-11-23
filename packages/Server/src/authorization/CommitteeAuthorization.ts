@@ -1,4 +1,5 @@
-import { RunView, UserInfo, LogError } from '@memberjunction/core';
+import { Metadata, RunView, UserInfo, LogError } from '@memberjunction/core';
+import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 
 /** Read-only shape for a single-column ID lookup. */
 interface IdRow {
@@ -35,7 +36,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * missing record, or an unresolved person yields "not authorized".
  *
  * The officer path mirrors the client-side CommitteePermissionHelper:
- * User -> Person (LinkedUserID) -> active Membership -> Term -> Committee, with
+ * User -> Person (BizApps Common's ResolvePersonIDForUser: the user's own People link, else the
+ * deprecated Person.LinkedUserID) -> active Membership -> Term -> Committee, with
  * the membership Role's IsOfficer flag granting officer authority.
  */
 export class CommitteeAuthorization {
@@ -134,20 +136,13 @@ export class CommitteeAuthorization {
         return (await this.activeMembershipRoleIDs(personID, termIDs, contextUser)).length > 0;
     }
 
-    /** Resolves the Person linked to the current user via LinkedUserID, or null. */
+    /**
+     * The Person the current user is bound to, or null: the user's own People link
+     * (`LinkedEntityID` / `LinkedEntityRecordID`) first, then the deprecated `Person.LinkedUserID`.
+     * Throws when the lookup fails, which the public checks turn into "not authorized".
+     */
     private static async resolvePersonID(contextUser: UserInfo): Promise<string | null> {
-        const rv = new RunView();
-        const result = await rv.RunView<IdRow>({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `LinkedUserID = '${contextUser.ID}'`,
-            Fields: ['ID'],
-            MaxRows: 1,
-            ResultType: 'simple',
-        }, contextUser);
-        if (result.Success && result.Results && result.Results.length > 0) {
-            return result.Results[0].ID;
-        }
-        return null;
+        return ResolvePersonIDForUser(contextUser, Metadata.Provider, contextUser);
     }
 
     /** Returns all Term IDs that belong to the given committee. */

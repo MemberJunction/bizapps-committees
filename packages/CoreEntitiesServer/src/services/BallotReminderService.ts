@@ -1,6 +1,7 @@
 import { Metadata, RunView, UserInfo, LogError } from '@memberjunction/core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
+import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 
 /**
  * "Remind" for open e-ballots (Phase 4 feature 2): finds voting members who
@@ -30,7 +31,6 @@ interface TermRow { ID: string; CommitteeID: string; Status: string; }
 interface MembershipRow { ID: string; TermID: string; PersonID: string; Person: string; RoleID: string; }
 interface RoleRow { ID: string; IsVotingRole: boolean; }
 interface VoteRow { MembershipID: string; }
-interface PersonRow { ID: string; LinkedUserID: string | null; }
 
 export class BallotReminderService {
     private static readonly guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,17 +105,12 @@ export class BallotReminderService {
         return rows[0] ?? null;
     }
 
+    /**
+     * The user bound to each Person, keyed by lower-cased Person ID, through BizApps Common's
+     * resolver: a user whose own People link names the Person, else the deprecated LinkedUserID.
+     */
     private async loadLinkedUsers(personIDs: string[], contextUser: UserInfo): Promise<Map<string, string>> {
-        if (personIDs.length === 0) return new Map();
-        const rv = new RunView();
-        const result = await rv.RunView({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `ID IN (${personIDs.map(id => `'${id}'`).join(',')})`,
-            Fields: ['ID', 'LinkedUserID'],
-            ResultType: 'simple',
-        }, contextUser);
-        const people = (result.Success ? result.Results : []) as unknown as PersonRow[];
-        return new Map(people.filter(p => p.LinkedUserID).map(p => [p.ID.toLowerCase(), p.LinkedUserID!]));
+        return ResolveUserIDsForPeople(personIDs, Metadata.Provider, contextUser);
     }
 
     private async notify(userIDs: string[], ballot: BallotRow, contextUser: UserInfo): Promise<void> {

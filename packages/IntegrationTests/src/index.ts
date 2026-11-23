@@ -6,8 +6,10 @@
  * BUNDLES
  *   committees-world   CW1–CW6   commit COM-WORLD (people, committees, terms, meetings, ballot, sign-in personas)
  *   ballot-sealing     BS1–BS8   the Votes row filter, CloseBallot/BallotProgress as the personas, the entity registrations
+ *   committee-operations OP1–OP9 Committees.CreateCommittee / Committees.SetCommitteeMember through the operation dispatch (no COM-WORLD)
  *
- * COM-WORLD COMMITS. Re-run to refresh relative dates. ballot-sealing creates its own motions and ballots and removes them.
+ * COM-WORLD COMMITS. Re-run to refresh relative dates. ballot-sealing creates its own motions and ballots and removes them;
+ * committee-operations creates its own committees, terms and memberships and removes them.
  */
 import {
     LoadGeneratedEntities,
@@ -21,9 +23,11 @@ LoadCommitteesServer();
 
 import './checks/world.checks.js';
 import './checks/ballot-sealing.checks.js';
+import './checks/committee-operations.checks.js';
 
 export { CommitteesWorldChecks } from './checks/world.checks.js';
 export { BallotSealingChecks } from './checks/ballot-sealing.checks.js';
+export { CommitteeOperationsChecks } from './checks/committee-operations.checks.js';
 export * from './fixture.js';
 export * from './world/world.js';
 export * from './world/load-world.js';

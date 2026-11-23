@@ -59,3 +59,12 @@ export { UploadProxyMiddleware } from './middleware/UploadProxyMiddleware.js';
 
 // Entity event handlers (committee notifications)
 export { InitCommitteeNotificationHandler } from './event-handlers/CommitteeNotificationHandler.js';
+
+// Remote Operations: Committees.CreateCommittee and Committees.SetCommitteeMember (server bodies; the
+// contracts are in @mj-biz-apps/committees-core), and the access rule they apply, which a host app can
+// replace by registering a subclass under COMMITTEE_ORGANIZATION_ACCESS_KEY with a higher priority.
+export { CreateCommitteeServerOperation } from './operations/CreateCommitteeServerOperation.js';
+export { SetCommitteeMemberServerOperation } from './operations/SetCommitteeMemberServerOperation.js';
+export { CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY } from './operations/CommitteeOrganizationAccess.js';
+export type { CommitteeAccessTarget } from './operations/CommitteeOrganizationAccess.js';
+export { CommitteeOperationSupport, COMMITTEES_OPERATION_FORBIDDEN } from './operations/CommitteeOperationSupport.js';

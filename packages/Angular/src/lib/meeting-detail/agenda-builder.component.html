@@ -49,6 +49,7 @@
               @if (row.DurationMinutes) { · {{ row.DurationMinutes }}m }
               @if (row.PresenterName) { · {{ row.PresenterName }} }
             </small>
+            <committees-agenda-record-link [EntityID]="row.EntityID" [RecordID]="row.RecordID" (click)="$event.stopPropagation()"></committees-agenda-record-link>
             @if (row.DurationMinutes) {
               <span class="share" aria-hidden="true"><span [style.width.%]="SharePct(row)"></span></span>
             }

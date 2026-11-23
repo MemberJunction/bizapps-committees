@@ -117,6 +117,7 @@
                         [class.report]="ItemTypeClass(item.ItemType) === 'report'"
                         [class.discussion]="ItemTypeClass(item.ItemType) === 'discussion'">{{ item.ItemType }} item</span>
                   <h2>{{ item.Name }}</h2>
+                  <committees-agenda-record-link [EntityID]="item.EntityID" [RecordID]="item.RecordID"></committees-agenda-record-link>
                   @if (item.PresenterPerson || item.Description) {
                     <p class="small muted">
                       @if (item.PresenterPerson) { Presenter: {{ item.PresenterPerson }}@if (item.Description) { · } }

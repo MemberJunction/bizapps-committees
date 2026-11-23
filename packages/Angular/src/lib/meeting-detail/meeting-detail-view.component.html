@@ -193,6 +193,7 @@
                                             </span>
                                         }
                                     </div>
+                                    <committees-agenda-record-link [EntityID]="item.EntityID" [RecordID]="item.RecordID"></committees-agenda-record-link>
                                     @if (item.Notes) {
                                         <p class="agenda-notes">{{ item.Notes }}</p>
                                     }

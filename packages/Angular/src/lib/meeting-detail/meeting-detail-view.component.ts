@@ -36,6 +36,9 @@ interface AgendaRow {
     Status: string;
     Notes: string | null;
     DurationMinutes: number | null;
+    /** The outside record the item names (`EntityID` + `RecordID`), if any. */
+    EntityID: string | null;
+    RecordID: string | null;
 }
 
 interface MotionRow {
@@ -246,7 +249,7 @@ export class MeetingDetailViewComponent implements OnInit {
                 EntityName: 'Committees: Agenda Items',
                 ExtraFilter: `MeetingID='${this.MeetingID}'`,
                 OrderBy: 'Sequence ASC',
-                Fields: ['ID', 'Sequence', 'Name', 'ItemType', 'Status', 'Notes', 'DurationMinutes'],
+                Fields: ['ID', 'Sequence', 'Name', 'ItemType', 'Status', 'Notes', 'DurationMinutes', 'EntityID', 'RecordID'],
                 ResultType: 'simple',
             },
             {

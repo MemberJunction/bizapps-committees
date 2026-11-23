@@ -13,6 +13,9 @@ interface BuilderRow {
     PresenterPersonID: string | null;
     PresenterName: string | null;
     Notes: string | null;
+    /** The outside record the item names (`EntityID` + `RecordID`), if any. */
+    EntityID: string | null;
+    RecordID: string | null;
     /** Sequence as last persisted — resequencing diffs against THIS, not the
      *  (optimistically renumbered) display value. */
     PersistedSequence: number;
@@ -79,7 +82,7 @@ export class AgendaBuilderComponent implements OnInit {
                 {
                     EntityName: 'Committees: Agenda Items',
                     ExtraFilter: `MeetingID = '${this.MeetingID}'`,
-                    Fields: ['ID', 'Sequence', 'Name', 'Description', 'ItemType', 'DurationMinutes', 'PresenterPersonID', 'PresenterPerson', 'Notes'],
+                    Fields: ['ID', 'Sequence', 'Name', 'Description', 'ItemType', 'DurationMinutes', 'PresenterPersonID', 'PresenterPerson', 'Notes', 'EntityID', 'RecordID'],
                     OrderBy: 'Sequence ASC',
                     ResultType: 'simple',
                     // The builder re-reads immediately after every write; the local
@@ -104,12 +107,13 @@ export class AgendaBuilderComponent implements OnInit {
             const items = (itemsR.Success ? itemsR.Results : []) as unknown as Array<{
                 ID: string; Sequence: number; Name: string; Description: string | null; ItemType: mjBizAppsCommitteesAgendaItemEntity['ItemType'];
                 DurationMinutes: number | null; PresenterPersonID: string | null; PresenterPerson: string | null; Notes: string | null;
+                EntityID: string | null; RecordID: string | null;
             }>;
             this.Rows = items.map(i => ({
                 ID: i.ID, Sequence: i.Sequence, Name: i.Name, Description: i.Description,
                 ItemType: i.ItemType, DurationMinutes: i.DurationMinutes,
                 PresenterPersonID: i.PresenterPersonID, PresenterName: i.PresenterPerson,
-                Notes: i.Notes, PersistedSequence: i.Sequence, Editing: false, ConfirmingDelete: false,
+                Notes: i.Notes, EntityID: i.EntityID, RecordID: i.RecordID, PersistedSequence: i.Sequence, Editing: false, ConfirmingDelete: false,
             }));
             const termIDs = new Set(((termsR.Success ? termsR.Results : []) as unknown as Array<{ ID: string }>)
                 .map(t => t.ID.toLowerCase()));

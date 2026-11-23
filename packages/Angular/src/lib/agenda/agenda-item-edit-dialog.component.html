@@ -40,6 +40,14 @@
                 </div>
             }
 
+            <!-- Outside record the item is about (set by the app that put it on the agenda) -->
+            @if (AgendaItem.EntityID && AgendaItem.RecordID) {
+                <div class="form-group">
+                    <label class="form-label">Linked record</label>
+                    <committees-agenda-record-link [EntityID]="AgendaItem.EntityID" [RecordID]="AgendaItem.RecordID"></committees-agenda-record-link>
+                </div>
+            }
+
             <!-- Title -->
             <div class="form-group">
                 <label class="form-label required">Name</label>

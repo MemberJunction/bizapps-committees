@@ -52,6 +52,7 @@ import { BallotCloseDialogComponent } from './motions-ballots/ballot-close-dialo
 import { AgendaBuilderComponent } from './meeting-detail/agenda-builder.component';
 import { PersonCreateDialogComponent } from './shared/person-create-dialog.component';
 import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.component';
+import { AgendaRecordLinkComponent } from './agenda/agenda-record-link.component';
 
 @NgModule({
     declarations: [
@@ -104,8 +105,10 @@ import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.c
         ContactMethodListComponent,
         RelationshipListComponent,
         BizAppsTasksModule,
+        AgendaRecordLinkComponent,
     ],
     exports: [
+        AgendaRecordLinkComponent,
         CommitteeDashboardComponent,
         CommitteeListComponent,
         CommitteeEditDialogComponent,

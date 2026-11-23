@@ -20,6 +20,8 @@ interface AgendaRow {
     ID: string; ParentAgendaItemID: string | null; Sequence: number; Name: string;
     Description: string | null; PresenterPerson: string | null; DurationMinutes: number | null;
     ItemType: string; RelatedDocumentURL: string | null; Status: string; Notes: string | null;
+    /** The outside record the item names (`EntityID` + `RecordID`), if any. */
+    EntityID: string | null; RecordID: string | null;
 }
 interface MemberRow {
     ID: string; PersonID: string; Person: string; Role: string; RoleID: string; TermID: string;

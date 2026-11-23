@@ -34,6 +34,8 @@ export * from './lib/shared/person-picker.component';
 export * from './lib/shared/committee-permission-helper';
 export * from './lib/comments/comment-thread.component';
 export * from './lib/agenda/agenda-item-edit-dialog.component';
+export * from './lib/agenda/agenda-record-link.component';
+export * from './lib/agenda/agenda-record-link';
 export * from './lib/motions/motion-edit-dialog.component';
 export * from './lib/terms/term-edit-dialog.component';
 export * from './lib/membership/membership-list.component';

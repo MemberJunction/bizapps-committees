@@ -56,16 +56,18 @@
                         }
                     </select>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Status</label>
-                    <select class="form-input"
-                        [ngModel]="Committee.Status"
-                        (ngModelChange)="Committee.Status = $event">
-                        @for (status of StatusOptions; track status) {
-                            <option [ngValue]="status">{{ status }}</option>
-                        }
-                    </select>
-                </div>
+                @if (!CreatesThroughOperation) {
+                    <div class="form-group">
+                        <label class="form-label">Status</label>
+                        <select class="form-input"
+                            [ngModel]="Committee.Status"
+                            (ngModelChange)="Committee.Status = $event">
+                            @for (status of StatusOptions; track status) {
+                                <option [ngValue]="status">{{ status }}</option>
+                            }
+                        </select>
+                    </div>
+                }
             </div>
 
             <!-- Organization & Parent Committee row (the organization picker is hidden when the host fixes it) -->
@@ -106,16 +108,18 @@
                     rows="2"></textarea>
             </div>
 
-            <!-- Charter URL & Public toggle row -->
+            <!-- Charter URL & Public toggle row (a committee created through the operation gets its charter URL by editing it) -->
             <div class="form-row">
-                <div class="form-group" style="flex: 2">
-                    <label class="form-label">Charter Document URL</label>
-                    <input class="form-input"
-                        type="url"
-                        [ngModel]="Committee.CharterDocumentURL"
-                        (ngModelChange)="Committee.CharterDocumentURL = $event"
-                        placeholder="https://..." />
-                </div>
+                @if (!CreatesThroughOperation) {
+                    <div class="form-group" style="flex: 2">
+                        <label class="form-label">Charter Document URL</label>
+                        <input class="form-input"
+                            type="url"
+                            [ngModel]="Committee.CharterDocumentURL"
+                            (ngModelChange)="Committee.CharterDocumentURL = $event"
+                            placeholder="https://..." />
+                    </div>
+                }
                 <div class="form-group form-group-toggle">
                     <label class="form-label">Publicly Visible</label>
                     <label class="toggle">

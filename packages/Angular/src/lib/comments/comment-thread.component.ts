@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Metadata, RunView } from '@memberjunction/core';
 import { mjBizAppsCommitteesCommentEntity } from '@mj-biz-apps/committees-entities';
+import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 
 interface CommentNode {
     Comment: mjBizAppsCommitteesCommentEntity;
@@ -39,7 +40,7 @@ export class CommentThreadComponent implements OnInit {
     CommentTree: CommentNode[] = [];
     TotalCount = 0;
 
-    /** Auto-resolved from current MJ user → Person.LinkedUserID */
+    /** Auto-resolved from the current MJ user's Person (BizApps Common's ResolvePersonIDForUser) */
     CurrentPersonID: string | null = null;
 
     private cdr = inject(ChangeDetectorRef);
@@ -114,24 +115,13 @@ export class CommentThreadComponent implements OnInit {
     // -----------------------------------------------------------------------
 
     /**
-     * Resolves current MJ user → Person via People.LinkedUserID
+     * Resolves the current MJ user's Person through BizApps Common's resolver
+     * (see {@link CommitteePermissionHelper.GetCurrentPersonID}).
      */
     private async resolveCurrentPersonID(): Promise<void> {
-        const md = new Metadata();
-        const userID = md.CurrentUser?.ID;
-        if (!userID) return;
-
-        const rv = new RunView();
-        const result = await rv.RunView<{ ID: string }>({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `LinkedUserID='${userID}'`,
-            Fields: ['ID'],
-            ResultType: 'simple',
-            MaxRows: 1,
-        });
-
-        if (result.Success && result.Results.length > 0) {
-            this.CurrentPersonID = result.Results[0].ID;
+        const personID = await CommitteePermissionHelper.GetCurrentPersonID();
+        if (personID) {
+            this.CurrentPersonID = personID;
         }
     }
 

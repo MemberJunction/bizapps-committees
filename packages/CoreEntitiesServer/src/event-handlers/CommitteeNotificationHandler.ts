@@ -19,6 +19,7 @@ import {
     RunView,
     UserInfo,
 } from '@memberjunction/core';
+import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
 import {
     mjBizAppsCommitteesMeetingEntity,
@@ -242,7 +243,7 @@ function parseMentionedPersonIDs(json: string): string[] {
 
 /**
  * Returns the MJ UserIDs for all active members of a committee.
- * Two-step: get PersonIDs from Memberships, then resolve LinkedUserIDs from People.
+ * Two-step: get PersonIDs from Memberships, then resolve their users through BizApps Common.
  */
 async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserInfo): Promise<string[]> {
     const rv = new RunView();
@@ -264,59 +265,32 @@ async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserI
 
     const personIDs = memberships.Results.map(m => m.PersonID);
 
-    // Step 2: Resolve PersonIDs → LinkedUserIDs
-    const inClause = personIDs.map(id => `'${id}'`).join(',');
-    const people = await rv.RunView<{ ID: string; LinkedUserID: string | null }>({
-        EntityName: 'MJ_BizApps_Common: People',
-        ExtraFilter: `ID IN (${inClause}) AND LinkedUserID IS NOT NULL`,
-        Fields: ['ID', 'LinkedUserID'],
-        ResultType: 'simple',
-    }, contextUser);
-
-    if (!people.Success) {
-        LogError(`[Committees] Failed to resolve people for committee ${committeeID}: ${people.ErrorMessage}`);
-        return [];
-    }
-
-    return people.Results
-        .map(p => p.LinkedUserID)
-        .filter((id): id is string => id != null);
+    // Step 2: Resolve PersonIDs → users (BizApps Common: the user's own People link, else LinkedUserID)
+    return getLinkedUserIDsForPeople(personIDs, contextUser);
 }
 
 /**
- * Resolves many PersonIDs to their linked MJ UserIDs in a single query.
- * Inputs must already be GUID-validated (parseMentionedPersonIDs).
+ * Resolves many PersonIDs to their MJ UserIDs in one batch, through BizApps Common's resolver: a user
+ * whose own People link (LinkedEntityID / LinkedEntityRecordID) names the Person, else the Person's
+ * deprecated LinkedUserID. A failed lookup is logged and yields no users.
  */
 async function getLinkedUserIDsForPeople(personIDs: string[], contextUser: UserInfo): Promise<string[]> {
     if (personIDs.length === 0) return [];
-    const rv = new RunView();
-    const result = await rv.RunView<{ ID: string; LinkedUserID: string | null }>({
-        EntityName: 'MJ_BizApps_Common: People',
-        ExtraFilter: `ID IN (${personIDs.map(id => `'${id}'`).join(',')})`,
-        Fields: ['ID', 'LinkedUserID'],
-        ResultType: 'simple',
-    }, contextUser);
-    if (!result.Success) return [];
-    return result.Results.map(p => p.LinkedUserID).filter((id): id is string => id != null);
+    try {
+        const users = await ResolveUserIDsForPeople(personIDs, Metadata.Provider, contextUser);
+        return [...new Set(users.values())];
+    } catch (error) {
+        LogError(`[Committees] Failed to resolve users for people: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+    }
 }
 
 /**
- * Resolves a PersonID to their linked MJ UserID (if any).
+ * Resolves a PersonID to their MJ UserID (if any), by the same rule as {@link getLinkedUserIDsForPeople}.
  */
 async function getPersonLinkedUserID(personID: string, contextUser: UserInfo): Promise<string | null> {
-    const rv = new RunView();
-    const result = await rv.RunView<{ ID: string; LinkedUserID: string | null }>({
-        EntityName: 'MJ_BizApps_Common: People',
-        ExtraFilter: `ID='${personID}'`,
-        Fields: ['ID', 'LinkedUserID'],
-        ResultType: 'simple',
-    }, contextUser);
-
-    if (!result.Success || result.Results.length === 0) {
-        return null;
-    }
-
-    return result.Results[0].LinkedUserID ?? null;
+    const [userID] = await getLinkedUserIDsForPeople([personID], contextUser);
+    return userID ?? null;
 }
 
 /**

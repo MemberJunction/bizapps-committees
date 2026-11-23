@@ -1,0 +1,22 @@
+[
+  {
+    "primaryKey": {
+      "ID": "40753E08-2F71-4F00-85F7-64871079772C"
+    },
+    "fields": {
+      "Name": "Committees Organization Manager",
+      "Description": "Manages the committees of the BizApps Common organizations the user belongs to (an Active Member, Employee, Board Member or Volunteer relationship of their person): create, read, update and delete committees, terms, memberships, meetings, agenda items, attendance, motions, ballots, votes, documents, minutes and comments of those committees, and nothing of other organizations'. Every grant is row-filtered, so a user who holds only this role and not UI sees no other organization's committees. Reads the committee-type, role, document-type and video-provider catalogs.",
+      "SQLName": null
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "669E3F2B-276F-4F91-A231-8DF547D12689"
+    },
+    "fields": {
+      "Name": "Committees Organization Viewer",
+      "Description": "Reads the committees of the BizApps Common organizations the user belongs to (an Active Member, Employee, Board Member or Volunteer relationship of their person) and their terms, memberships, meetings, agenda items, attendance, motions, ballots, votes (as Committees: Visible Votes allows), documents, minutes and comments; nothing of other organizations'. Every grant is row-filtered. Reads the Committees catalogs.",
+      "SQLName": null
+    }
+  }
+]

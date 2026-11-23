@@ -5,6 +5,7 @@
  *   node test-harnesses/integration.mjs committees-world
  *   node test-harnesses/integration.mjs ballot-sealing
  *   node test-harnesses/integration.mjs committee-operations
+ *   node test-harnesses/integration.mjs organization-scope
  *
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
  */
@@ -20,7 +21,7 @@ const { default: sql } = await import(pathToFileURL(providerRequire.resolve('mss
 
 loadEnvFrom(import.meta.url);
 
-const ALL_BUNDLES = ['committees-world', 'ballot-sealing', 'committee-operations'];
+const ALL_BUNDLES = ['committees-world', 'ballot-sealing', 'committee-operations', 'organization-scope'];
 
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith('-'));

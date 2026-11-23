@@ -1,0 +1,109 @@
+# Committee operations for dependent apps
+
+BizApps Committees provides two Remote Operations so that an app built on it (BizApps Credentialing, for one)
+can create committees and manage their members without writing `Committees: Committees`, `Terms` and
+`Memberships` itself. A Remote Operation is called the same way from the browser and the server:
+
+```typescript
+import { CreateCommitteeOperation, SetCommitteeMemberOperation } from '@mj-biz-apps/committees-core';
+
+const created = await new CreateCommitteeOperation().Execute({ OrganizationID, Name, TypeID });
+if (created.Success) { /* created.Output.CommitteeID */ }
+
+const set = await new SetCommitteeMemberOperation().Execute({ CommitteeID, PersonID, Active: true });
+```
+
+On the server, pass the acting user: `Execute(input, { provider, user })`. A refusal never throws: read
+`Success`, `ResultCode` and `ErrorMessage`.
+
+## `Committees.CreateCommittee`
+
+| Input | |
+|---|---|
+| `OrganizationID` | The BizApps Common organization that owns the committee. Required. |
+| `Name` | Required, at most 255 characters. Stored trimmed with inner whitespace collapsed. |
+| `TypeID` | A `Committees: Types` record. Required. |
+| `Description`, `MissionStatement` | Optional. |
+| `ParentCommitteeID` | Optional; must be a committee of the same organization. |
+| `IsPublic` | Optional; **false** when omitted. |
+
+Output: `{ CommitteeID, Name }` (the name as stored).
+
+## `Committees.SetCommitteeMember`
+
+| Input | |
+|---|---|
+| `CommitteeID` | The committee. |
+| `PersonID` | A BizApps Common person. An app that starts from a user or an email finds or creates the person first (`ResolvePersonIDForUser` in `@mj-biz-apps/common-entities`). |
+| `Active` | `true` adds the person (or keeps an existing Active membership); `false` ends the person's Active memberships on the committee. |
+| `RoleID` | Optional `Committees: Roles` record for a new membership; `Member` when omitted. |
+
+Output: `{ TermID, TermCreated, MembershipID, MembershipCreated, EndedCount }`.
+
+## Result codes
+
+| `ResultCode` | Meaning |
+|---|---|
+| `SUCCESS` | Done. |
+| `REFUSED` | A rule refused the request; `ErrorMessage` is a sentence for a person (duplicate name, no type, dissolved committee, "Record not found." for a committee the caller may not manage). |
+| `FORBIDDEN` | The caller may not create committees for that organization. |
+| `EXECUTION_ERROR` | Something failed that the caller cannot fix (a failed read, a lock that could not be taken). |
+
+## Who may call them
+
+The rule is `CommitteeOrganizationAccess` in `@mj-biz-apps/committees-core-entities-server`:
+
+- **Committees staff**, the users with access to the `Committee Management` application, act for every
+  organization.
+- A user **acts for an organization** their BizApps Common person belongs to: an Active
+  person-to-organization `Relationship`, not ended, of type `Member`, `Employee`, `Board Member` or `Volunteer`
+  (`MembershipRelationshipTypes`). The person is found with Common's `ResolvePersonIDForUser`.
+- An Active **officer** of a committee may also manage that committee's members.
+
+An app with its own notion of organization membership replaces the rule by registering a subclass with a higher
+priority, in a package its server loads:
+
+```typescript
+import { RegisterClass } from '@memberjunction/global';
+import { CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY } from '@mj-biz-apps/committees-core-entities-server';
+
+@RegisterClass(CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY, 10)
+export class CredentialingCommitteeAccess extends CommitteeOrganizationAccess {
+    public override async CanActForOrganization(organizationID: string, user: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+        return (await super.CanActForOrganization(organizationID, user, provider))
+            || (await isStaffOfAccreditingOrganizationOwning(organizationID, user, provider));
+    }
+}
+```
+
+## Decisions
+
+These are the questions BizApps Credentialing asked Committees to decide.
+
+**Name uniqueness.** A committee's name is unique among the committees of its organization that are not
+`Dissolved`, compared trimmed, with inner whitespace collapsed, ignoring case. A dissolved committee's name can
+be used again, and two organizations can each have a committee of the same name. The check and the insert run
+under a lock on the organization, so two simultaneous requests for one name create one committee. The database
+has no unique constraint (it cannot express "not Dissolved"); the rule is applied by the operation.
+
+**`IsPublic`.** A public committee is open to every Committees user; a private one is open only to Committees
+staff and its own members (the Command Center shows it locked to anyone else). The column defaults to 1 for
+committees created in the Committees app. A committee created through `CreateCommittee` is **private unless the
+caller passes `IsPublic: true`**, because an app that creates committees for an organization usually isolates
+organizations from one another. Credentialing's choice (`IsPublic = 0`) is the right one; it can now omit the
+field.
+
+**The term created when none is Active.** `SetCommitteeMember` adds a member to the committee's Active term (the
+earliest-starting one when several are Active). When the committee has no Active term it creates one that:
+starts today (UTC); ends the day before the same date `Type.DefaultTermMonths` later, or is open-ended when the
+type sets no length; is named for the years it spans (`2026-2027`, or `2026` when it starts and ends in one year
+or has no end), following the Committees term editor's `YYYY-YYYY` names, with ` (2)`, ` (3)` added when the
+committee already has a term of that name. This replaces Credentialing's `Current`. Two members added at once
+create one term: the operation holds a lock on the committee.
+
+**Who created or updated the records.** The operations decide whether the caller may act, then write as the
+**system user**, because the caller of a dependent app usually holds no permission on Committees' entities. MJ's
+Record Changes therefore name the system user. Each call logs the calling user and the records it wrote to the
+server log (`[Committees] Committees.CreateCommittee: user … created committee …`). Naming the calling user in
+Record Changes needs an "on behalf of" change context in MemberJunction (today `RecordChange.ChangeContext` is
+written only for clones and syncs); that is an upstream request, not something Committees can do alone.

@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "node --test src/security/__tests__/*.spec.mjs"
+    "test": "node --test src/security/__tests__/*.spec.mjs && vitest run"
   },
   "author": "MemberJunction.com",
   "license": "BUSL-1.1",
@@ -37,7 +37,8 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "1.6.1"
   },
   "repository": {
     "type": "git",

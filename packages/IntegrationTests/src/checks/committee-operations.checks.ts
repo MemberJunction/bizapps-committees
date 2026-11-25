@@ -1,9 +1,11 @@
 /**
  * committee-operations — the Committees Remote Operations (`Committees.CreateCommittee`,
  * `Committees.SetCommitteeMember`) through the provider's in-process operation dispatch, the path MJAPI's
- * ExecuteRemoteOperation resolver takes. Needs no COM-WORLD: it reads a staff user (Committee Management
- * access), an outsider (no UI, Developer or Committees access), two BizApps Common organizations, a person and a
- * committee type with a term length from the database, creates its own committees, and removes them.
+ * ExecuteRemoteOperation resolver takes. Needs no COM-WORLD: it reads a staff user (a role the Committee
+ * Management application grants CanAdmin, or Committees Staff), an outsider (no UI, Developer or Committees
+ * role), a BizApps Common organization with a person who belongs to it (an Active membership-type
+ * relationship), a second organization and a committee type with a term length from the database, creates
+ * its own committees, and removes them.
  */
 import {
     Assert,
@@ -25,7 +27,6 @@ import {
     E_COMMITTEE,
     E_MEMBERSHIP,
     E_ORGANIZATION,
-    E_PERSON,
     E_TERM,
     E_TYPE,
     FindRows,
@@ -37,6 +38,7 @@ import {
 const REFUSED = 'REFUSED';
 const NOT_FOUND = 'Record not found.';
 const STAFF_APPLICATION = 'Committee Management';
+const STAFF_ROLE = 'Committees Staff';
 
 interface IDRow { ID: string; }
 
@@ -68,24 +70,31 @@ function isoDay(date: Date): string {
 }
 
 async function setup(ctx: IntegrationCheckContext): Promise<void> {
-    const [staffRow] = await FindRows<{ UserID: string; User: string }>(ctx, 'MJ: User Applications', `Application = '${STAFF_APPLICATION}' AND IsActive = 1`, ['UserID', 'User']);
-    Assert(!!staffRow, `a user with ${STAFF_APPLICATION} access exists`);
-    const [staffUser] = await FindRows<{ Email: string }>(ctx, 'MJ: Users', `ID = '${staffRow.UserID}'`, ['Email']);
+    const adminRoles = await FindRows<{ RoleID: string }>(ctx, 'MJ: Application Roles', `Application = '${STAFF_APPLICATION}' AND CanAdmin = 1`, ['RoleID']);
+    const [staffRole] = await FindRows<IDRow>(ctx, 'MJ: Roles', `Name = '${STAFF_ROLE}'`, ['ID']);
+    const staffRoleIDs = [...adminRoles.map((r) => r.RoleID), ...(staffRole != null ? [staffRole.ID] : [])];
+    Assert(staffRoleIDs.length > 0, `a role is granted CanAdmin on ${STAFF_APPLICATION}, or ${STAFF_ROLE} exists`);
+    const staffRoleList = staffRoleIDs.map((id) => `'${id}'`).join(', ');
+    const [staffUser] = await FindRows<{ Email: string }>(ctx, 'MJ: Users',
+        `IsActive = 1 AND ID IN (SELECT ur.UserID FROM [__mj].[vwUserRoles] ur WHERE ur.RoleID IN (${staffRoleList}))`, ['Email'], 'Email');
+    Assert(!!staffUser, 'a Committees staff user exists');
     const outsiders = await FindRows<{ Email: string }>(ctx, 'MJ: Users',
         `IsActive = 1 AND ID IN (SELECT ur.UserID FROM [__mj].[vwUserRoles] ur) ` +
-        `AND ID NOT IN (SELECT ur.UserID FROM [__mj].[vwUserRoles] ur WHERE ur.Role IN ('UI', 'Developer', 'Integration')) ` +
-        `AND ID NOT IN (SELECT ua.UserID FROM [__mj].[vwUserApplications] ua WHERE ua.Application = '${STAFF_APPLICATION}')`, ['Email'], 'Email');
-    Assert(outsiders.length > 0, 'a user without UI, Developer, Integration or Committees access exists');
-    const organizations = await FindRows<IDRow>(ctx, E_ORGANIZATION, '', ['ID'], 'Name');
-    const [person] = await FindRows<IDRow>(ctx, E_PERSON, '', ['ID'], 'ID');
+        `AND ID NOT IN (SELECT ur.UserID FROM [__mj].[vwUserRoles] ur WHERE ur.Role IN ('UI', 'Developer', 'Integration') OR ur.Role LIKE 'Committees %' OR ur.RoleID IN (${staffRoleList}))`, ['Email'], 'Email');
+    Assert(outsiders.length > 0, 'a user without UI, Developer, Integration or Committees roles exists');
+    const [belonging] = await FindRows<{ FromPersonID: string; ToOrganizationID: string }>(ctx, 'MJ_BizApps_Common: Relationships',
+        `FromPersonID IS NOT NULL AND ToOrganizationID IS NOT NULL AND Status = 'Active' AND (EndDate IS NULL OR EndDate >= '${isoDay(new Date())}') ` +
+        `AND RelationshipType IN ('Member', 'Employee', 'Board Member', 'Volunteer')`, ['FromPersonID', 'ToOrganizationID'], 'ToOrganizationID');
+    Assert(!!belonging, 'a person with an Active membership-type relationship to an organization exists');
+    const [other] = await FindRows<IDRow>(ctx, E_ORGANIZATION, `ID <> '${belonging.ToOrganizationID}'`, ['ID'], 'Name');
     const [type] = await FindRows<{ ID: string; DefaultTermMonths: number }>(ctx, E_TYPE, 'DefaultTermMonths > 0', ['ID', 'DefaultTermMonths'], 'Name');
-    Assert(organizations.length >= 2 && !!person && !!type, 'two organizations, a person and a committee type with a term length exist');
+    Assert(!!other && !!type, 'a second organization and a committee type with a term length exist');
     fixture = {
         Staff: await PersonaUser(ctx, staffUser.Email),
         Outsider: await PersonaUser(ctx, outsiders[0].Email),
-        OrganizationID: organizations[0].ID,
-        OtherOrganizationID: organizations[1].ID,
-        PersonID: person.ID,
+        OrganizationID: belonging.ToOrganizationID,
+        OtherOrganizationID: other.ID,
+        PersonID: belonging.FromPersonID,
         TypeID: type.ID,
         TypeTermMonths: type.DefaultTermMonths,
         Name: `Ops Check ${Date.now()}`,

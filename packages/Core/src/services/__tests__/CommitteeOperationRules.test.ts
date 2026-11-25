@@ -5,6 +5,36 @@ import { CreateCommitteeOperation } from '../../operations/CreateCommitteeOperat
 import { SetCommitteeMemberOperation } from '../../operations/SetCommitteeMemberOperation';
 
 describe('CommitteeOperationRules', () => {
+    describe('NameLikePattern', () => {
+        it('puts % around and between the normalized words', () => {
+            expect(CommitteeOperationRules.NameLikePattern('  Finance \t and   Audit ')).toBe('%Finance%and%Audit%');
+        });
+
+        it('escapes LIKE wildcards and the escape character with a backslash', () => {
+            expect(CommitteeOperationRules.NameLikePattern('100%_[a]\\b')).toBe('%100\\%\\_\\[a]\\\\b%');
+        });
+
+        it('leaves quotes for SQL-string escaping', () => {
+            expect(CommitteeOperationRules.NameLikePattern("O'Brien")).toBe("%O'Brien%");
+        });
+
+        it('matches every name SameName accepts, as a LIKE would', () => {
+            const pattern = CommitteeOperationRules.NameLikePattern('Finance  Audit');
+            const regex = new RegExp(`^${pattern.split('%').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'is');
+            for (const stored of ['finance audit', ' FINANCE\tAUDIT ', 'Finance   Audit']) {
+                expect(CommitteeOperationRules.SameName(stored, 'Finance  Audit')).toBe(true);
+                expect(regex.test(stored)).toBe(true);
+            }
+        });
+    });
+
+    describe('refusal sentences', () => {
+        it('explains an officer role and a person outside the organization', () => {
+            expect(CommitteeOperationRules.OfficerRoleReason).toMatch(/officer role/);
+            expect(CommitteeOperationRules.PersonOutsideOrganizationReason).toMatch(/does not belong/);
+        });
+    });
+
     describe('names', () => {
         it('normalizes by trimming and collapsing inner whitespace', () => {
             expect(CommitteeOperationRules.NormalizeName('  Finance \t  and   Audit ')).toBe('Finance and Audit');

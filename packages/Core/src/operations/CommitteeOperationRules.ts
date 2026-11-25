@@ -14,6 +14,8 @@ const PARENT_ORGANIZATION_REASON = 'The parent committee must belong to the same
 const PERSON_REQUIRED_REASON = 'Choose the person to add to the committee.';
 const ROLE_REQUIRED_REASON = 'Choose a committee role.';
 const DISSOLVED_REASON = 'This committee is dissolved; its members cannot change.';
+const OFFICER_ROLE_REASON = "Only Committees staff or a manager of the committee's organization can give a member an officer role.";
+const PERSON_OUTSIDE_ORGANIZATION_REASON = "This person does not belong to the committee's organization.";
 const NAME_MAX_LENGTH = 255;
 
 /**
@@ -36,6 +38,8 @@ export class CommitteeOperationRules {
     public static readonly PersonRequiredReason: string = PERSON_REQUIRED_REASON;
     public static readonly RoleRequiredReason: string = ROLE_REQUIRED_REASON;
     public static readonly DissolvedReason: string = DISSOLVED_REASON;
+    public static readonly OfficerRoleReason: string = OFFICER_ROLE_REASON;
+    public static readonly PersonOutsideOrganizationReason: string = PERSON_OUTSIDE_ORGANIZATION_REASON;
     /** The name of the committee role a new membership gets when the caller names none. */
     public static readonly DefaultRoleName: string = 'Member';
 
@@ -60,6 +64,17 @@ export class CommitteeOperationRules {
     /** True when the two names are the same committee name (normalized, ignoring case). */
     public static SameName(a: string | null | undefined, b: string | null | undefined): boolean {
         return CommitteeOperationRules.comparable(a) === CommitteeOperationRules.comparable(b);
+    }
+
+    /**
+     * A SQL `LIKE` pattern (written for `ESCAPE '\'`) that every stored name {@link SameName} as `name`
+     * matches: its words in order, `%` around and between them, with `\`, `%`, `_` and `[` escaped. A
+     * filter narrows the candidates with it, compared case-insensitively, and {@link NameTaken} decides.
+     * The value still needs SQL-string escaping before it is interpolated.
+     */
+    public static NameLikePattern(name: string | null | undefined): string {
+        const words = CommitteeOperationRules.NormalizeName(name).split(' ').filter((w) => w.length > 0);
+        return `%${words.map((w) => w.replace(/[\\%_[]/g, (c) => `\\${c}`)).join('%')}%`;
     }
 
     /** True when any of the names is the same committee name as `name`. */

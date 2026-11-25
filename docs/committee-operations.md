@@ -41,7 +41,7 @@ Output: `{ CommitteeID, Name }` (the name as stored).
 | `CommitteeID` | The committee. |
 | `PersonID` | A BizApps Common person. An app that starts from a user or an email finds or creates the person first (`ResolvePersonIDForUser` in `@mj-biz-apps/common-entities`). |
 | `Active` | `true` adds the person (or keeps an existing Active membership); `false` ends the person's Active memberships on the committee. |
-| `RoleID` | Optional `Committees: Roles` record for a new membership; `Member` when omitted. |
+| `RoleID` | Optional `Committees: Roles` record; `Member` for a new membership when omitted. Named for a person who already is an Active member, it changes their role. An officer role needs a caller who may assign officers. |
 
 Output: `{ TermID, TermCreated, MembershipID, MembershipCreated, EndedCount }`.
 
@@ -51,22 +51,31 @@ Output: `{ TermID, TermCreated, MembershipID, MembershipCreated, EndedCount }`.
 |---|---|
 | `SUCCESS` | Done. |
 | `REFUSED` | A rule refused the request; `ErrorMessage` is a sentence for a person (duplicate name, no type, dissolved committee, "Record not found." for a committee the caller may not manage). |
-| `FORBIDDEN` | The caller may not create committees for that organization. |
+| `FORBIDDEN` | The caller may not create committees for that organization, or may not give a member an officer role. |
 | `EXECUTION_ERROR` | Something failed that the caller cannot fix (a failed read, a lock that could not be taken). |
 
 ## Who may call them
 
 The rule is `CommitteeOrganizationAccess` in `@mj-biz-apps/committees-core-entities-server`:
 
-- **Committees staff**, the users with access to the `Committee Management` application, act for every
-  organization.
-- A user **acts for an organization** their BizApps Common person belongs to: an Active
-  person-to-organization `Relationship`, not ended, of type `Member`, `Employee`, `Board Member` or `Volunteer`
-  (`MembershipRelationshipTypes`). The person is found with Common's `ResolvePersonIDForUser`.
-- An Active **officer** of a committee may also manage that committee's members.
+- **Committees staff** act for every organization: users who hold the `Committees Staff` role, or a role the
+  `Committee Management` application grants `CanAdmin` (`Developer` by default). Installing the application for
+  oneself (`MJ: User Applications`) does not make a user staff: any UI user can do that.
+- A user **acts for an organization** when they hold the `Committees Organization Manager` role **and** their
+  BizApps Common person belongs to the organization: an Active person-to-organization `Relationship`, not ended,
+  of type `Member`, `Employee`, `Board Member` or `Volunteer` (`MembershipRelationshipTypes`). The person is found
+  with Common's `ResolvePersonIDForUser`. Belonging alone grants nothing.
+- An Active **officer** of a committee may also manage that committee's members, but may not give anyone an
+  officer role (a `Committees: Roles` row with `IsOfficer`): only staff and those who act for the committee's
+  organization may (`CanAssignOfficerRoles`). That rule also covers changing an existing member's role.
+- A person seated on an organization's committee must **belong to that organization** (`MaySeatPerson`, the same
+  relationship test as above, applied to the person); `REFUSED` with "This person does not belong to the
+  committee's organization." otherwise.
 
 An app with its own notion of organization membership replaces the rule by registering a subclass with a higher
-priority, in a package its server loads:
+priority, in a package its server loads. It overrides `CanActForOrganization` (who acts for an organization; this
+also decides who may seat officers) and, when the people it seats are not BizApps Common members of the
+organization, `MaySeatPerson`:
 
 ```typescript
 import { RegisterClass } from '@memberjunction/global';

@@ -6,8 +6,8 @@
  * and the second is refused as a duplicate. The caller's right to act for the organization is decided
  * by {@link CommitteeOrganizationAccess}; the reads that follow and the insert run as the system user.
  */
-import { BaseRemotableOperation, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { BaseRemotableOperation, DatabaseProviderBase, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import type { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 import {
     CommitteeOperationRules,
@@ -74,14 +74,21 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
 
     /**
      * Refuses an organization or type that does not exist, a parent of another organization, and a name
-     * the organization already uses on a committee that is not Dissolved. One batched read.
+     * the organization already uses on a committee that is not Dissolved. One batched read; the name
+     * read is narrowed in SQL to the names that can match ({@link CommitteeOperationRules.NameLikePattern})
+     * and is not capped, so an organization with many committees is checked against all of them.
      */
     private async checkReferences(request: CommitteeRequest, provider: IMetadataProvider, system: UserInfo): Promise<void> {
         const parentFilter = request.ParentCommitteeID != null ? `ID = '${request.ParentCommitteeID}'` : '1 = 0';
+        const namePattern = EscapeSQLString(CommitteeOperationRules.NameLikePattern(request.Name));
+        // N'…' on SQL Server, so a name outside the code page is compared as written, not as '?'.
+        const unicodePrefix = provider instanceof DatabaseProviderBase && provider.PlatformKey === 'postgresql' ? '' : 'N';
+        const sameNameFilter = `OrganizationID = '${request.OrganizationID}' AND Status <> 'Dissolved' ` +
+            `AND LOWER(Name) LIKE LOWER(${unicodePrefix}'${namePattern}') ESCAPE '\\'`;
         const [organizations, types, sameOrganization, parents] = await CommitteeOperationSupport.Read<IDRow | CommitteeNameRow>([
             { EntityName: 'MJ_BizApps_Common: Organizations', ExtraFilter: `ID = '${request.OrganizationID}'`, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' },
             { EntityName: 'Committees: Types', ExtraFilter: `ID = '${request.TypeID}'`, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' },
-            { EntityName: COMMITTEES_ENTITY, ExtraFilter: `OrganizationID = '${request.OrganizationID}' AND Status <> 'Dissolved'`, Fields: ['ID', 'Name', 'OrganizationID'], ResultType: 'simple' },
+            { EntityName: COMMITTEES_ENTITY, ExtraFilter: sameNameFilter, Fields: ['ID', 'Name', 'OrganizationID'], IgnoreMaxRows: true, ResultType: 'simple' },
             { EntityName: COMMITTEES_ENTITY, ExtraFilter: parentFilter, Fields: ['ID', 'Name', 'OrganizationID'], MaxRows: 1, ResultType: 'simple' },
         ], provider, system, 'committee references');
         if (organizations.length === 0) CommitteeOperationSupport.Refuse(CommitteeOperationRules.NotFoundReason);

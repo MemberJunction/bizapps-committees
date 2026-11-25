@@ -4,6 +4,12 @@ interface TestUser {
     ID: string;
     LinkedEntityID: string | null;
     LinkedEntityRecordID: string | null;
+    UserRoles?: Array<{ RoleID: string; Role: string }>;
+}
+
+interface TestViewParams {
+    EntityName: string;
+    ExtraFilter?: string;
 }
 
 const state = vi.hoisted(() => ({
@@ -11,6 +17,11 @@ const state = vi.hoisted(() => ({
     provider: { Name: 'test-provider' },
     resolve: vi.fn(),
     logError: vi.fn(),
+    applications: [] as Array<{ ID: string; Name: string }>,
+    applicationRoles: [] as Array<{ ApplicationID: string; RoleID: string; CanAdmin: boolean }>,
+    /** Rows each entity's read returns. */
+    rows: {} as Record<string, object[]>,
+    reads: [] as TestViewParams[],
 }));
 
 vi.mock('@memberjunction/core', () => ({
@@ -21,9 +32,28 @@ vi.mock('@memberjunction/core', () => ({
         public get CurrentUser(): TestUser | null {
             return state.currentUser;
         }
+        public get Applications(): Array<{ ID: string; Name: string }> {
+            return state.applications;
+        }
     },
-    RunView: class {},
+    RunView: class {
+        public async RunView(params: TestViewParams): Promise<{ Success: boolean; Results: object[] }> {
+            state.reads.push(params);
+            return { Success: true, Results: state.rows[params.EntityName] ?? [] };
+        }
+    },
     LogError: state.logError,
+}));
+
+vi.mock('@memberjunction/core-entities', () => ({
+    UserInfoEngine: {
+        Instance: {
+            Config: async () => undefined,
+            get ApplicationRoles() {
+                return state.applicationRoles;
+            },
+        },
+    },
 }));
 
 vi.mock('@mj-biz-apps/common-entities', () => ({
@@ -31,7 +61,7 @@ vi.mock('@mj-biz-apps/common-entities', () => ({
 }));
 
 vi.mock('@mj-biz-apps/committees-core/lookup', () => ({
-    CommitteesLookupEngine: { Instance: {} },
+    CommitteesLookupEngine: { Instance: { Config: async () => undefined, Roles: [] } },
 }));
 
 import { CommitteePermissionHelper } from '../committee-permission-helper';
@@ -70,5 +100,83 @@ describe('CommitteePermissionHelper.GetCurrentPersonID', () => {
         state.currentUser = null;
         expect(await CommitteePermissionHelper.GetCurrentPersonID()).toBeNull();
         expect(state.resolve).not.toHaveBeenCalled();
+    });
+});
+
+const STAFF_APP_ID = 'A2000000-0000-4000-8000-000000000002';
+const DEVELOPER_ROLE_ID = 'B2000000-0000-4000-8000-000000000002';
+const UI_ROLE_ID = 'C2000000-0000-4000-8000-000000000002';
+const COMMITTEE_ID = 'D2000000-0000-4000-8000-000000000002';
+const ORG_ID = 'E2000000-0000-4000-8000-000000000002';
+
+function signIn(roles: Array<{ RoleID: string; Role: string }>): void {
+    state.currentUser = { ID: USER_ID, LinkedEntityID: null, LinkedEntityRecordID: PERSON_ID, UserRoles: roles };
+}
+
+describe('CommitteePermissionHelper staff and organization-manager rules', () => {
+    beforeEach(() => {
+        CommitteePermissionHelper.ClearCache();
+        state.resolve.mockReset();
+        state.resolve.mockResolvedValue(PERSON_ID);
+        state.applications = [{ ID: STAFF_APP_ID, Name: 'Committee Management' }];
+        state.applicationRoles = [{ ApplicationID: STAFF_APP_ID, RoleID: DEVELOPER_ROLE_ID, CanAdmin: true }, { ApplicationID: STAFF_APP_ID, RoleID: UI_ROLE_ID, CanAdmin: false }];
+        state.rows = { 'MJ: User Applications': [{ ID: 'install' }] };
+        state.reads = [];
+    });
+
+    it('is not staff for a UI user who installed Committee Management, and never reads installs', async () => {
+        signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }]);
+        expect(await CommitteePermissionHelper.IsStaffUser()).toBe(false);
+        expect(state.reads.some((r) => r.EntityName === 'MJ: User Applications')).toBe(false);
+    });
+
+    it('is staff for a holder of Committees Staff', async () => {
+        state.rows = {};
+        signIn([{ RoleID: 'F2000000-0000-4000-8000-000000000002', Role: 'Committees Staff' }]);
+        expect(await CommitteePermissionHelper.IsStaffUser()).toBe(true);
+    });
+
+    it('is staff for a role Committee Management grants CanAdmin, compared case-insensitively', async () => {
+        state.rows = {};
+        signIn([{ RoleID: DEVELOPER_ROLE_ID.toLowerCase(), Role: 'Developer' }]);
+        expect(await CommitteePermissionHelper.IsStaffUser()).toBe(true);
+    });
+
+    it('gives an installer with no staff role no management controls', async () => {
+        signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }]);
+        const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
+        expect(p.IsStaff).toBe(false);
+        expect(p.CanManageMembers).toBe(false);
+    });
+
+    it("gives an organization manager the management controls of their organization's committee, not staff", async () => {
+        state.rows = {
+            'MJ_BizApps_Common: Relationships': [{ ToOrganizationID: ORG_ID.toLowerCase() }],
+            'Committees: Committees': [{ OrganizationID: ORG_ID }],
+        };
+        signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }, { RoleID: 'A3000000-0000-4000-8000-000000000003', Role: 'Committees Organization Manager' }]);
+        const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
+        expect(p).toMatchObject({ IsStaff: false, IsOfficer: false, CanManageMembers: true, CanManageMeetings: true, CanEditCommittee: true, CanView: true });
+        const relationships = state.reads.find((r) => r.EntityName === 'MJ_BizApps_Common: Relationships');
+        expect(relationships?.ExtraFilter).toContain(`FromPersonID = '${PERSON_ID}'`);
+    });
+
+    it("gives an organization manager nothing on another organization's committee", async () => {
+        state.rows = {
+            'MJ_BizApps_Common: Relationships': [{ ToOrganizationID: ORG_ID }],
+            'Committees: Committees': [{ OrganizationID: 'B3000000-0000-4000-8000-000000000003' }],
+        };
+        signIn([{ RoleID: 'A3000000-0000-4000-8000-000000000003', Role: 'Committees Organization Manager' }]);
+        const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
+        expect(p.CanManageMembers).toBe(false);
+        expect(p.CanView).toBe(false);
+    });
+
+    it('reads no organizations for a user without the manager role', async () => {
+        state.rows = { 'MJ_BizApps_Common: Relationships': [{ ToOrganizationID: ORG_ID }], 'Committees: Committees': [{ OrganizationID: ORG_ID }] };
+        signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }]);
+        const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
+        expect(p.CanManageMembers).toBe(false);
+        expect(state.reads.some((r) => r.EntityName === 'MJ_BizApps_Common: Relationships')).toBe(false);
     });
 });

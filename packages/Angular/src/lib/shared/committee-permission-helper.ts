@@ -1,7 +1,9 @@
 import { UUIDsEqual } from '@memberjunction/global';
 import { LogError, Metadata, RunView } from '@memberjunction/core';
+import { UserInfoEngine } from '@memberjunction/core-entities';
 import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
+import { COMMITTEES_ORGANIZATION_MANAGER_ROLE, HoldsCommitteesRole, IsCommitteesStaffByRole } from './committees-staff-rule';
 
 /**
  * Resolved permissions for a user within a specific committee.
@@ -37,6 +39,11 @@ export class CommitteePermissionHelper {
     private static membershipCache: MembershipRoleRow[] | null = null;
     private static lastUserID: string | null = null;
     private static staffCache: boolean | undefined = undefined;
+    private static managedOrganizationsCache: Set<string> | null = null;
+    private static committeeOrganizationCache = new Map<string, string | null>();
+
+    /** The BizApps Common relationship types that make a person part of an organization (as the server's rule). */
+    private static readonly membershipRelationshipTypes: readonly string[] = ['Member', 'Employee', 'Board Member', 'Volunteer'];
 
     /**
      * Returns the current user's PersonID, resolved through BizApps Common's `ResolvePersonIDForUser`:
@@ -131,40 +138,91 @@ export class CommitteePermissionHelper {
     }
 
     /**
-     * Returns whether the current user is a staff member (has access to the
-     * "Committee Management" application). Cached after first call.
+     * Returns whether the current user is Committees staff, by the server's rule: they hold `Committees Staff`,
+     * or a role the `Committee Management` application grants `CanAdmin`. Read from the user's roles and the
+     * application-role catalog the client already loads (`UserInfoEngine`); a user's own install of the
+     * application is never consulted. Cached after first call.
      */
     static async IsStaffUser(): Promise<boolean> {
         if (this.staffCache !== undefined) return this.staffCache;
 
         const md = new Metadata();
-        const userID = md.CurrentUser?.ID ?? null;
-        if (!userID) {
+        const user = md.CurrentUser;
+        if (!user?.ID) {
             this.staffCache = false;
             return false;
         }
 
-        const rv = new RunView();
-        const result = await rv.RunView<{ ID: string }>({
-            EntityName: 'MJ: User Applications',
-            ExtraFilter: `UserID = '${userID}' AND Application = 'Committee Management'`,
-            Fields: ['ID'],
-            MaxRows: 1,
-            ResultType: 'simple'
-        });
-
-        this.staffCache = result.Success && result.Results != null && result.Results.length > 0;
+        await UserInfoEngine.Instance.Config(false);
+        this.staffCache = IsCommitteesStaffByRole(user.UserRoles, md.Applications, UserInfoEngine.Instance.ApplicationRoles);
         return this.staffCache;
+    }
+
+    /**
+     * The organizations whose committees the current user manages: none unless they hold
+     * `Committees Organization Manager`; then the BizApps Common organizations their person has an Active,
+     * unended membership-type relationship to (lower-cased IDs). Cached after first call.
+     */
+    static async GetManagedOrganizationIDs(): Promise<Set<string>> {
+        if (this.managedOrganizationsCache !== null) return this.managedOrganizationsCache;
+        const user = new Metadata().CurrentUser;
+        const personID = HoldsCommitteesRole(user?.UserRoles, COMMITTEES_ORGANIZATION_MANAGER_ROLE) ? await this.GetCurrentPersonID() : null;
+        this.managedOrganizationsCache = personID ? await this.loadOrganizationIDs(personID) : new Set<string>();
+        return this.managedOrganizationsCache;
+    }
+
+    /** The organizations the person belongs to (an Active, unended membership-type relationship). */
+    private static async loadOrganizationIDs(personID: string): Promise<Set<string>> {
+        const today = new Date().toISOString().slice(0, 10);
+        const types = this.membershipRelationshipTypes.map((t) => `'${t}'`).join(', ');
+        const result = await new RunView().RunView<{ ToOrganizationID: string | null }>({
+            EntityName: 'MJ_BizApps_Common: Relationships',
+            ExtraFilter: `FromPersonID = '${personID}' AND ToOrganizationID IS NOT NULL AND Status = 'Active' ` +
+                `AND (EndDate IS NULL OR EndDate >= '${today}') AND RelationshipType IN (${types})`,
+            Fields: ['ToOrganizationID'],
+            ResultType: 'simple',
+        });
+        if (!result.Success) {
+            LogError(`[CommitteePermissionHelper] Organization lookup failed: ${result.ErrorMessage}`);
+            return new Set<string>();
+        }
+        return new Set((result.Results ?? []).map((r) => (r.ToOrganizationID ?? '').toLowerCase()).filter((id) => id.length > 0));
+    }
+
+    /** True when the current user manages the committee's organization (see {@link GetManagedOrganizationIDs}). */
+    private static async managesCommitteeOrganization(committeeID: string): Promise<boolean> {
+        const managed = await this.GetManagedOrganizationIDs();
+        if (managed.size === 0) return false;
+        const organizationID = await this.committeeOrganizationID(committeeID);
+        return organizationID != null && managed.has(organizationID.toLowerCase());
+    }
+
+    /** The committee's organization, cached per committee. */
+    private static async committeeOrganizationID(committeeID: string): Promise<string | null> {
+        const key = committeeID.toLowerCase();
+        if (this.committeeOrganizationCache.has(key)) return this.committeeOrganizationCache.get(key) ?? null;
+        const result = await new RunView().RunView<{ OrganizationID: string | null }>({
+            EntityName: 'Committees: Committees',
+            ExtraFilter: `ID = '${committeeID}'`,
+            Fields: ['OrganizationID'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        });
+        const organizationID = result.Success ? (result.Results?.[0]?.OrganizationID ?? null) : null;
+        this.committeeOrganizationCache.set(key, organizationID);
+        return organizationID;
     }
 
     /**
      * Returns permissions for the current user in a specific committee.
      *
-     * Permission model:
-     * - Staff (Committee Management app access): full management — Can* permissions for everything
+     * Permission model (the same rules the server applies):
+     * - Staff (`Committees Staff`, or a role the Committee Management app grants CanAdmin): full management.
+     * - Organization manager (`Committees Organization Manager` and a member of the committee's organization):
+     *   the Can* management permissions on that committee; IsOfficer only from their own membership.
      * - Officer (Role.IsOfficer in active membership): IsOfficer flag only, used to gate
      *   in-meeting authority (chair live meeting, mark complete, generate minutes).
-     *   Officers do NOT get Can* management permissions — those are staff-only.
+     *   Officers do NOT get Can* management permissions.
      * - Member: IsMember + CanView only.
      */
     static async GetPermissionsForCommittee(committeeID: string): Promise<CommitteePermissions> {
@@ -181,22 +239,21 @@ export class CommitteePermissionHelper {
             };
         }
 
-        const memberships = await this.GetCurrentUserMemberships();
+        const [memberships, manages] = await Promise.all([this.GetCurrentUserMemberships(), this.managesCommitteeOrganization(committeeID)]);
         const forCommittee = memberships.filter(m => UUIDsEqual(m.CommitteeID, committeeID));
 
-        if (forCommittee.length === 0) return NO_PERMISSIONS;
+        if (forCommittee.length === 0 && !manages) return NO_PERMISSIONS;
 
-        const isOfficer = forCommittee.some(m => m.IsOfficer);
         return {
-            IsMember: true,
-            IsOfficer: isOfficer,
+            IsMember: forCommittee.length > 0,
+            IsOfficer: forCommittee.some(m => m.IsOfficer),
             IsStaff: false,
-            // Management permissions are staff-only. Officers retain IsOfficer for
-            // in-meeting authority (live chairing, mark complete, generate minutes)
-            // but cannot manage committee structure (members, terms, meetings, docs).
-            CanManageMembers: false,
-            CanManageMeetings: false,
-            CanEditCommittee: false,
+            // Management permissions are for staff and the organization's managers. Officers retain IsOfficer
+            // for in-meeting authority (live chairing, mark complete, generate minutes) but cannot manage
+            // committee structure (members, terms, meetings, docs).
+            CanManageMembers: manages,
+            CanManageMeetings: manages,
+            CanEditCommittee: manages,
             CanView: true,
         };
     }
@@ -240,6 +297,8 @@ export class CommitteePermissionHelper {
         this.personID = undefined;
         this.membershipCache = null;
         this.staffCache = undefined;
+        this.managedOrganizationsCache = null;
+        this.committeeOrganizationCache.clear();
     }
 }
 

@@ -3,6 +3,7 @@
 "@mj-biz-apps/committees-core-entities-server": minor
 "@mj-biz-apps/committees-server": minor
 "@mj-biz-apps/committees-integration-tests": minor
+"@mj-biz-apps/committees-ng": minor
 ---
 
 Who may call the Committees operations is tightened, and staff is decided by role.
@@ -14,5 +15,7 @@ Who may call the Committees operations is tightened, and staff is decided by rol
 - **A new `RoleID` for an existing member** changes their role, under the officer rule, instead of being silently ignored.
 - **Duplicate names past 1,000 committees.** `CreateCommittee`'s duplicate-name read is narrowed in SQL to the names that can match (`CommitteeOperationRules.NameLikePattern`, escaped) and uncapped (`IgnoreMaxRows`), so it no longer stops at the default row limit.
 - `CommitteeAuthorization` and `BallotReminderService` read through the request's provider (`CommitteeAuthorization.RequestProvider`; `new BallotReminderService(provider)`) instead of `Metadata.Provider`. `CommitteeAuthorization`'s public methods now take the provider as their last argument.
+
+- **The Angular permission helper agrees with the server.** `CommitteePermissionHelper.IsStaffUser` decides staff by the same rule (`Committees Staff`, or a role Committee Management grants `CanAdmin`), from the user's `UserRoles` and `UserInfoEngine`'s application-role catalog, and no longer reads `MJ: User Applications`, so an installer no longer sees management controls the server refuses. A `Committees Organization Manager` who belongs to a committee's organization gets that committee's management permissions (`CanManageMembers`, `CanManageMeetings`, `CanEditCommittee`), not staff.
 
 `committees-core-entities-server` and `committees-server` gain Vitest suites. The `committee-operations` integration bundle picks its staff user by role and a person who belongs to the organization.

@@ -54,13 +54,14 @@ export class BallotCloseResolver extends ResolverBase {
     @Mutation(() => CloseBallotResponse)
     async CloseBallot(
         @Arg('input', () => CloseBallotInput) input: CloseBallotInput,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<CloseBallotResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) return this.refuseClose('Unauthorized: could not resolve user from session');
         if (input.Mode !== 'Close' && input.Mode !== 'Cancel') return this.refuseClose(`Unknown mode "${input.Mode}": use Close or Cancel`);
-        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(input.BallotID, contextUser);
-        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser)) {
+        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(input.BallotID, contextUser, provider);
+        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser, provider)) {
             return this.refuseClose('Forbidden: you are not authorized to close this ballot');
         }
         const service = new BallotCloseService();
@@ -73,12 +74,13 @@ export class BallotCloseResolver extends ResolverBase {
     @Query(() => BallotProgressResponse)
     async BallotProgress(
         @Arg('BallotID', () => String) ballotID: string,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<BallotProgressResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) return this.refuseProgress(ballotID, 'Unauthorized: could not resolve user from session');
-        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(ballotID, contextUser);
-        if (!await CommitteeAuthorization.CanViewCommittee(committeeID, contextUser)) {
+        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(ballotID, contextUser, provider);
+        if (!await CommitteeAuthorization.CanViewCommittee(committeeID, contextUser, provider)) {
             return this.refuseProgress(ballotID, 'Forbidden: you are not a member of this ballot\'s committee');
         }
         const result: BallotProgressResult = await new BallotCloseService().Progress(ballotID, contextUser);

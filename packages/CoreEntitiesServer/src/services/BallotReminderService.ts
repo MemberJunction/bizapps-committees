@@ -1,4 +1,4 @@
-import { Metadata, RunView, UserInfo, LogError } from '@memberjunction/core';
+import { Metadata, RunView, UserInfo, LogError, type IMetadataProvider } from '@memberjunction/core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
 import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
@@ -35,6 +35,13 @@ interface VoteRow { MembershipID: string; }
 export class BallotReminderService {
     private static readonly guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+    /** The provider every read and write runs on: the request's, else the process default. */
+    private readonly provider: IMetadataProvider;
+
+    constructor(provider?: IMetadataProvider) {
+        this.provider = provider ?? Metadata.Provider;
+    }
+
     public async RemindNonVoters(ballotID: string, contextUser: UserInfo): Promise<RemindResult> {
         try {
             if (!BallotReminderService.guidPattern.test(ballotID)) return this.fail('Invalid ballot ID');
@@ -68,8 +75,8 @@ export class BallotReminderService {
     // ── Non-voter computation (digest reuses this) ──────────────
 
     public async FindNonVoters(ballot: BallotRow, contextUser: UserInfo): Promise<MembershipRow[]> {
-        await CommitteesLookupEngine.Instance.Config(false, contextUser);
-        const rv = new RunView();
+        await CommitteesLookupEngine.Instance.Config(false, contextUser, this.provider);
+        const rv = RunView.FromMetadataProvider(this.provider);
         const [termsR, membershipsR, votesR] = await rv.RunViews([
             { EntityName: 'Committees: Terms', ExtraFilter: `CommitteeID = '${ballot.CommitteeID}' AND Status = 'Active'`, Fields: ['ID', 'CommitteeID', 'Status'], ResultType: 'simple' },
             { EntityName: 'Committees: Memberships', ExtraFilter: "Status = 'Active'", Fields: ['ID', 'TermID', 'PersonID', 'Person', 'RoleID'], ResultType: 'simple' },
@@ -94,7 +101,7 @@ export class BallotReminderService {
     // ── Plumbing ────────────────────────────────────────────────
 
     private async loadBallot(ballotID: string, contextUser: UserInfo): Promise<BallotRow | null> {
-        const rv = new RunView();
+        const rv = RunView.FromMetadataProvider(this.provider);
         const result = await rv.RunView({
             EntityName: 'Committees: Ballots',
             ExtraFilter: `ID = '${ballotID}'`,
@@ -110,14 +117,13 @@ export class BallotReminderService {
      * resolver: a user whose own People link names the Person, else the deprecated LinkedUserID.
      */
     private async loadLinkedUsers(personIDs: string[], contextUser: UserInfo): Promise<Map<string, string>> {
-        return ResolveUserIDsForPeople(personIDs, Metadata.Provider, contextUser);
+        return ResolveUserIDsForPeople(personIDs, this.provider, contextUser);
     }
 
     private async notify(userIDs: string[], ballot: BallotRow, contextUser: UserInfo): Promise<void> {
-        const md = new Metadata();
         const closes = new Date(ballot.ClosesAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         for (const userID of userIDs) {
-            const n = await md.GetEntityObject<MJUserNotificationEntity>('MJ: User Notifications', contextUser);
+            const n = await this.provider.GetEntityObject<MJUserNotificationEntity>('MJ: User Notifications', contextUser);
             n.UserID = userID;
             n.Title = `Your vote is needed: ${ballot.Motion}`;
             n.Message = `${ballot.Committee} has an open e-ballot that closes ${closes}. Cast your vote from My Committees.`;

@@ -30,15 +30,16 @@ export class VideoProviderResolver extends ResolverBase {
     @Mutation(() => ProvisionVideoMeetingResponse)
     async ProvisionVideoMeeting(
         @Arg('MeetingID') meetingID: string,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<ProvisionVideoMeetingResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) {
             return { Success: false, ErrorMessage: 'Unauthorized: could not resolve user from session' };
         }
 
-        const committeeID = await CommitteeAuthorization.GetMeetingCommitteeID(meetingID, contextUser);
-        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser)) {
+        const committeeID = await CommitteeAuthorization.GetMeetingCommitteeID(meetingID, contextUser, provider);
+        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser, provider)) {
             return { Success: false, ErrorMessage: 'Forbidden: you are not authorized to manage this meeting' };
         }
 

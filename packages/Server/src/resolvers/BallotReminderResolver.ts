@@ -27,17 +27,18 @@ export class BallotReminderResolver extends ResolverBase {
     @Mutation(() => RemindBallotNonVotersResponse)
     async RemindBallotNonVoters(
         @Arg('input', () => RemindBallotNonVotersInput) input: RemindBallotNonVotersInput,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<RemindBallotNonVotersResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) {
             return { Success: false, ErrorMessage: 'Unauthorized: could not resolve user from session', TotalNonVoters: 0, RemindedCount: 0, UnreachableNames: [] };
         }
-        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(input.BallotID, contextUser);
-        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser)) {
+        const committeeID = await CommitteeAuthorization.GetBallotCommitteeID(input.BallotID, contextUser, provider);
+        if (!await CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser, provider)) {
             return { Success: false, ErrorMessage: 'Forbidden: you are not authorized to manage this ballot', TotalNonVoters: 0, RemindedCount: 0, UnreachableNames: [] };
         }
-        const service = new BallotReminderService();
+        const service = new BallotReminderService(provider);
         return service.RemindNonVoters(input.BallotID, contextUser);
     }
 }

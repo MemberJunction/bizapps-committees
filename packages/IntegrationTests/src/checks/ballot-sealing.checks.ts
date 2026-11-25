@@ -185,11 +185,11 @@ export const BallotSealingChecks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const governance = World().Committees.governance;
             const [marcus, priya, alex, ruth] = await Promise.all(['marcus', 'priya', 'alex', 'ruth'].map((key) => persona(ctx, key)));
-            Assert(await CommitteeAuthorization.CanActOnCommittee(governance, marcus), 'Marcus, the chair, may close a Governance ballot');
-            Assert(!(await CommitteeAuthorization.CanActOnCommittee(governance, priya)), 'Priya, a member, may not');
-            Assert(!(await CommitteeAuthorization.CanActOnCommittee(governance, ruth)), 'Ruth, off the committee, may not');
-            Assert(await CommitteeAuthorization.CanViewCommittee(governance, alex), 'Alex, a member, may look at participation');
-            Assert(!(await CommitteeAuthorization.CanViewCommittee(governance, ruth)), 'Ruth may not');
+            Assert(await CommitteeAuthorization.CanActOnCommittee(governance, marcus, ProviderOf(ctx)), 'Marcus, the chair, may close a Governance ballot');
+            Assert(!(await CommitteeAuthorization.CanActOnCommittee(governance, priya, ProviderOf(ctx))), 'Priya, a member, may not');
+            Assert(!(await CommitteeAuthorization.CanActOnCommittee(governance, ruth, ProviderOf(ctx))), 'Ruth, off the committee, may not');
+            Assert(await CommitteeAuthorization.CanViewCommittee(governance, alex, ProviderOf(ctx)), 'Alex, a member, may look at participation');
+            Assert(!(await CommitteeAuthorization.CanViewCommittee(governance, ruth, ProviderOf(ctx))), 'Ruth may not');
 
             const [ballot] = await FindRows<{ ID: string }>(ctx, E_BALLOT, `MotionID = '${await motionID(ctx, GOVERNANCE_BALLOT_MOTION)}'`, ['ID']);
             const roster = await governanceVotingCount(ctx);

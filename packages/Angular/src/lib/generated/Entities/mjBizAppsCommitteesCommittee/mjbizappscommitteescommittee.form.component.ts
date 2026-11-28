@@ -19,10 +19,8 @@ export class mjBizAppsCommitteesCommitteeFormComponent extends BaseFormComponent
             { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'committeesArtifacts', sectionName: 'Artifacts', isExpanded: false },
             { sectionKey: 'committeesComments', sectionName: 'Comments', isExpanded: false },
-            { sectionKey: 'committeesBallots', sectionName: 'Ballots', isExpanded: false },
-            { sectionKey: 'committeesCommittees', sectionName: 'Committees', isExpanded: false },
-            { sectionKey: 'committeesMeetings', sectionName: 'Meetings', isExpanded: false },
-            { sectionKey: 'committeesTerms', sectionName: 'Terms', isExpanded: false }
+            { sectionKey: 'committeesMeetingGovernances', sectionName: 'Meeting Governances', isExpanded: false },
+            { sectionKey: 'committeesMotions', sectionName: 'Motions', isExpanded: false }
         ]);
     }
 }

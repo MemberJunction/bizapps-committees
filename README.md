@@ -40,22 +40,21 @@ Committee operations are fragmented across disconnected tools — spreadsheets f
 
 ## Form chrome
 
-Committee, Meeting, Term, and Motion forms use MJ's **left-nav** layout. First-class sections:
+Committee, Term, and Motion forms use MJ's **left-nav** layout. First-class sections:
 
-- **Committee** — Terms, Meetings, child Committees. Artifacts and comments sit in More. Ballots are None (they belong on the Motion).
-- **Meeting** — Agenda, Attendance, Minutes. Motions, artifacts, and comments sit in More. Minutes approved *by* this meeting (`ApprovedByMeetingID`) are None — that is the other end of the Minutes join.
+- **Committee** — Child Committees (`Spaces`), Terms, Meetings (`MJ_BizApps_Tasks: Meetings`), and Memberships. Artifacts and comments sit in More.
+- **Meeting** — Agenda Items (`MJ_BizApps_Tasks: Meeting Agenda Items`), Attendees (`MJ_BizApps_Tasks: Meeting Attendees`), `MeetingGovernance`, and Minutes. Motions, artifacts, and comments sit in More. Minutes approved *by* this meeting (`ApprovedByMeetingID`) are None — that is the other end of the Minutes join.
 - **Term** — Memberships.
-- **Motion** — Votes and Ballots.
+- **Motion** — Linked `MJ_BizApps_Voting: Elections` (`VotingElectionID`) and aggregate tallies.
 
-## Schema Overview
+## Schema Overview (v6.3 C4 Architecture)
 
-All tables live in the `Committees` SQL schema (14 tables):
+All tables live in the `__mj_BizAppsCommittees` SQL schema (11 tables), layered on **MemberJunction 6.3**, **BizApps Common**, **BizApps Tasks**, **BizApps Collaboration**, and **BizApps Voting**:
 
-**Structure** -- Type, Committee, Term
-**People** -- Role, Membership
-**Operations** -- Meeting, AgendaItem, Attendance
-**Governance** -- Motion, Vote
-**Outcomes** -- ActionItem, Artifact, ArtifactType, Minute
+- **Structure (IsA `MJ_BizApps_Collaboration: Spaces`)** — `Type`, `Committee` (`PK = FK -> __mj_BizAppsCollaboration.Space.ID`), `Term` (`PK = FK -> __mj_BizAppsCollaboration.Space.ID`)
+- **People** — `Role`, `Membership`
+- **Operations (`MJ_BizApps_Tasks: Meetings` + Extension)** — `MeetingGovernance` (1:1 parliamentary quorum, gavel timestamps, executive session, and quorum risk columns referencing `__mj_BizAppsTasks.Meeting`)
+- **Governance & Outcomes** — `Motion` (with `CommitteeID` and optional `VotingElectionID -> __mj_BizAppsVoting.Election`), `Artifact`, `ArtifactType`, `Minute`, `Comment`
 
 > **MJ Docs Dual-Read Bridge**: `Committees: Minutes` adds nullable `MJArtifactID` and `ApprovedArtifactVersionID` FKs (`__mj.Artifact` / `__mj.ArtifactVersion`) and `Committees: Artifacts` adds nullable `MJArtifactID` while preserving legacy `Minute.Content` and external URL columns. `MinuteArtifactBridgeService` (`@mj-biz-apps/committees-core`) batches dual-read lookups via `RunViews`, and `@mj-biz-apps/committees-ng` integrates `@memberjunction/ng-artifacts` (`<mj-artifact-viewer-panel>`) for pinned/live MJ Docs rendering and opt-in legacy bridging.
 
@@ -115,24 +114,26 @@ npm start
 
 ```
 Committees OpenApp (this repo)                    @mj-biz-apps/committees-*
-    ├── Angular/             → committees-ng       (dashboard components, 5 tabs)
-    ├── Entities/            → committees-entities  (CodeGen entity classes)
-    ├── Actions/             → committees-actions   (CodeGen action classes)
-    ├── Core/                → committees-core      (business logic, AI agent)
-    └── Server/              → committees-server    (bootstrap, resolvers)
+    ├── Angular/               → committees-ng                 (dashboard & Space UI drivers)
+    ├── Entities/              → committees-entities           (CodeGen + custom IsA Space entities)
+    ├── Actions/               → committees-actions            (CodeGen action classes)
+    ├── Core/                  → committees-core               (shared lookup & business services)
+    ├── CoreEntitiesServer/    → committees-core-entities-server (server hooks)
+    └── Server/                → committees-server             (Collaboration Space drivers & resolvers)
 
 Installs into ↓
 
-BAC OpenApp (@mj-biz-apps/common-*)
-    ├── Person, Organization, Address, etc.
-    └── Shared entities committees FK to (never duplicated)
+Upstream OpenApps (Hard Dependencies in mj-app.json)
+    ├── @mj-biz-apps/common-*         (People, Organizations)
+    ├── @mj-biz-apps/tasks-*          (Tasks, Meetings, Agenda Items, Attendees)
+    ├── @mj-biz-apps/collaboration-*  (Spaces, SpaceTypes, SpaceMembers, fnCollaborationAccess RLS)
+    └── @mj-biz-apps/voting-*         (Elections, Ballots, Secret/Open Tallies)
 
 Runs on ↓
 
-MemberJunction Core
-    ├── Auth, RBAC, Notifications, AI Framework
-    ├── Record Changes (version control)
-    ├── Scheduled Jobs, Actions, Class Factory
+MemberJunction Core (>=6.3.0-edge.1 <7.0.0)
+    ├── Auth, RBAC, Notifications, AI Framework, MJ Docs (MJ: Artifacts)
+    ├── Record Changes (version control), RLS filters, Chief of Staff Skills
     └── Angular Explorer shell + generated forms
 ```
 

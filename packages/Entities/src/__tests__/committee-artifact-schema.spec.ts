@@ -3,10 +3,9 @@ import { BaseEntity, RunView } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import {
     mjBizAppsCommitteesArtifactSchema,
-    mjBizAppsCommitteesAttendanceSchema,
+    mjBizAppsCommitteesMeetingGovernanceSchema,
     mjBizAppsCommitteesMinuteSchema,
     mjBizAppsCommitteesMotionSchema,
-    mjBizAppsCommitteesVoteSchema,
     MinuteEntityCustom,
     LoadCustomMinuteEntity,
 } from '../index';
@@ -62,15 +61,17 @@ describe('Committees MJ Docs additive schema & entity parity', () => {
         expect(shape.URL.safeParse('https://drive.google.com/file/d/abc').success).toBe(true);
     });
 
-    it('keeps Motion, Vote, and Attendance notes strictly relational (Category C)', () => {
+    it('keeps Motion Notes relational and wires CommitteeID / VotingElectionID cleanly without Vote or Attendance tables', () => {
         expect(mjBizAppsCommitteesMotionSchema.shape).toHaveProperty('Notes');
+        expect(mjBizAppsCommitteesMotionSchema.shape).toHaveProperty('CommitteeID');
+        expect(mjBizAppsCommitteesMotionSchema.shape).toHaveProperty('VotingElectionID');
         expect(mjBizAppsCommitteesMotionSchema.shape).not.toHaveProperty('MJArtifactID');
 
-        expect(mjBizAppsCommitteesVoteSchema.shape).toHaveProperty('Notes');
-        expect(mjBizAppsCommitteesVoteSchema.shape).not.toHaveProperty('MJArtifactID');
-
-        expect(mjBizAppsCommitteesAttendanceSchema.shape).toHaveProperty('Notes');
-        expect(mjBizAppsCommitteesAttendanceSchema.shape).not.toHaveProperty('MJArtifactID');
+        expect(mjBizAppsCommitteesMeetingGovernanceSchema.shape).toHaveProperty('MeetingID');
+        expect(mjBizAppsCommitteesMeetingGovernanceSchema.shape).toHaveProperty('CommitteeID');
+        expect(mjBizAppsCommitteesMeetingGovernanceSchema.shape).toHaveProperty('QuorumRequired');
+        expect(mjBizAppsCommitteesMeetingGovernanceSchema.shape).toHaveProperty('PredictedQuorumRiskBand');
+        expect(mjBizAppsCommitteesMeetingGovernanceSchema.shape).not.toHaveProperty('MJArtifactID');
     });
 
     it('registers MinuteEntityCustom under Committees: Minutes in MJGlobal ClassFactory', () => {

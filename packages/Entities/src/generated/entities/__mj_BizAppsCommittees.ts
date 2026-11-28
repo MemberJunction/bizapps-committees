@@ -2,312 +2,18 @@ import { BaseEntity, EntitySaveOptions, EntityDeleteOptions, CompositeKey, Valid
 import { RegisterClass } from "@memberjunction/global";
 export * from '../schemas/__mj_BizAppsCommittees.js';
 import type {
-  mjBizAppsCommitteesAgendaItemEntityType,
   mjBizAppsCommitteesArtifactTypeEntityType,
   mjBizAppsCommitteesArtifactEntityType,
-  mjBizAppsCommitteesAttendanceEntityType,
-  mjBizAppsCommitteesBallotEntityType,
   mjBizAppsCommitteesCommentEntityType,
   mjBizAppsCommitteesCommitteeEntityType,
-  mjBizAppsCommitteesMeetingEntityType,
+  mjBizAppsCommitteesMeetingGovernanceEntityType,
   mjBizAppsCommitteesMembershipEntityType,
   mjBizAppsCommitteesMinuteEntityType,
   mjBizAppsCommitteesMotionEntityType,
   mjBizAppsCommitteesRoleEntityType,
   mjBizAppsCommitteesTermEntityType,
-  mjBizAppsCommitteesTypeEntityType,
-  mjBizAppsCommitteesVideoProviderEntityType,
-  mjBizAppsCommitteesVoteEntityType
+  mjBizAppsCommitteesTypeEntityType
 } from '../schemas/__mj_BizAppsCommittees.js';
-
-/**
- * Committees: Agenda Items - strongly typed entity sub-class
- * * Schema: __mj_BizAppsCommittees
- * * Base Table: AgendaItem
- * * Base View: vwAgendaItems
- * * @description Structured agenda items for meetings with hierarchy support
- * * Primary Key: ID
- * @extends {BaseEntity}
- * @class
- * @public
- */
-@RegisterClass(BaseEntity, 'Committees: Agenda Items')
-export class mjBizAppsCommitteesAgendaItemEntity extends BaseEntity<mjBizAppsCommitteesAgendaItemEntityType> {
-    /**
-    * Loads the Committees: Agenda Items record from the database
-    * @param ID: string - primary key value to load the Committees: Agenda Items record.
-    * @param EntityRelationshipsToLoad - (optional) the relationships to load
-    * @returns {Promise<boolean>} - true if successful, false otherwise
-    * @public
-    * @async
-    * @memberof mjBizAppsCommitteesAgendaItemEntity
-    * @method
-    * @override
-    */
-    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
-        const compositeKey: CompositeKey = new CompositeKey();
-        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
-        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
-    }
-
-    /**
-    * * Field Name: ID
-    * * Display Name: ID
-    * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
-    */
-    get ID(): string {
-        return this.Get('ID');
-    }
-    set ID(value: string) {
-        this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: MeetingID
-    * * Display Name: Meeting ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
-    */
-    get MeetingID(): string {
-        return this.Get('MeetingID');
-    }
-    set MeetingID(value: string) {
-        this.Set('MeetingID', value);
-    }
-
-    /**
-    * * Field Name: ParentAgendaItemID
-    * * Display Name: Parent Agenda Item ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Agenda Items (vwAgendaItems.ID)
-    */
-    get ParentAgendaItemID(): string | null {
-        return this.Get('ParentAgendaItemID');
-    }
-    set ParentAgendaItemID(value: string | null) {
-        this.Set('ParentAgendaItemID', value);
-    }
-
-    /**
-    * * Field Name: Sequence
-    * * Display Name: Sequence
-    * * SQL Data Type: int
-    */
-    get Sequence(): number {
-        return this.Get('Sequence');
-    }
-    set Sequence(value: number) {
-        this.Set('Sequence', value);
-    }
-
-    /**
-    * * Field Name: Name
-    * * Display Name: Name
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Name(): string {
-        return this.Get('Name');
-    }
-    set Name(value: string) {
-        this.Set('Name', value);
-    }
-
-    /**
-    * * Field Name: Description
-    * * Display Name: Description
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get Description(): string | null {
-        return this.Get('Description');
-    }
-    set Description(value: string | null) {
-        this.Set('Description', value);
-    }
-
-    /**
-    * * Field Name: PresenterPersonID
-    * * Display Name: Presenter Person ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ_BizApps_Common: People (vwPeople.ID)
-    */
-    get PresenterPersonID(): string | null {
-        return this.Get('PresenterPersonID');
-    }
-    set PresenterPersonID(value: string | null) {
-        this.Set('PresenterPersonID', value);
-    }
-
-    /**
-    * * Field Name: DurationMinutes
-    * * Display Name: Duration Minutes
-    * * SQL Data Type: int
-    */
-    get DurationMinutes(): number | null {
-        return this.Get('DurationMinutes');
-    }
-    set DurationMinutes(value: number | null) {
-        this.Set('DurationMinutes', value);
-    }
-
-    /**
-    * * Field Name: ItemType
-    * * Display Name: Item Type
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: Discussion
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Action
-    *   * Discussion
-    *   * Information
-    *   * Other
-    *   * Report
-    *   * Vote
-    */
-    get ItemType(): 'Action' | 'Discussion' | 'Information' | 'Other' | 'Report' | 'Vote' {
-        return this.Get('ItemType');
-    }
-    set ItemType(value: 'Action' | 'Discussion' | 'Information' | 'Other' | 'Report' | 'Vote') {
-        this.Set('ItemType', value);
-    }
-
-    /**
-    * * Field Name: RelatedDocumentURL
-    * * Display Name: Related Document URL
-    * * SQL Data Type: nvarchar(1000)
-    */
-    get RelatedDocumentURL(): string | null {
-        return this.Get('RelatedDocumentURL');
-    }
-    set RelatedDocumentURL(value: string | null) {
-        this.Set('RelatedDocumentURL', value);
-    }
-
-    /**
-    * * Field Name: Status
-    * * Display Name: Status
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: Pending
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Completed
-    *   * Discussed
-    *   * Pending
-    *   * Skipped
-    *   * Tabled
-    */
-    get Status(): 'Completed' | 'Discussed' | 'Pending' | 'Skipped' | 'Tabled' {
-        return this.Get('Status');
-    }
-    set Status(value: 'Completed' | 'Discussed' | 'Pending' | 'Skipped' | 'Tabled') {
-        this.Set('Status', value);
-    }
-
-    /**
-    * * Field Name: Notes
-    * * Display Name: Notes
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get Notes(): string | null {
-        return this.Get('Notes');
-    }
-    set Notes(value: string | null) {
-        this.Set('Notes', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
-    * * Field Name: Meeting
-    * * Display Name: Meeting
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Meeting(): string | null {
-        return this.Get('Meeting');
-    }
-
-    /**
-    * * Field Name: ParentAgendaItem
-    * * Display Name: Parent Agenda Item
-    * * SQL Data Type: nvarchar(255)
-    */
-    get ParentAgendaItem(): string | null {
-        return this.Get('ParentAgendaItem');
-    }
-
-    /**
-    * * Field Name: PresenterPerson
-    * * Display Name: Presenter Person
-    * * SQL Data Type: nvarchar(250)
-    */
-    get PresenterPerson(): string | null {
-        return this.Get('PresenterPerson');
-    }
-
-    /**
-    * * Field Name: RootParentAgendaItemID
-    * * Display Name: Root Parent Agenda Item ID
-    * * SQL Data Type: uniqueidentifier
-    */
-    get RootParentAgendaItemID(): string | null {
-        return this.Get('RootParentAgendaItemID');
-    }
-
-    /**
-    * * Field Name: ParentAgendaItemIDDepth
-    * * Display Name: Parent Agenda Item ID Depth
-    * * SQL Data Type: int
-    */
-    get ParentAgendaItemIDDepth(): number | null {
-        return this.Get('ParentAgendaItemIDDepth');
-    }
-
-    /**
-    * * Field Name: ParentAgendaItemIDPath
-    * * Display Name: Parent Agenda Item ID Path
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get ParentAgendaItemIDPath(): string | null {
-        return this.Get('ParentAgendaItemIDPath');
-    }
-
-    /**
-    * * Field Name: ParentAgendaItemIDIsLeaf
-    * * Display Name: Parent Agenda Item ID Is Leaf
-    * * SQL Data Type: bit
-    */
-    get ParentAgendaItemIDIsLeaf(): boolean | null {
-        return this.Get('ParentAgendaItemIDIsLeaf');
-    }
-
-    /**
-    * * Field Name: ParentAgendaItemIDChildCount
-    * * Display Name: Parent Agenda Item ID Child Count
-    * * SQL Data Type: int
-    */
-    get ParentAgendaItemIDChildCount(): number | null {
-        return this.Get('ParentAgendaItemIDChildCount');
-    }
-}
-
 
 /**
  * Committees: Artifact Types - strongly typed entity sub-class
@@ -492,7 +198,7 @@ export class mjBizAppsCommitteesArtifactEntity extends BaseEntity<mjBizAppsCommi
     * * Field Name: MeetingID
     * * Display Name: Meeting ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
     */
     get MeetingID(): string | null {
         return this.Get('MeetingID');
@@ -505,7 +211,7 @@ export class mjBizAppsCommitteesArtifactEntity extends BaseEntity<mjBizAppsCommi
     * * Field Name: AgendaItemID
     * * Display Name: Agenda Item ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Agenda Items (vwAgendaItems.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meeting Agenda Items (vwMeetingAgendaItems.ID)
     */
     get AgendaItemID(): string | null {
         return this.Get('AgendaItemID');
@@ -682,7 +388,7 @@ export class mjBizAppsCommitteesArtifactEntity extends BaseEntity<mjBizAppsCommi
     /**
     * * Field Name: Committee
     * * Display Name: Committee
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(200)
     */
     get Committee(): string | null {
         return this.Get('Committee');
@@ -700,7 +406,7 @@ export class mjBizAppsCommitteesArtifactEntity extends BaseEntity<mjBizAppsCommi
     /**
     * * Field Name: AgendaItem
     * * Display Name: Agenda Item
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(500)
     */
     get AgendaItem(): string | null {
         return this.Get('AgendaItem');
@@ -740,433 +446,6 @@ export class mjBizAppsCommitteesArtifactEntity extends BaseEntity<mjBizAppsCommi
     */
     get MJArtifact(): string | null {
         return this.Get('MJArtifact');
-    }
-}
-
-
-/**
- * Committees: Attendances - strongly typed entity sub-class
- * * Schema: __mj_BizAppsCommittees
- * * Base Table: Attendance
- * * Base View: vwAttendances
- * * @description Meeting attendance records for committee members
- * * Primary Key: ID
- * @extends {BaseEntity}
- * @class
- * @public
- */
-@RegisterClass(BaseEntity, 'Committees: Attendances')
-export class mjBizAppsCommitteesAttendanceEntity extends BaseEntity<mjBizAppsCommitteesAttendanceEntityType> {
-    /**
-    * Loads the Committees: Attendances record from the database
-    * @param ID: string - primary key value to load the Committees: Attendances record.
-    * @param EntityRelationshipsToLoad - (optional) the relationships to load
-    * @returns {Promise<boolean>} - true if successful, false otherwise
-    * @public
-    * @async
-    * @memberof mjBizAppsCommitteesAttendanceEntity
-    * @method
-    * @override
-    */
-    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
-        const compositeKey: CompositeKey = new CompositeKey();
-        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
-        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
-    }
-
-    /**
-    * * Field Name: ID
-    * * Display Name: ID
-    * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
-    */
-    get ID(): string {
-        return this.Get('ID');
-    }
-    set ID(value: string) {
-        this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: MeetingID
-    * * Display Name: Meeting ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
-    */
-    get MeetingID(): string {
-        return this.Get('MeetingID');
-    }
-    set MeetingID(value: string) {
-        this.Set('MeetingID', value);
-    }
-
-    /**
-    * * Field Name: PersonID
-    * * Display Name: Person ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ_BizApps_Common: People (vwPeople.ID)
-    */
-    get PersonID(): string {
-        return this.Get('PersonID');
-    }
-    set PersonID(value: string) {
-        this.Set('PersonID', value);
-    }
-
-    /**
-    * * Field Name: AttendanceStatus
-    * * Display Name: Attendance Status
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: Expected
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Absent
-    *   * Excused
-    *   * Expected
-    *   * Partial
-    *   * Present
-    */
-    get AttendanceStatus(): 'Absent' | 'Excused' | 'Expected' | 'Partial' | 'Present' {
-        return this.Get('AttendanceStatus');
-    }
-    set AttendanceStatus(value: 'Absent' | 'Excused' | 'Expected' | 'Partial' | 'Present') {
-        this.Set('AttendanceStatus', value);
-    }
-
-    /**
-    * * Field Name: JoinedAt
-    * * Display Name: Joined At
-    * * SQL Data Type: datetimeoffset
-    */
-    get JoinedAt(): Date | null {
-        return this.Get('JoinedAt');
-    }
-    set JoinedAt(value: Date | null) {
-        this.Set('JoinedAt', value);
-    }
-
-    /**
-    * * Field Name: LeftAt
-    * * Display Name: Left At
-    * * SQL Data Type: datetimeoffset
-    */
-    get LeftAt(): Date | null {
-        return this.Get('LeftAt');
-    }
-    set LeftAt(value: Date | null) {
-        this.Set('LeftAt', value);
-    }
-
-    /**
-    * * Field Name: Notes
-    * * Display Name: Notes
-    * * SQL Data Type: nvarchar(500)
-    */
-    get Notes(): string | null {
-        return this.Get('Notes');
-    }
-    set Notes(value: string | null) {
-        this.Set('Notes', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
-    * * Field Name: Meeting
-    * * Display Name: Meeting
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Meeting(): string | null {
-        return this.Get('Meeting');
-    }
-
-    /**
-    * * Field Name: Person
-    * * Display Name: Person
-    * * SQL Data Type: nvarchar(250)
-    */
-    get Person(): string | null {
-        return this.Get('Person');
-    }
-}
-
-
-/**
- * Committees: Ballots - strongly typed entity sub-class
- * * Schema: __mj_BizAppsCommittees
- * * Base Table: Ballot
- * * Base View: vwBallots
- * * @description Between-meeting e-ballot: the voting window for exactly one Motion, with pass threshold and sealed-choice flag. Votes attach to the Motion as ordinary Vote records; while sealed, vote choices are withheld from all consumers until the ballot closes.
- * * Primary Key: ID
- * @extends {BaseEntity}
- * @class
- * @public
- */
-@RegisterClass(BaseEntity, 'Committees: Ballots')
-export class mjBizAppsCommitteesBallotEntity extends BaseEntity<mjBizAppsCommitteesBallotEntityType> {
-    /**
-    * Loads the Committees: Ballots record from the database
-    * @param ID: string - primary key value to load the Committees: Ballots record.
-    * @param EntityRelationshipsToLoad - (optional) the relationships to load
-    * @returns {Promise<boolean>} - true if successful, false otherwise
-    * @public
-    * @async
-    * @memberof mjBizAppsCommitteesBallotEntity
-    * @method
-    * @override
-    */
-    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
-        const compositeKey: CompositeKey = new CompositeKey();
-        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
-        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
-    }
-
-    /**
-    * Validate() method override for Committees: Ballots entity. This is an auto-generated method that invokes the generated validators for this entity for the following fields:
-    * * Table-Level: The closing time must be later than the opening time, ensuring that a voting period cannot end before it starts.
-    * @public
-    * @method
-    * @override
-    */
-    public override Validate(): ValidationResult {
-        const result = super.Validate();
-        this.ValidateClosesAtAfterOpensAt(result);
-        result.Success = result.Success && (result.Errors.length === 0);
-
-        return result;
-    }
-
-    /**
-    * The closing time must be later than the opening time, ensuring that a voting period cannot end before it starts.
-    * @param result - the ValidationResult object to add any errors or warnings to
-    * @public
-    * @method
-    */
-    public ValidateClosesAtAfterOpensAt(result: ValidationResult) {
-    	// Both OpensAt and ClosesAt are required fields, but we still guard against unexpected nulls
-    	if (this.OpensAt != null && this.ClosesAt != null && !(this.ClosesAt > this.OpensAt)) {
-    		result.Errors.push(new ValidationErrorInfo(
-    			"ClosesAt",
-    			"Closing time must be after opening time.",
-    			this.ClosesAt,
-    			ValidationErrorType.Failure
-    		));
-    	}
-    }
-
-    /**
-    * * Field Name: ID
-    * * Display Name: ID
-    * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
-    */
-    get ID(): string {
-        return this.Get('ID');
-    }
-    set ID(value: string) {
-        this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: CommitteeID
-    * * Display Name: Committee ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Committees (vwCommittees.ID)
-    * * Description: Committee this ballot belongs to; also the committee scope for the ballot's meeting-less Motion
-    */
-    get CommitteeID(): string {
-        return this.Get('CommitteeID');
-    }
-    set CommitteeID(value: string) {
-        this.Set('CommitteeID', value);
-    }
-
-    /**
-    * * Field Name: MotionID
-    * * Display Name: Motion ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Motions (vwMotions.ID)
-    * * Description: The Motion this ballot decides — exactly one ballot per motion (unique)
-    */
-    get MotionID(): string {
-        return this.Get('MotionID');
-    }
-    set MotionID(value: string) {
-        this.Set('MotionID', value);
-    }
-
-    /**
-    * * Field Name: OpensAt
-    * * Display Name: Opens At
-    * * SQL Data Type: datetimeoffset
-    * * Description: When voting opens
-    */
-    get OpensAt(): Date {
-        return this.Get('OpensAt');
-    }
-    set OpensAt(value: Date) {
-        this.Set('OpensAt', value);
-    }
-
-    /**
-    * * Field Name: ClosesAt
-    * * Display Name: Closes At
-    * * SQL Data Type: datetimeoffset
-    * * Description: Scheduled close of the voting window (UI countdown target)
-    */
-    get ClosesAt(): Date {
-        return this.Get('ClosesAt');
-    }
-    set ClosesAt(value: Date) {
-        this.Set('ClosesAt', value);
-    }
-
-    /**
-    * * Field Name: ClosedAt
-    * * Display Name: Closed At
-    * * SQL Data Type: datetimeoffset
-    * * Description: When the ballot actually closed (early close or scheduled); NULL while open
-    */
-    get ClosedAt(): Date | null {
-        return this.Get('ClosedAt');
-    }
-    set ClosedAt(value: Date | null) {
-        this.Set('ClosedAt', value);
-    }
-
-    /**
-    * * Field Name: ThresholdType
-    * * Display Name: Threshold Type
-    * * SQL Data Type: nvarchar(20)
-    * * Default Value: SimpleMajority
-    * * Value List Type: List
-    * * Possible Values 
-    *   * SimpleMajority
-    *   * TwoThirds
-    *   * Unanimous
-    * * Description: Pass threshold measured against the committee's voting members: SimpleMajority, TwoThirds, or Unanimous
-    */
-    get ThresholdType(): 'SimpleMajority' | 'TwoThirds' | 'Unanimous' {
-        return this.Get('ThresholdType');
-    }
-    set ThresholdType(value: 'SimpleMajority' | 'TwoThirds' | 'Unanimous') {
-        this.Set('ThresholdType', value);
-    }
-
-    /**
-    * * Field Name: IsSealed
-    * * Display Name: Is Sealed
-    * * SQL Data Type: bit
-    * * Default Value: 1
-    * * Description: When 1, individual vote choices are withheld from all consumers (including admins) until the ballot closes; participation (who has voted) remains visible
-    */
-    get IsSealed(): boolean {
-        return this.Get('IsSealed');
-    }
-    set IsSealed(value: boolean) {
-        this.Set('IsSealed', value);
-    }
-
-    /**
-    * * Field Name: Status
-    * * Display Name: Status
-    * * SQL Data Type: nvarchar(20)
-    * * Default Value: Open
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Cancelled
-    *   * Closed
-    *   * Open
-    * * Description: Ballot lifecycle: Open (accepting votes), Closed (result computed, votes unsealed, Motion stamped), Cancelled
-    */
-    get Status(): 'Cancelled' | 'Closed' | 'Open' {
-        return this.Get('Status');
-    }
-    set Status(value: 'Cancelled' | 'Closed' | 'Open') {
-        this.Set('Status', value);
-    }
-
-    /**
-    * * Field Name: CreatedByMembershipID
-    * * Display Name: Created By Membership ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Memberships (vwMemberships.ID)
-    * * Description: Membership of the member who opened the ballot (typically the Chair)
-    */
-    get CreatedByMembershipID(): string | null {
-        return this.Get('CreatedByMembershipID');
-    }
-    set CreatedByMembershipID(value: string | null) {
-        this.Set('CreatedByMembershipID', value);
-    }
-
-    /**
-    * * Field Name: ResultNotes
-    * * Display Name: Result Notes
-    * * SQL Data Type: nvarchar(MAX)
-    * * Description: Certification text recorded at close (result summary, any procedural notes)
-    */
-    get ResultNotes(): string | null {
-        return this.Get('ResultNotes');
-    }
-    set ResultNotes(value: string | null) {
-        this.Set('ResultNotes', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
-    * * Field Name: Committee
-    * * Display Name: Committee
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Committee(): string | null {
-        return this.Get('Committee');
-    }
-
-    /**
-    * * Field Name: Motion
-    * * Display Name: Motion
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Motion(): string | null {
-        return this.Get('Motion');
     }
 }
 
@@ -1231,7 +510,7 @@ export class mjBizAppsCommitteesCommentEntity extends BaseEntity<mjBizAppsCommit
     * * Field Name: MeetingID
     * * Display Name: Meeting ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
     */
     get MeetingID(): string | null {
         return this.Get('MeetingID');
@@ -1244,7 +523,7 @@ export class mjBizAppsCommitteesCommentEntity extends BaseEntity<mjBizAppsCommit
     * * Field Name: AgendaItemID
     * * Display Name: Agenda Item ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Agenda Items (vwAgendaItems.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meeting Agenda Items (vwMeetingAgendaItems.ID)
     */
     get AgendaItemID(): string | null {
         return this.Get('AgendaItemID');
@@ -1365,7 +644,7 @@ export class mjBizAppsCommitteesCommentEntity extends BaseEntity<mjBizAppsCommit
     /**
     * * Field Name: Committee
     * * Display Name: Committee
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(200)
     */
     get Committee(): string | null {
         return this.Get('Committee');
@@ -1383,7 +662,7 @@ export class mjBizAppsCommitteesCommentEntity extends BaseEntity<mjBizAppsCommit
     /**
     * * Field Name: AgendaItem
     * * Display Name: Agenda Item
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(500)
     */
     get AgendaItem(): string | null {
         return this.Get('AgendaItem');
@@ -1468,7 +747,7 @@ export class mjBizAppsCommitteesCommentEntity extends BaseEntity<mjBizAppsCommit
  * * Schema: __mj_BizAppsCommittees
  * * Base Table: Committee
  * * Base View: vwCommittees
- * * @description Core committee records with hierarchy support
+ * * @description Core committee governance record: an IsA subtype of __mj_BizAppsCollaboration.Space sharing Space.ID.
  * * Primary Key: ID
  * @extends {BaseEntity}
  * @class
@@ -1497,7 +776,8 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     * * Field Name: ID
     * * Display Name: ID
     * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
+    * * Description: The Collaboration Space this committee specializes (same value as Space.ID).
     */
     get ID(): string {
         return this.Get('ID');
@@ -1507,34 +787,11 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
 
     /**
-    * * Field Name: Name
-    * * Display Name: Name
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Name(): string {
-        return this.Get('Name');
-    }
-    set Name(value: string) {
-        this.Set('Name', value);
-    }
-
-    /**
-    * * Field Name: Description
-    * * Display Name: Description
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get Description(): string | null {
-        return this.Get('Description');
-    }
-    set Description(value: string | null) {
-        this.Set('Description', value);
-    }
-
-    /**
     * * Field Name: TypeID
     * * Display Name: Type ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: Committees: Types (vwTypes.ID)
+    * * Description: Foreign key to committee type classification.
     */
     get TypeID(): string {
         return this.Get('TypeID');
@@ -1544,23 +801,11 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
 
     /**
-    * * Field Name: ParentCommitteeID
-    * * Display Name: Parent Committee ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Committees (vwCommittees.ID)
-    */
-    get ParentCommitteeID(): string | null {
-        return this.Get('ParentCommitteeID');
-    }
-    set ParentCommitteeID(value: string | null) {
-        this.Set('ParentCommitteeID', value);
-    }
-
-    /**
     * * Field Name: OrganizationID
     * * Display Name: Organization ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
+    * * Description: Foreign key to the sponsoring organization in BizAppsCommon.
     */
     get OrganizationID(): string | null {
         return this.Get('OrganizationID');
@@ -1573,6 +818,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     * * Field Name: CharterDocumentURL
     * * Display Name: Charter Document URL
     * * SQL Data Type: nvarchar(1000)
+    * * Description: URL to the committee charter document.
     */
     get CharterDocumentURL(): string | null {
         return this.Get('CharterDocumentURL');
@@ -1585,6 +831,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     * * Field Name: MissionStatement
     * * Display Name: Mission Statement
     * * SQL Data Type: nvarchar(MAX)
+    * * Description: Formal mission statement of the committee.
     */
     get MissionStatement(): string | null {
         return this.Get('MissionStatement');
@@ -1604,6 +851,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     *   * Dissolved
     *   * Inactive
     *   * Pending
+    * * Description: Lifecycle status: Active, Inactive, Pending, Dissolved.
     */
     get Status(): 'Active' | 'Dissolved' | 'Inactive' | 'Pending' {
         return this.Get('Status');
@@ -1617,36 +865,13 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     * * Display Name: Is Public
     * * SQL Data Type: bit
     * * Default Value: 1
+    * * Description: Whether the committee is publicly visible (maps to Space.Discoverability Listed vs Hidden).
     */
     get IsPublic(): boolean {
         return this.Get('IsPublic');
     }
     set IsPublic(value: boolean) {
         this.Set('IsPublic', value);
-    }
-
-    /**
-    * * Field Name: FormationDate
-    * * Display Name: Formation Date
-    * * SQL Data Type: date
-    */
-    get FormationDate(): Date | null {
-        return this.Get('FormationDate');
-    }
-    set FormationDate(value: Date | null) {
-        this.Set('FormationDate', value);
-    }
-
-    /**
-    * * Field Name: DissolutionDate
-    * * Display Name: Dissolution Date
-    * * SQL Data Type: date
-    */
-    get DissolutionDate(): Date | null {
-        return this.Get('DissolutionDate');
-    }
-    set DissolutionDate(value: Date | null) {
-        this.Set('DissolutionDate', value);
     }
 
     /**
@@ -1670,21 +895,237 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
 
     /**
+    * * Field Name: SpaceTypeID
+    * * Display Name: Space Type ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Types (vwSpaceTypes.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get SpaceTypeID(): string {
+        return this.Get('SpaceTypeID');
+    }
+    set SpaceTypeID(value: string) {
+        this.Set('SpaceTypeID', value);
+    }
+
+    /**
+    * * Field Name: ParentID
+    * * Display Name: Parent ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ParentID(): string | null {
+        return this.Get('ParentID');
+    }
+    set ParentID(value: string | null) {
+        this.Set('ParentID', value);
+    }
+
+    /**
+    * * Field Name: Name
+    * * Display Name: Name
+    * * SQL Data Type: nvarchar(200)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Name(): string {
+        return this.Get('Name');
+    }
+    set Name(value: string) {
+        this.Set('Name', value);
+    }
+
+    /**
+    * * Field Name: Description
+    * * Display Name: Description
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Description(): string | null {
+        return this.Get('Description');
+    }
+    set Description(value: string | null) {
+        this.Set('Description', value);
+    }
+
+    /**
+    * * Field Name: OwnerID
+    * * Display Name: Owner ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get OwnerID(): string {
+        return this.Get('OwnerID');
+    }
+    set OwnerID(value: string) {
+        this.Set('OwnerID', value);
+    }
+
+    /**
+    * * Field Name: InheritsMembership
+    * * Display Name: Inherits Membership
+    * * SQL Data Type: bit
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get InheritsMembership(): boolean {
+        return this.Get('InheritsMembership');
+    }
+    set InheritsMembership(value: boolean) {
+        this.Set('InheritsMembership', value);
+    }
+
+    /**
+    * * Field Name: AgentRetrieval
+    * * Display Name: Agent Retrieval
+    * * SQL Data Type: nvarchar(30)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AgentRetrieval(): string {
+        return this.Get('AgentRetrieval');
+    }
+    set AgentRetrieval(value: string) {
+        this.Set('AgentRetrieval', value);
+    }
+
+    /**
+    * * Field Name: StartedAt
+    * * Display Name: Started At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get StartedAt(): Date | null {
+        return this.Get('StartedAt');
+    }
+    set StartedAt(value: Date | null) {
+        this.Set('StartedAt', value);
+    }
+
+    /**
+    * * Field Name: ClosedAt
+    * * Display Name: Closed At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ClosedAt(): Date | null {
+        return this.Get('ClosedAt');
+    }
+    set ClosedAt(value: Date | null) {
+        this.Set('ClosedAt', value);
+    }
+
+    /**
+    * * Field Name: AllowParentAssignees
+    * * Display Name: Allow Parent Assignees
+    * * SQL Data Type: bit
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AllowParentAssignees(): boolean {
+        return this.Get('AllowParentAssignees');
+    }
+    set AllowParentAssignees(value: boolean) {
+        this.Set('AllowParentAssignees', value);
+    }
+
+    /**
+    * * Field Name: PlannedCloseAt
+    * * Display Name: Planned Close At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get PlannedCloseAt(): Date | null {
+        return this.Get('PlannedCloseAt');
+    }
+    set PlannedCloseAt(value: Date | null) {
+        this.Set('PlannedCloseAt', value);
+    }
+
+    /**
+    * * Field Name: IconClass
+    * * Display Name: Icon Class
+    * * SQL Data Type: nvarchar(100)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get IconClass(): string | null {
+        return this.Get('IconClass');
+    }
+    set IconClass(value: string | null) {
+        this.Set('IconClass', value);
+    }
+
+    /**
+    * * Field Name: Color
+    * * Display Name: Color
+    * * SQL Data Type: nvarchar(50)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Color(): string | null {
+        return this.Get('Color');
+    }
+    set Color(value: string | null) {
+        this.Set('Color', value);
+    }
+
+    /**
+    * * Field Name: BackgroundImageURL
+    * * Display Name: Background Image URL
+    * * SQL Data Type: nvarchar(1000)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get BackgroundImageURL(): string | null {
+        return this.Get('BackgroundImageURL');
+    }
+    set BackgroundImageURL(value: string | null) {
+        this.Set('BackgroundImageURL', value);
+    }
+
+    /**
+    * * Field Name: Configuration
+    * * Display Name: Configuration
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Configuration(): string | null {
+        return this.Get('Configuration');
+    }
+    set Configuration(value: string | null) {
+        this.Set('Configuration', value);
+    }
+
+    /**
+    * * Field Name: StatusID
+    * * Display Name: Status ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get StatusID(): string | null {
+        return this.Get('StatusID');
+    }
+    set StatusID(value: string | null) {
+        this.Set('StatusID', value);
+    }
+
+    /**
+    * * Field Name: ImageURL
+    * * Display Name: Image URL
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ImageURL(): string | null {
+        return this.Get('ImageURL');
+    }
+    set ImageURL(value: string | null) {
+        this.Set('ImageURL', value);
+    }
+
+    /**
     * * Field Name: Type
     * * Display Name: Type
     * * SQL Data Type: nvarchar(100)
     */
     get Type(): string | null {
         return this.Get('Type');
-    }
-
-    /**
-    * * Field Name: ParentCommittee
-    * * Display Name: Parent Committee
-    * * SQL Data Type: nvarchar(255)
-    */
-    get ParentCommittee(): string | null {
-        return this.Get('ParentCommittee');
     }
 
     /**
@@ -1695,75 +1136,30 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     get Organization(): string | null {
         return this.Get('Organization');
     }
-
-    /**
-    * * Field Name: RootParentCommitteeID
-    * * Display Name: Root Parent Committee ID
-    * * SQL Data Type: uniqueidentifier
-    */
-    get RootParentCommitteeID(): string | null {
-        return this.Get('RootParentCommitteeID');
-    }
-
-    /**
-    * * Field Name: ParentCommitteeIDDepth
-    * * Display Name: Parent Committee ID Depth
-    * * SQL Data Type: int
-    */
-    get ParentCommitteeIDDepth(): number | null {
-        return this.Get('ParentCommitteeIDDepth');
-    }
-
-    /**
-    * * Field Name: ParentCommitteeIDPath
-    * * Display Name: Parent Committee ID Path
-    * * SQL Data Type: nvarchar(MAX)
-    */
-    get ParentCommitteeIDPath(): string | null {
-        return this.Get('ParentCommitteeIDPath');
-    }
-
-    /**
-    * * Field Name: ParentCommitteeIDIsLeaf
-    * * Display Name: Parent Committee ID Is Leaf
-    * * SQL Data Type: bit
-    */
-    get ParentCommitteeIDIsLeaf(): boolean | null {
-        return this.Get('ParentCommitteeIDIsLeaf');
-    }
-
-    /**
-    * * Field Name: ParentCommitteeIDChildCount
-    * * Display Name: Parent Committee ID Child Count
-    * * SQL Data Type: int
-    */
-    get ParentCommitteeIDChildCount(): number | null {
-        return this.Get('ParentCommitteeIDChildCount');
-    }
 }
 
 
 /**
- * Committees: Meetings - strongly typed entity sub-class
+ * Committees: Meeting Governances - strongly typed entity sub-class
  * * Schema: __mj_BizAppsCommittees
- * * Base Table: Meeting
- * * Base View: vwMeetings
- * * @description Committee meeting records with scheduling and video conferencing info
+ * * Base Table: MeetingGovernance
+ * * Base View: vwMeetingGovernances
+ * * @description Lean 1:1 committee parliamentary governance metadata for a __mj_BizAppsTasks.Meeting (quorum, gavel timestamps, executive session flag, and materialized quorum risk scoring).
  * * Primary Key: ID
  * @extends {BaseEntity}
  * @class
  * @public
  */
-@RegisterClass(BaseEntity, 'Committees: Meetings')
-export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommitteesMeetingEntityType> {
+@RegisterClass(BaseEntity, 'Committees: Meeting Governances')
+export class mjBizAppsCommitteesMeetingGovernanceEntity extends BaseEntity<mjBizAppsCommitteesMeetingGovernanceEntityType> {
     /**
-    * Loads the Committees: Meetings record from the database
-    * @param ID: string - primary key value to load the Committees: Meetings record.
+    * Loads the Committees: Meeting Governances record from the database
+    * @param ID: string - primary key value to load the Committees: Meeting Governances record.
     * @param EntityRelationshipsToLoad - (optional) the relationships to load
     * @returns {Promise<boolean>} - true if successful, false otherwise
     * @public
     * @async
-    * @memberof mjBizAppsCommitteesMeetingEntity
+    * @memberof mjBizAppsCommitteesMeetingGovernanceEntity
     * @method
     * @override
     */
@@ -1778,6 +1174,7 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     * * Display Name: ID
     * * SQL Data Type: uniqueidentifier
     * * Default Value: newsequentialid()
+    * * Description: Primary key for the MeetingGovernance record.
     */
     get ID(): string {
         return this.Get('ID');
@@ -1787,10 +1184,25 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     }
 
     /**
+    * * Field Name: MeetingID
+    * * Display Name: Meeting ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
+    * * Description: Unique 1:1 foreign key to __mj_BizAppsTasks.Meeting(ID).
+    */
+    get MeetingID(): string {
+        return this.Get('MeetingID');
+    }
+    set MeetingID(value: string) {
+        this.Set('MeetingID', value);
+    }
+
+    /**
     * * Field Name: CommitteeID
     * * Display Name: Committee ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: Committees: Committees (vwCommittees.ID)
+    * * Description: Foreign key to Committees.Committee(ID) owning governance for this meeting.
     */
     get CommitteeID(): string {
         return this.Get('CommitteeID');
@@ -1800,227 +1212,76 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     }
 
     /**
-    * * Field Name: Name
-    * * Display Name: Name
-    * * SQL Data Type: nvarchar(255)
+    * * Field Name: QuorumRequired
+    * * Display Name: Quorum Required
+    * * SQL Data Type: int
+    * * Description: Minimum number of voting members required to establish quorum.
     */
-    get Name(): string {
-        return this.Get('Name');
+    get QuorumRequired(): number | null {
+        return this.Get('QuorumRequired');
     }
-    set Name(value: string) {
-        this.Set('Name', value);
+    set QuorumRequired(value: number | null) {
+        this.Set('QuorumRequired', value);
     }
 
     /**
-    * * Field Name: Description
-    * * Display Name: Description
-    * * SQL Data Type: nvarchar(MAX)
+    * * Field Name: QuorumMet
+    * * Display Name: Quorum Met
+    * * SQL Data Type: bit
+    * * Description: Whether parliamentary quorum was verified as met for this meeting.
     */
-    get Description(): string | null {
-        return this.Get('Description');
+    get QuorumMet(): boolean | null {
+        return this.Get('QuorumMet');
     }
-    set Description(value: string | null) {
-        this.Set('Description', value);
+    set QuorumMet(value: boolean | null) {
+        this.Set('QuorumMet', value);
     }
 
     /**
-    * * Field Name: StartDateTime
-    * * Display Name: Start Date Time
+    * * Field Name: CallToOrderAt
+    * * Display Name: Call To Order At
     * * SQL Data Type: datetimeoffset
+    * * Description: Timestamp when the chair formally called the meeting to order.
     */
-    get StartDateTime(): Date {
-        return this.Get('StartDateTime');
+    get CallToOrderAt(): Date | null {
+        return this.Get('CallToOrderAt');
     }
-    set StartDateTime(value: Date) {
-        this.Set('StartDateTime', value);
+    set CallToOrderAt(value: Date | null) {
+        this.Set('CallToOrderAt', value);
     }
 
     /**
-    * * Field Name: EndDateTime
-    * * Display Name: End Date Time
+    * * Field Name: AdjournedAt
+    * * Display Name: Adjourned At
     * * SQL Data Type: datetimeoffset
+    * * Description: Timestamp when the meeting was formally adjourned.
     */
-    get EndDateTime(): Date | null {
-        return this.Get('EndDateTime');
+    get AdjournedAt(): Date | null {
+        return this.Get('AdjournedAt');
     }
-    set EndDateTime(value: Date | null) {
-        this.Set('EndDateTime', value);
+    set AdjournedAt(value: Date | null) {
+        this.Set('AdjournedAt', value);
     }
 
     /**
-    * * Field Name: TimeZone
-    * * Display Name: Time Zone
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: America/New_York
+    * * Field Name: HasExecutiveSession
+    * * Display Name: Has Executive Session
+    * * SQL Data Type: bit
+    * * Default Value: 0
+    * * Description: Whether the meeting includes a closed executive session.
     */
-    get TimeZone(): string {
-        return this.Get('TimeZone');
+    get HasExecutiveSession(): boolean {
+        return this.Get('HasExecutiveSession');
     }
-    set TimeZone(value: string) {
-        this.Set('TimeZone', value);
-    }
-
-    /**
-    * * Field Name: LocationType
-    * * Display Name: Location Type
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: Virtual
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Hybrid
-    *   * InPerson
-    *   * Virtual
-    */
-    get LocationType(): 'Hybrid' | 'InPerson' | 'Virtual' {
-        return this.Get('LocationType');
-    }
-    set LocationType(value: 'Hybrid' | 'InPerson' | 'Virtual') {
-        this.Set('LocationType', value);
-    }
-
-    /**
-    * * Field Name: LocationText
-    * * Display Name: Location Text
-    * * SQL Data Type: nvarchar(500)
-    */
-    get LocationText(): string | null {
-        return this.Get('LocationText');
-    }
-    set LocationText(value: string | null) {
-        this.Set('LocationText', value);
-    }
-
-    /**
-    * * Field Name: VideoProvider
-    * * Display Name: Video Provider
-    * * SQL Data Type: nvarchar(50)
-    */
-    get VideoProvider(): string | null {
-        return this.Get('VideoProvider');
-    }
-    set VideoProvider(value: string | null) {
-        this.Set('VideoProvider', value);
-    }
-
-    /**
-    * * Field Name: VideoProviderID
-    * * Display Name: Video Provider ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Video Providers (vwVideoProviders.ID)
-    */
-    get VideoProviderID(): string | null {
-        return this.Get('VideoProviderID');
-    }
-    set VideoProviderID(value: string | null) {
-        this.Set('VideoProviderID', value);
-    }
-
-    /**
-    * * Field Name: VideoMeetingID
-    * * Display Name: Video Meeting ID
-    * * SQL Data Type: nvarchar(255)
-    */
-    get VideoMeetingID(): string | null {
-        return this.Get('VideoMeetingID');
-    }
-    set VideoMeetingID(value: string | null) {
-        this.Set('VideoMeetingID', value);
-    }
-
-    /**
-    * * Field Name: VideoJoinURL
-    * * Display Name: Video Join URL
-    * * SQL Data Type: nvarchar(1000)
-    */
-    get VideoJoinURL(): string | null {
-        return this.Get('VideoJoinURL');
-    }
-    set VideoJoinURL(value: string | null) {
-        this.Set('VideoJoinURL', value);
-    }
-
-    /**
-    * * Field Name: VideoRecordingURL
-    * * Display Name: Video Recording URL
-    * * SQL Data Type: nvarchar(1000)
-    */
-    get VideoRecordingURL(): string | null {
-        return this.Get('VideoRecordingURL');
-    }
-    set VideoRecordingURL(value: string | null) {
-        this.Set('VideoRecordingURL', value);
-    }
-
-    /**
-    * * Field Name: TranscriptURL
-    * * Display Name: Transcript URL
-    * * SQL Data Type: nvarchar(1000)
-    */
-    get TranscriptURL(): string | null {
-        return this.Get('TranscriptURL');
-    }
-    set TranscriptURL(value: string | null) {
-        this.Set('TranscriptURL', value);
-    }
-
-    /**
-    * * Field Name: Status
-    * * Display Name: Status
-    * * SQL Data Type: nvarchar(50)
-    * * Default Value: Scheduled
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Cancelled
-    *   * Completed
-    *   * Draft
-    *   * InProgress
-    *   * Postponed
-    *   * Scheduled
-    */
-    get Status(): 'Cancelled' | 'Completed' | 'Draft' | 'InProgress' | 'Postponed' | 'Scheduled' {
-        return this.Get('Status');
-    }
-    set Status(value: 'Cancelled' | 'Completed' | 'Draft' | 'InProgress' | 'Postponed' | 'Scheduled') {
-        this.Set('Status', value);
-    }
-
-    /**
-    * * Field Name: CalendarEventID
-    * * Display Name: Calendar Event ID
-    * * SQL Data Type: nvarchar(255)
-    */
-    get CalendarEventID(): string | null {
-        return this.Get('CalendarEventID');
-    }
-    set CalendarEventID(value: string | null) {
-        this.Set('CalendarEventID', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
+    set HasExecutiveSession(value: boolean) {
+        this.Set('HasExecutiveSession', value);
     }
 
     /**
     * * Field Name: PredictedQuorumRiskProbability
     * * Display Name: Predicted Quorum Risk Probability
     * * SQL Data Type: decimal(5, 4)
-    * * Description: Predicted probability (0.0000 to 1.0000) that this committee meeting will fail to achieve a quorum of voting members.
+    * * Description: Materialized probability (0.0000 to 1.0000) that this meeting will fail to achieve quorum.
     */
     get PredictedQuorumRiskProbability(): number | null {
         return this.Get('PredictedQuorumRiskProbability');
@@ -2039,7 +1300,7 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     *   * High
     *   * Low
     *   * Medium
-    * * Description: Operational quorum risk band classifying quorum risk: Low (<40%), Medium (40-70%), High (>70%), or Critical.
+    * * Description: Materialized operational quorum risk band: Low, Medium, High, or Critical.
     */
     get PredictedQuorumRiskBand(): 'Critical' | 'High' | 'Low' | 'Medium' | null {
         return this.Get('PredictedQuorumRiskBand');
@@ -2052,7 +1313,7 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     * * Field Name: PredictedQuorumRiskScoredAt
     * * Display Name: Predicted Quorum Risk Scored At
     * * SQL Data Type: datetimeoffset
-    * * Description: Timestamp when this meeting was last scored by the predictive quorum risk model.
+    * * Description: Timestamp when quorum risk was last scored.
     */
     get PredictedQuorumRiskScoredAt(): Date | null {
         return this.Get('PredictedQuorumRiskScoredAt');
@@ -2062,129 +1323,41 @@ export class mjBizAppsCommitteesMeetingEntity extends BaseEntity<mjBizAppsCommit
     }
 
     /**
+    * * Field Name: __mj_CreatedAt
+    * * Display Name: Created At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_CreatedAt(): Date {
+        return this.Get('__mj_CreatedAt');
+    }
+
+    /**
+    * * Field Name: __mj_UpdatedAt
+    * * Display Name: Updated At
+    * * SQL Data Type: datetimeoffset
+    * * Default Value: getutcdate()
+    */
+    get __mj_UpdatedAt(): Date {
+        return this.Get('__mj_UpdatedAt');
+    }
+
+    /**
+    * * Field Name: Meeting
+    * * Display Name: Meeting
+    * * SQL Data Type: nvarchar(255)
+    */
+    get Meeting(): string | null {
+        return this.Get('Meeting');
+    }
+
+    /**
     * * Field Name: Committee
     * * Display Name: Committee
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(200)
     */
     get Committee(): string | null {
         return this.Get('Committee');
-    }
-
-    /**
-    * * Field Name: VideoProvider_Virtual
-    * * Display Name: Video Provider Virtual
-    * * SQL Data Type: nvarchar(100)
-    */
-    get VideoProvider_Virtual(): string | null {
-        return this.Get('VideoProvider_Virtual');
-    }
-
-    /**
-    * * Field Name: MeetingDurationMinutes
-    * * Display Name: Meeting Duration Minutes
-    * * SQL Data Type: int
-    */
-    get MeetingDurationMinutes(): number | null {
-        return this.Get('MeetingDurationMinutes');
-    }
-
-    /**
-    * * Field Name: DaysUntilMeeting
-    * * Display Name: Days Until Meeting
-    * * SQL Data Type: int
-    */
-    get DaysUntilMeeting(): number | null {
-        return this.Get('DaysUntilMeeting');
-    }
-
-    /**
-    * * Field Name: IsVirtualFlag
-    * * Display Name: Is Virtual Flag
-    * * SQL Data Type: int
-    */
-    get IsVirtualFlag(): number {
-        return this.Get('IsVirtualFlag');
-    }
-
-    /**
-    * * Field Name: IsHybridFlag
-    * * Display Name: Is Hybrid Flag
-    * * SQL Data Type: int
-    */
-    get IsHybridFlag(): number {
-        return this.Get('IsHybridFlag');
-    }
-
-    /**
-    * * Field Name: IsInPersonFlag
-    * * Display Name: Is In-Person Flag
-    * * SQL Data Type: int
-    */
-    get IsInPersonFlag(): number {
-        return this.Get('IsInPersonFlag');
-    }
-
-    /**
-    * * Field Name: HasVideoLink
-    * * Display Name: Has Video Link
-    * * SQL Data Type: int
-    */
-    get HasVideoLink(): number {
-        return this.Get('HasVideoLink');
-    }
-
-    /**
-    * * Field Name: AgendaItemCount
-    * * Display Name: Agenda Item Count
-    * * SQL Data Type: int
-    */
-    get AgendaItemCount(): number {
-        return this.Get('AgendaItemCount');
-    }
-
-    /**
-    * * Field Name: TotalAttendees
-    * * Display Name: Total Attendees
-    * * SQL Data Type: int
-    */
-    get TotalAttendees(): number {
-        return this.Get('TotalAttendees');
-    }
-
-    /**
-    * * Field Name: ExpectedAttendees
-    * * Display Name: Expected Attendees
-    * * SQL Data Type: int
-    */
-    get ExpectedAttendees(): number {
-        return this.Get('ExpectedAttendees');
-    }
-
-    /**
-    * * Field Name: PresentAttendees
-    * * Display Name: Present Attendees
-    * * SQL Data Type: int
-    */
-    get PresentAttendees(): number {
-        return this.Get('PresentAttendees');
-    }
-
-    /**
-    * * Field Name: AbsentAttendees
-    * * Display Name: Absent Attendees
-    * * SQL Data Type: int
-    */
-    get AbsentAttendees(): number {
-        return this.Get('AbsentAttendees');
-    }
-
-    /**
-    * * Field Name: QuorumRiskOutcome
-    * * Display Name: Quorum Risk Outcome
-    * * SQL Data Type: int
-    */
-    get QuorumRiskOutcome(): number | null {
-        return this.Get('QuorumRiskOutcome');
     }
 }
 
@@ -2397,7 +1570,7 @@ export class mjBizAppsCommitteesMembershipEntity extends BaseEntity<mjBizAppsCom
     /**
     * * Field Name: Term
     * * Display Name: Term
-    * * SQL Data Type: nvarchar(100)
+    * * SQL Data Type: nvarchar(200)
     */
     get Term(): string | null {
         return this.Get('Term');
@@ -2465,7 +1638,7 @@ export class mjBizAppsCommitteesMinuteEntity extends BaseEntity<mjBizAppsCommitt
     * * Field Name: MeetingID
     * * Display Name: Meeting ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
     */
     get MeetingID(): string | null {
         return this.Get('MeetingID');
@@ -2521,7 +1694,7 @@ export class mjBizAppsCommitteesMinuteEntity extends BaseEntity<mjBizAppsCommitt
     * * Field Name: ApprovedByMeetingID
     * * Display Name: Approved By Meeting ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
     */
     get ApprovedByMeetingID(): string | null {
         return this.Get('ApprovedByMeetingID');
@@ -2684,7 +1857,7 @@ export class mjBizAppsCommitteesMotionEntity extends BaseEntity<mjBizAppsCommitt
     * * Field Name: MeetingID
     * * Display Name: Meeting ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Meetings (vwMeetings.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meetings (vwMeetings.ID)
     * * Description: Meeting where the motion was made; NULL for between-meeting e-ballot motions (see Ballot)
     */
     get MeetingID(): string | null {
@@ -2698,7 +1871,7 @@ export class mjBizAppsCommitteesMotionEntity extends BaseEntity<mjBizAppsCommitt
     * * Field Name: AgendaItemID
     * * Display Name: Agenda Item ID
     * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Agenda Items (vwAgendaItems.ID)
+    * * Related Entity/Foreign Key: MJ_BizApps_Tasks: Meeting Agenda Items (vwMeetingAgendaItems.ID)
     */
     get AgendaItemID(): string | null {
         return this.Get('AgendaItemID');
@@ -2871,6 +2044,34 @@ export class mjBizAppsCommitteesMotionEntity extends BaseEntity<mjBizAppsCommitt
     }
 
     /**
+    * * Field Name: CommitteeID
+    * * Display Name: Committee ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: Committees: Committees (vwCommittees.ID)
+    * * Description: Optional foreign key to Committees.Committee(ID) for direct committee scope (including between-meeting e-ballot motions).
+    */
+    get CommitteeID(): string | null {
+        return this.Get('CommitteeID');
+    }
+    set CommitteeID(value: string | null) {
+        this.Set('CommitteeID', value);
+    }
+
+    /**
+    * * Field Name: VotingElectionID
+    * * Display Name: Voting Election ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Voting: Elections (vwElections.ID)
+    * * Description: Optional foreign key to __mj_BizAppsVoting.Election(ID) backing electronic voting for this motion.
+    */
+    get VotingElectionID(): string | null {
+        return this.Get('VotingElectionID');
+    }
+    set VotingElectionID(value: string | null) {
+        this.Set('VotingElectionID', value);
+    }
+
+    /**
     * * Field Name: Meeting
     * * Display Name: Meeting
     * * SQL Data Type: nvarchar(255)
@@ -2882,10 +2083,28 @@ export class mjBizAppsCommitteesMotionEntity extends BaseEntity<mjBizAppsCommitt
     /**
     * * Field Name: AgendaItem
     * * Display Name: Agenda Item
-    * * SQL Data Type: nvarchar(255)
+    * * SQL Data Type: nvarchar(500)
     */
     get AgendaItem(): string | null {
         return this.Get('AgendaItem');
+    }
+
+    /**
+    * * Field Name: Committee
+    * * Display Name: Committee
+    * * SQL Data Type: nvarchar(200)
+    */
+    get Committee(): string | null {
+        return this.Get('Committee');
+    }
+
+    /**
+    * * Field Name: VotingElection
+    * * Display Name: Voting Election
+    * * SQL Data Type: nvarchar(255)
+    */
+    get VotingElection(): string | null {
+        return this.Get('VotingElection');
     }
 }
 
@@ -3035,7 +2254,7 @@ export class mjBizAppsCommitteesRoleEntity extends BaseEntity<mjBizAppsCommittee
  * * Schema: __mj_BizAppsCommittees
  * * Base Table: Term
  * * Base View: vwTerms
- * * @description Time periods for committee membership cycles
+ * * @description Committee term cycle: an IsA subtype of __mj_BizAppsCollaboration.Space sharing Space.ID, parented under the Committee Space via Space.ParentID.
  * * Primary Key: ID
  * @extends {BaseEntity}
  * @class
@@ -3064,62 +2283,14 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     * * Field Name: ID
     * * Display Name: ID
     * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
+    * * Description: The Collaboration Space this term specializes (same value as Space.ID).
     */
     get ID(): string {
         return this.Get('ID');
     }
     set ID(value: string) {
         this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: CommitteeID
-    * * Display Name: Committee ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Committees (vwCommittees.ID)
-    */
-    get CommitteeID(): string {
-        return this.Get('CommitteeID');
-    }
-    set CommitteeID(value: string) {
-        this.Set('CommitteeID', value);
-    }
-
-    /**
-    * * Field Name: Name
-    * * Display Name: Name
-    * * SQL Data Type: nvarchar(100)
-    */
-    get Name(): string {
-        return this.Get('Name');
-    }
-    set Name(value: string) {
-        this.Set('Name', value);
-    }
-
-    /**
-    * * Field Name: StartDate
-    * * Display Name: Start Date
-    * * SQL Data Type: date
-    */
-    get StartDate(): Date {
-        return this.Get('StartDate');
-    }
-    set StartDate(value: Date) {
-        this.Set('StartDate', value);
-    }
-
-    /**
-    * * Field Name: EndDate
-    * * Display Name: End Date
-    * * SQL Data Type: date
-    */
-    get EndDate(): Date | null {
-        return this.Get('EndDate');
-    }
-    set EndDate(value: Date | null) {
-        this.Set('EndDate', value);
     }
 
     /**
@@ -3132,6 +2303,7 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     *   * Active
     *   * Completed
     *   * Upcoming
+    * * Description: Term status: Active, Upcoming, Completed.
     */
     get Status(): 'Active' | 'Completed' | 'Upcoming' {
         return this.Get('Status');
@@ -3161,12 +2333,228 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     }
 
     /**
-    * * Field Name: Committee
-    * * Display Name: Committee
-    * * SQL Data Type: nvarchar(255)
+    * * Field Name: SpaceTypeID
+    * * Display Name: Space Type ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Types (vwSpaceTypes.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
     */
-    get Committee(): string | null {
-        return this.Get('Committee');
+    get SpaceTypeID(): string {
+        return this.Get('SpaceTypeID');
+    }
+    set SpaceTypeID(value: string) {
+        this.Set('SpaceTypeID', value);
+    }
+
+    /**
+    * * Field Name: ParentID
+    * * Display Name: Parent ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ParentID(): string | null {
+        return this.Get('ParentID');
+    }
+    set ParentID(value: string | null) {
+        this.Set('ParentID', value);
+    }
+
+    /**
+    * * Field Name: Name
+    * * Display Name: Name
+    * * SQL Data Type: nvarchar(200)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Name(): string {
+        return this.Get('Name');
+    }
+    set Name(value: string) {
+        this.Set('Name', value);
+    }
+
+    /**
+    * * Field Name: Description
+    * * Display Name: Description
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Description(): string | null {
+        return this.Get('Description');
+    }
+    set Description(value: string | null) {
+        this.Set('Description', value);
+    }
+
+    /**
+    * * Field Name: OwnerID
+    * * Display Name: Owner ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get OwnerID(): string {
+        return this.Get('OwnerID');
+    }
+    set OwnerID(value: string) {
+        this.Set('OwnerID', value);
+    }
+
+    /**
+    * * Field Name: InheritsMembership
+    * * Display Name: Inherits Membership
+    * * SQL Data Type: bit
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get InheritsMembership(): boolean {
+        return this.Get('InheritsMembership');
+    }
+    set InheritsMembership(value: boolean) {
+        this.Set('InheritsMembership', value);
+    }
+
+    /**
+    * * Field Name: AgentRetrieval
+    * * Display Name: Agent Retrieval
+    * * SQL Data Type: nvarchar(30)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AgentRetrieval(): string {
+        return this.Get('AgentRetrieval');
+    }
+    set AgentRetrieval(value: string) {
+        this.Set('AgentRetrieval', value);
+    }
+
+    /**
+    * * Field Name: StartedAt
+    * * Display Name: Started At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get StartedAt(): Date | null {
+        return this.Get('StartedAt');
+    }
+    set StartedAt(value: Date | null) {
+        this.Set('StartedAt', value);
+    }
+
+    /**
+    * * Field Name: ClosedAt
+    * * Display Name: Closed At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ClosedAt(): Date | null {
+        return this.Get('ClosedAt');
+    }
+    set ClosedAt(value: Date | null) {
+        this.Set('ClosedAt', value);
+    }
+
+    /**
+    * * Field Name: AllowParentAssignees
+    * * Display Name: Allow Parent Assignees
+    * * SQL Data Type: bit
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get AllowParentAssignees(): boolean {
+        return this.Get('AllowParentAssignees');
+    }
+    set AllowParentAssignees(value: boolean) {
+        this.Set('AllowParentAssignees', value);
+    }
+
+    /**
+    * * Field Name: PlannedCloseAt
+    * * Display Name: Planned Close At
+    * * SQL Data Type: datetimeoffset
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get PlannedCloseAt(): Date | null {
+        return this.Get('PlannedCloseAt');
+    }
+    set PlannedCloseAt(value: Date | null) {
+        this.Set('PlannedCloseAt', value);
+    }
+
+    /**
+    * * Field Name: IconClass
+    * * Display Name: Icon Class
+    * * SQL Data Type: nvarchar(100)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get IconClass(): string | null {
+        return this.Get('IconClass');
+    }
+    set IconClass(value: string | null) {
+        this.Set('IconClass', value);
+    }
+
+    /**
+    * * Field Name: Color
+    * * Display Name: Color
+    * * SQL Data Type: nvarchar(50)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Color(): string | null {
+        return this.Get('Color');
+    }
+    set Color(value: string | null) {
+        this.Set('Color', value);
+    }
+
+    /**
+    * * Field Name: BackgroundImageURL
+    * * Display Name: Background Image URL
+    * * SQL Data Type: nvarchar(1000)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get BackgroundImageURL(): string | null {
+        return this.Get('BackgroundImageURL');
+    }
+    set BackgroundImageURL(value: string | null) {
+        this.Set('BackgroundImageURL', value);
+    }
+
+    /**
+    * * Field Name: Configuration
+    * * Display Name: Configuration
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get Configuration(): string | null {
+        return this.Get('Configuration');
+    }
+    set Configuration(value: string | null) {
+        this.Set('Configuration', value);
+    }
+
+    /**
+    * * Field Name: StatusID
+    * * Display Name: Status ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get StatusID(): string | null {
+        return this.Get('StatusID');
+    }
+    set StatusID(value: string | null) {
+        this.Set('StatusID', value);
+    }
+
+    /**
+    * * Field Name: ImageURL
+    * * Display Name: Image URL
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ImageURL(): string | null {
+        return this.Get('ImageURL');
+    }
+    set ImageURL(value: string | null) {
+        this.Set('ImageURL', value);
     }
 }
 
@@ -3293,272 +2681,5 @@ export class mjBizAppsCommitteesTypeEntity extends BaseEntity<mjBizAppsCommittee
     */
     get __mj_UpdatedAt(): Date {
         return this.Get('__mj_UpdatedAt');
-    }
-}
-
-
-/**
- * Committees: Video Providers - strongly typed entity sub-class
- * * Schema: __mj_BizAppsCommittees
- * * Base Table: VideoProvider
- * * Base View: vwVideoProviders
- * * @description Configured video conferencing providers for auto-creating meeting URLs
- * * Primary Key: ID
- * @extends {BaseEntity}
- * @class
- * @public
- */
-@RegisterClass(BaseEntity, 'Committees: Video Providers')
-export class mjBizAppsCommitteesVideoProviderEntity extends BaseEntity<mjBizAppsCommitteesVideoProviderEntityType> {
-    /**
-    * Loads the Committees: Video Providers record from the database
-    * @param ID: string - primary key value to load the Committees: Video Providers record.
-    * @param EntityRelationshipsToLoad - (optional) the relationships to load
-    * @returns {Promise<boolean>} - true if successful, false otherwise
-    * @public
-    * @async
-    * @memberof mjBizAppsCommitteesVideoProviderEntity
-    * @method
-    * @override
-    */
-    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
-        const compositeKey: CompositeKey = new CompositeKey();
-        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
-        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
-    }
-
-    /**
-    * * Field Name: ID
-    * * Display Name: ID
-    * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
-    */
-    get ID(): string {
-        return this.Get('ID');
-    }
-    set ID(value: string) {
-        this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: Name
-    * * Display Name: Name
-    * * SQL Data Type: nvarchar(100)
-    */
-    get Name(): string {
-        return this.Get('Name');
-    }
-    set Name(value: string) {
-        this.Set('Name', value);
-    }
-
-    /**
-    * * Field Name: ServerDriverKey
-    * * Display Name: Server Driver Key
-    * * SQL Data Type: nvarchar(100)
-    */
-    get ServerDriverKey(): string {
-        return this.Get('ServerDriverKey');
-    }
-    set ServerDriverKey(value: string) {
-        this.Set('ServerDriverKey', value);
-    }
-
-    /**
-    * * Field Name: IsActive
-    * * Display Name: Is Active
-    * * SQL Data Type: bit
-    * * Default Value: 1
-    */
-    get IsActive(): boolean {
-        return this.Get('IsActive');
-    }
-    set IsActive(value: boolean) {
-        this.Set('IsActive', value);
-    }
-
-    /**
-    * * Field Name: IsDefault
-    * * Display Name: Is Default
-    * * SQL Data Type: bit
-    * * Default Value: 0
-    */
-    get IsDefault(): boolean {
-        return this.Get('IsDefault');
-    }
-    set IsDefault(value: boolean) {
-        this.Set('IsDefault', value);
-    }
-
-    /**
-    * * Field Name: CredentialID
-    * * Display Name: Credential ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ: Credentials (vwCredentials.ID)
-    */
-    get CredentialID(): string | null {
-        return this.Get('CredentialID');
-    }
-    set CredentialID(value: string | null) {
-        this.Set('CredentialID', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
-    * * Field Name: Credential
-    * * Display Name: Credential
-    * * SQL Data Type: nvarchar(200)
-    */
-    get Credential(): string | null {
-        return this.Get('Credential');
-    }
-}
-
-
-/**
- * Committees: Votes - strongly typed entity sub-class
- * * Schema: __mj_BizAppsCommittees
- * * Base Table: Vote
- * * Base View: vwVotes
- * * @description Individual vote records for committee motions
- * * Primary Key: ID
- * @extends {BaseEntity}
- * @class
- * @public
- */
-@RegisterClass(BaseEntity, 'Committees: Votes')
-export class mjBizAppsCommitteesVoteEntity extends BaseEntity<mjBizAppsCommitteesVoteEntityType> {
-    /**
-    * Loads the Committees: Votes record from the database
-    * @param ID: string - primary key value to load the Committees: Votes record.
-    * @param EntityRelationshipsToLoad - (optional) the relationships to load
-    * @returns {Promise<boolean>} - true if successful, false otherwise
-    * @public
-    * @async
-    * @memberof mjBizAppsCommitteesVoteEntity
-    * @method
-    * @override
-    */
-    public async Load(ID: string, EntityRelationshipsToLoad?: string[]) : Promise<boolean> {
-        const compositeKey: CompositeKey = new CompositeKey();
-        compositeKey.KeyValuePairs.push({ FieldName: 'ID', Value: ID });
-        return await super.InnerLoad(compositeKey, EntityRelationshipsToLoad);
-    }
-
-    /**
-    * * Field Name: ID
-    * * Display Name: ID
-    * * SQL Data Type: uniqueidentifier
-    * * Default Value: newsequentialid()
-    */
-    get ID(): string {
-        return this.Get('ID');
-    }
-    set ID(value: string) {
-        this.Set('ID', value);
-    }
-
-    /**
-    * * Field Name: MotionID
-    * * Display Name: Motion ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Motions (vwMotions.ID)
-    */
-    get MotionID(): string {
-        return this.Get('MotionID');
-    }
-    set MotionID(value: string) {
-        this.Set('MotionID', value);
-    }
-
-    /**
-    * * Field Name: MembershipID
-    * * Display Name: Membership ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: Committees: Memberships (vwMemberships.ID)
-    */
-    get MembershipID(): string {
-        return this.Get('MembershipID');
-    }
-    set MembershipID(value: string) {
-        this.Set('MembershipID', value);
-    }
-
-    /**
-    * * Field Name: VoteValue
-    * * Display Name: Vote Value
-    * * SQL Data Type: nvarchar(20)
-    * * Value List Type: List
-    * * Possible Values 
-    *   * Absent
-    *   * Abstain
-    *   * No
-    *   * Yes
-    */
-    get VoteValue(): 'Absent' | 'Abstain' | 'No' | 'Yes' {
-        return this.Get('VoteValue');
-    }
-    set VoteValue(value: 'Absent' | 'Abstain' | 'No' | 'Yes') {
-        this.Set('VoteValue', value);
-    }
-
-    /**
-    * * Field Name: Notes
-    * * Display Name: Notes
-    * * SQL Data Type: nvarchar(500)
-    */
-    get Notes(): string | null {
-        return this.Get('Notes');
-    }
-    set Notes(value: string | null) {
-        this.Set('Notes', value);
-    }
-
-    /**
-    * * Field Name: __mj_CreatedAt
-    * * Display Name: Created At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_CreatedAt(): Date {
-        return this.Get('__mj_CreatedAt');
-    }
-
-    /**
-    * * Field Name: __mj_UpdatedAt
-    * * Display Name: Updated At
-    * * SQL Data Type: datetimeoffset
-    * * Default Value: getutcdate()
-    */
-    get __mj_UpdatedAt(): Date {
-        return this.Get('__mj_UpdatedAt');
-    }
-
-    /**
-    * * Field Name: Motion
-    * * Display Name: Motion
-    * * SQL Data Type: nvarchar(255)
-    */
-    get Motion(): string | null {
-        return this.Get('Motion');
     }
 }

@@ -1,0 +1,31 @@
+[
+  {
+    "fields": {
+      "Name": "Committees & Governance",
+      "Description": "Understand and query the BizApps Committees governance app — committees, terms and memberships, meetings and quorum risk, agenda items, motions, ballots, votes, minutes approvals, and committee artifacts — respecting ballot secrecy and row-level security through RunView. Installed by the BizApps Committees app.",
+      "Instructions": "@file:templates/committees-chief-of-staff.skill.md",
+      "Status": "Active",
+      "ActivationMode": "Auto",
+      "Category": "Governance",
+      "IconClass": "fa-solid fa-users-rectangle",
+      "CreatedByUserID": "@lookup:MJ: Users.Name=System"
+    },
+    "relatedEntities": {
+      "MJ: AI Agent Skills": [
+        {
+          "fields": {
+            "AgentID": "@lookup:MJ: AI Agents.Name=Chief of Staff",
+            "SkillID": "@parent:ID",
+            "Status": "Active"
+          },
+          "primaryKey": {
+            "ID": "CC0F53F2-E7FA-43EF-B7D7-DF7109CB817D"
+          }
+        }
+      ]
+    },
+    "primaryKey": {
+      "ID": "E68829E4-8B63-444A-8706-42BC37E24663"
+    }
+  }
+]

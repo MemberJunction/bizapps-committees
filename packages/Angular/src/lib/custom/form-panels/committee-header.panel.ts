@@ -25,7 +25,7 @@ const SETTING_KEY = 'mj.form.committees.headerCollapsed';
             <div class="mj-entity-hero-header">
                 <div class="mj-hero-top">
                     <div class="mj-hero-identity">
-                        <div class="mj-hero-avatar" style="background: linear-gradient(135deg, #3b82f6, #1d4ed8);">
+                        <div class="mj-hero-avatar">
                             <i class="fa-solid fa-landmark"></i>
                         </div>
                         <div>
@@ -52,7 +52,7 @@ const SETTING_KEY = 'mj.form.committees.headerCollapsed';
                         </div>
                         <div class="mj-hero-metric">
                             <span class="mj-hero-metric-label">Governance Body</span>
-                            <span class="mj-hero-metric-val" style="color: #38bdf8;">Board Committee</span>
+                            <span class="mj-hero-metric-val mj-hero-metric-accent">Board Committee</span>
                         </div>
                     </div>
                 }
@@ -62,8 +62,8 @@ const SETTING_KEY = 'mj.form.committees.headerCollapsed';
     styles: [`
         :host { display: block; width: 100%; }
         .mj-entity-hero-header {
-            background: linear-gradient(180deg, var(--mj-bg-surface, #111a2e) 0%, var(--mj-bg-surface-card, #141f36) 100%);
-            border-bottom: 1px solid var(--mj-border-default, #223254);
+            background: linear-gradient(180deg, var(--mj-bg-surface) 0%, var(--mj-bg-surface-card) 100%);
+            border-bottom: 1px solid var(--mj-border-default);
             padding: 16px 24px;
         }
         .mj-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -71,23 +71,25 @@ const SETTING_KEY = 'mj.form.committees.headerCollapsed';
         .mj-hero-avatar {
             width: 44px; height: 44px; border-radius: 10px;
             display: flex; align-items: center; justify-content: center;
-            font-size: 18px; color: #fff; flex-shrink: 0;
+            font-size: 18px; color: var(--mj-brand-on-primary); flex-shrink: 0;
+            background: linear-gradient(135deg, var(--mj-brand-primary), var(--mj-brand-primary-hover));
         }
-        .mj-hero-title { font-size: 18px; font-weight: 800; color: var(--mj-text-primary, #f8fafc); }
-        .mj-hero-subline { font-size: 12.5px; color: var(--mj-text-secondary, #94a3b8); margin-top: 2px; }
+        .mj-hero-title { font-size: 18px; font-weight: 800; color: var(--mj-text-primary); }
+        .mj-hero-subline { font-size: 12.5px; color: var(--mj-text-secondary); margin-top: 2px; }
         .mj-hero-toggle-btn {
-            background: none; border: 1px solid var(--mj-border-default, #223254);
-            color: var(--mj-text-muted, #64748b); border-radius: 6px;
+            background: none; border: 1px solid var(--mj-border-default);
+            color: var(--mj-text-muted); border-radius: 6px;
             padding: 6px 10px; cursor: pointer;
         }
         .mj-hero-metrics-row {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
             gap: 12px; margin-top: 14px; padding-top: 12px;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid var(--mj-border-subtle);
         }
         .mj-hero-metric { display: flex; flex-direction: column; gap: 2px; }
-        .mj-hero-metric-label { font-size: 10.5px; font-weight: 700; color: var(--mj-text-muted, #64748b); text-transform: uppercase; }
-        .mj-hero-metric-val { font-size: 14px; font-weight: 700; color: var(--mj-text-primary, #f8fafc); font-family: monospace; }
+        .mj-hero-metric-label { font-size: 10.5px; font-weight: 700; color: var(--mj-text-muted); text-transform: uppercase; }
+        .mj-hero-metric-val { font-size: 14px; font-weight: 700; color: var(--mj-text-primary); font-family: monospace; }
+        .mj-hero-metric-accent { color: var(--mj-brand-primary); }
     `]
 })
 export class CommitteeHeaderPanel extends BaseFormPanel<mjBizAppsCommitteesCommitteeEntity> {

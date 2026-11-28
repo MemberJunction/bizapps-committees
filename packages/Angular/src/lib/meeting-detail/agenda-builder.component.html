@@ -42,7 +42,12 @@
             <button type="button" class="ord-btn" [disabled]="last || IsSaving" (click)="Move(row, 1)" aria-label="Move down"><i class="fa-solid fa-chevron-down"></i></button>
           </div>
           <span class="ticon" [class.vote]="row.ItemType === 'Vote'"><i [class]="TypeIcon(row.ItemType)"></i></span>
-          <div class="a-txt" (click)="ToggleEdit(row)">
+          <div class="a-txt"
+               role="button"
+               tabindex="0"
+               (click)="ToggleEdit(row)"
+               (keydown.enter)="ToggleEdit(row)"
+               (keydown.space)="$event.preventDefault(); ToggleEdit(row)">
             <b>{{ row.Name }}</b>
             <small>
               {{ row.ItemType }}

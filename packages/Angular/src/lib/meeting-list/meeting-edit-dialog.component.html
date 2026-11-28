@@ -1,8 +1,8 @@
 <!-- Backdrop -->
-<div class="dialog-backdrop" (click)="OnClose()"></div>
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
 
 <!-- Dialog -->
-<div class="dialog-panel">
+<div class="dialog-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <h2 class="dialog-title">{{ DialogTitle }}</h2>
         <button class="dialog-close" (click)="OnClose()" [disabled]="IsSaving">
@@ -155,7 +155,12 @@
                     @if (AgendaItems.length > 0) {
                         <div class="agenda-list">
                             @for (item of AgendaItems; track item['ID']; let i = $index) {
-                                <div class="agenda-row" (click)="OnEditAgendaItem($any(item['ID']))">
+                                <div class="agenda-row"
+                                    role="button"
+                                    tabindex="0"
+                                    (click)="OnEditAgendaItem($any(item['ID']))"
+                                    (keydown.enter)="OnEditAgendaItem($any(item['ID']))"
+                                    (keydown.space)="$event.preventDefault(); OnEditAgendaItem($any(item['ID']))">
                                     <span class="agenda-seq">{{ item['Sequence'] }}</span>
                                     <i [class]="GetItemTypeIcon($any(item['Type']))" class="agenda-type-icon"></i>
                                     <div class="agenda-info">
@@ -173,10 +178,10 @@
                                         {{ item['Status'] }}
                                     </span>
                                     <div class="agenda-reorder">
-                                        <button class="reorder-btn" (click)="OnMoveAgendaItem($any(item['ID']), 'up'); $event.stopPropagation()" [disabled]="i === 0" title="Move up">
+                                        <button class="reorder-btn" (click)="OnMoveAgendaItem($any(item['ID']), 'up'); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" [disabled]="i === 0" title="Move up">
                                             <i class="fa-solid fa-chevron-up"></i>
                                         </button>
-                                        <button class="reorder-btn" (click)="OnMoveAgendaItem($any(item['ID']), 'down'); $event.stopPropagation()" [disabled]="i === AgendaItems.length - 1" title="Move down">
+                                        <button class="reorder-btn" (click)="OnMoveAgendaItem($any(item['ID']), 'down'); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()" [disabled]="i === AgendaItems.length - 1" title="Move down">
                                             <i class="fa-solid fa-chevron-down"></i>
                                         </button>
                                     </div>
@@ -201,7 +206,12 @@
                     @if (Motions.length > 0) {
                         <div class="motions-list">
                             @for (motion of Motions; track motion['ID']) {
-                                <div class="motion-row" (click)="OnEditMotion($any(motion['ID']))">
+                                <div class="motion-row"
+                                    role="button"
+                                    tabindex="0"
+                                    (click)="OnEditMotion($any(motion['ID']))"
+                                    (keydown.enter)="OnEditMotion($any(motion['ID']))"
+                                    (keydown.space)="$event.preventDefault(); OnEditMotion($any(motion['ID']))">
                                     <div class="motion-info">
                                         <span class="motion-title">{{ motion['Name'] }}</span>
                                         <span class="motion-meta">

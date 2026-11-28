@@ -306,26 +306,36 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         this.cdr.detectChanges();
     }
 
-    public navigateToPerson(member: RosterMemberItem, event: MouseEvent): void {
+    public navigateToPerson(member: RosterMemberItem, event: Event): void {
         event.stopPropagation();
         if (!member.PersonID) return;
+
+        const openInNewTab =
+            event instanceof MouseEvent || event instanceof KeyboardEvent
+                ? event.ctrlKey || event.metaKey
+                : false;
 
         const navEvent: RecordNavigationEvent = {
             Kind: 'record',
             EntityName: 'MJ_BizApps_Common: Persons',
             PrimaryKey: CompositeKey.FromKeyValuePair('ID', member.PersonID),
-            OpenInNewTab: event.ctrlKey || event.metaKey
+            OpenInNewTab: openInNewTab
         };
         this.Navigate.emit(navEvent);
     }
 
-    public navigateToMembership(member: RosterMemberItem, event: MouseEvent): void {
+    public navigateToMembership(member: RosterMemberItem, event: Event): void {
         event.stopPropagation();
+        const openInNewTab =
+            event instanceof MouseEvent || event instanceof KeyboardEvent
+                ? event.ctrlKey || event.metaKey
+                : false;
+
         const navEvent: RecordNavigationEvent = {
             Kind: 'record',
             EntityName: 'Committees: Committee Memberships',
             PrimaryKey: CompositeKey.FromKeyValuePair('ID', member.ID),
-            OpenInNewTab: event.ctrlKey || event.metaKey
+            OpenInNewTab: openInNewTab
         };
         this.Navigate.emit(navEvent);
     }

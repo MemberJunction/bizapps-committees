@@ -58,7 +58,7 @@ export class CommitteeGovernanceTreePanel extends BaseFormPanel<mjBizAppsCommitt
             ParentField: 'ParentID',
             SubtitleField: 'Type',
             DefaultIcon: 'fa-solid fa-people-group',
-            DefaultColor: '#0284c7',
+            DefaultColor: 'var(--mj-brand-primary)',
             FocusRecordID: this.Record?.ID || undefined,
             Height: '440px',
             ShowSearch: true,

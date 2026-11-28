@@ -324,4 +324,117 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
             }
         }
     });
+
+    it('enforces 0 OpenApp designTokens & WCAG (img alt, clickable div/span role) violations across ALL src/lib files', () => {
+        const stripFallbacks = (src: string): string => {
+            let out = '';
+            let i = 0;
+            while (i < src.length) {
+                if (src.startsWith('var(', i)) {
+                    const start = i;
+                    let depth = 0;
+                    let commaIdx = -1;
+                    let j = i + 3;
+                    while (j < src.length) {
+                        if (src[j] === '(') depth++;
+                        else if (src[j] === ')') {
+                            depth--;
+                            if (depth === 0) break;
+                        } else if (src[j] === ',' && depth === 1 && commaIdx === -1) {
+                            commaIdx = j;
+                        }
+                        j++;
+                    }
+                    if (j < src.length && depth === 0) {
+                        out += commaIdx !== -1 ? `${src.slice(start, commaIdx)})` : src.slice(start, j + 1);
+                        i = j + 1;
+                        continue;
+                    }
+                }
+                out += src[i++];
+            }
+            return out;
+        };
+
+        const stripTsComments = (src: string): string => {
+            let out = '';
+            let i = 0;
+            while (i < src.length) {
+                const ch = src[i];
+                const next = i + 1 < src.length ? src[i + 1] : '';
+                if (ch === "'" || ch === '"' || ch === '`') {
+                    const quote = ch;
+                    out += ch;
+                    i++;
+                    while (i < src.length) {
+                        const c = src[i];
+                        out += c;
+                        if (c === '\\' && i + 1 < src.length) {
+                            i++;
+                            out += src[i++];
+                            continue;
+                        }
+                        if (c === quote) {
+                            i++;
+                            break;
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+                if (ch === '/' && next === '/') {
+                    i += 2;
+                    while (i < src.length && src[i] !== '\n') i++;
+                    continue;
+                }
+                if (ch === '/' && next === '*') {
+                    i += 2;
+                    while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) {
+                        if (src[i] === '\n') out += '\n';
+                        i++;
+                    }
+                    i += 2;
+                    continue;
+                }
+                out += src[i++];
+            }
+            return out;
+        };
+
+        const hexColorRegex = /(?:^|[\s:,(["'])#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-fA-F_-])/g;
+        const rgbRegex = /\brgba?\s*\(/gi;
+        const hslRegex = /\bhsla?\s*\(/gi;
+        const imgMissingAltRegex = /<img\b(?![^>]*\balt\s*=)[^>]*>/gi;
+        const clickableDivSpanRegex = /<(?:div|span)\b(?=[^>]*\(click\))(?![^>]*\brole\s*=)[^>]*>/gi;
+
+        const allLibFiles = walkFiles(join(ANGULAR_ROOT, 'src/lib'), new Set(['.ts', '.html', '.css', '.scss']));
+        const violations: string[] = [];
+
+        for (const file of allLibFiles) {
+            const rel = relative(ANGULAR_ROOT, file);
+            const raw = readFileSync(file, 'utf8');
+            const noComments = file.endsWith('.ts')
+                ? stripTsComments(raw)
+                : raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+            const colorCleaned = stripFallbacks(noComments);
+
+            hexColorRegex.lastIndex = 0;
+            const hexMatch = hexColorRegex.exec(colorCleaned);
+            if (hexMatch) violations.push(`Raw hex '${hexMatch[0].trim()}' in ${rel}`);
+            rgbRegex.lastIndex = 0;
+            if (rgbRegex.test(colorCleaned)) violations.push(`Raw rgb()/rgba() in ${rel}`);
+            hslRegex.lastIndex = 0;
+            if (hslRegex.test(colorCleaned)) violations.push(`Raw hsl()/hsla() in ${rel}`);
+
+            if (file.endsWith('.html')) {
+                const htmlCleaned = raw.replace(/<!--[\s\S]*?-->/g, '');
+                imgMissingAltRegex.lastIndex = 0;
+                if (imgMissingAltRegex.test(htmlCleaned)) violations.push(`<img> missing alt in ${rel}`);
+                clickableDivSpanRegex.lastIndex = 0;
+                if (clickableDivSpanRegex.test(htmlCleaned)) violations.push(`Clickable <div>/<span> missing role in ${rel}`);
+            }
+        }
+
+        expect(violations, violations.join('\n')).toEqual([]);
+    });
 });

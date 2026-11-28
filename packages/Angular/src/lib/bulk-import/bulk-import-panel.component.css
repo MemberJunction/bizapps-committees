@@ -303,7 +303,7 @@ select.row-input {
 .confirm-overlay {
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, var(--mj-bg-overlay, #000) 45%, transparent);
+    background: color-mix(in srgb, var(--mj-bg-overlay) 45%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -315,7 +315,7 @@ select.row-input {
     border-radius: 12px;
     padding: var(--mj-space-6);
     max-width: 420px;
-    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.2);
+    box-shadow: var(--mj-shadow-xl);
 }
 
 .confirm-modal h3 {

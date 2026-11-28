@@ -69,7 +69,12 @@
             } @else {
                 <div class="member-grid">
                     @for (member of FilteredMemberships; track member['ID']) {
-                        <div class="member-card clickable" (click)="OnViewPerson($any(member['PersonID']))">
+                        <div class="member-card clickable"
+                             role="button"
+                             tabindex="0"
+                             (click)="OnViewPerson($any(member['PersonID']))"
+                             (keydown.enter)="OnViewPerson($any(member['PersonID']))"
+                             (keydown.space)="$event.preventDefault(); OnViewPerson($any(member['PersonID']))">
                             <div class="member-avatar">
                                 <i [class]="GetRoleIcon($any(member['Role']))"></i>
                             </div>
@@ -118,7 +123,9 @@
                                 </span>
                                 @if (EffectivePermissions.CanManageMembers) {
                                     <button class="btn-icon-sm" title="Edit membership"
-                                        (click)="OnEditMembership($any(member['ID']), $event)">
+                                        (click)="OnEditMembership($any(member['ID']), $event)"
+                                        (keydown.enter)="$event.stopPropagation()"
+                                        (keydown.space)="$event.stopPropagation()">
                                         <i class="fa-solid fa-pen"></i> Edit Membership
                                     </button>
                                 }

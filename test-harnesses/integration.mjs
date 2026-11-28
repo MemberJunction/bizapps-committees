@@ -1,9 +1,10 @@
 /**
- * Standalone dual-DBMS dispatcher for the committees integration suite.
+ * Standalone dual-DBMS dispatcher for the C4 committees integration suite.
  *
  *   node test-harnesses/integration.mjs
  *   node test-harnesses/integration.mjs committees-world
- *   node test-harnesses/integration.mjs ballot-sealing
+ *   node test-harnesses/integration.mjs c4-collaboration-meetings
+ *   node test-harnesses/integration.mjs voting-motion-ballots
  *   node test-harnesses/integration.mjs minute-artifact-dual-read
  *   node test-harnesses/integration.mjs pg-parity-and-boundary
  *   DB_PLATFORM=postgresql node test-harnesses/integration.mjs
@@ -19,18 +20,10 @@ if (!process.env.DB_DATABASE && !process.env.PG_DATABASE) {
     loadEnvFrom(import.meta.url);
 }
 
-const SQLSERVER_DEFAULT_BUNDLES = [
+const DEFAULT_BUNDLES = [
     'committees-world',
-    'ballot-sealing',
-    'minute-artifact-dual-read',
-    'pg-parity-and-boundary',
-];
-
-// `ballot-sealing` exercises the pre-existing T-SQL `Committees: Visible Votes` RLS filter
-// (`TRY_CAST` / bracketed identifiers in metadata/row-level-security-filters), so the default
-// PostgreSQL lane runs the 3 dialect-portable governance + MJ Docs + parity bundles (23 checks).
-const POSTGRES_DEFAULT_BUNDLES = [
-    'committees-world',
+    'c4-collaboration-meetings',
+    'voting-motion-ballots',
     'minute-artifact-dual-read',
     'pg-parity-and-boundary',
 ];
@@ -125,10 +118,9 @@ if (!user) {
     process.exit(2);
 }
 
-await import('@mj-biz-apps/committees-entities');
-await import('@mj-biz-apps/committees-server');
 const { IntegrationCheckRegistry } = await import('@memberjunction/testing-integration');
-await import('@mj-biz-apps/committees-integration-tests');
+const { BootstrapIntegrationRuntime } = await import('@mj-biz-apps/committees-integration-tests');
+BootstrapIntegrationRuntime();
 
 const registry = IntegrationCheckRegistry.Instance;
 const baseContext = {
@@ -139,10 +131,9 @@ const baseContext = {
     Storage: undefined,
 };
 
-console.log(`\nCommittees Integration Suite (${isPostgres ? 'PostgreSQL' : 'SQL Server'})`);
+console.log(`\nCommittees C4 Integration Suite (${isPostgres ? 'PostgreSQL' : 'SQL Server'})`);
 
-const defaultBundles = isPostgres ? POSTGRES_DEFAULT_BUNDLES : SQLSERVER_DEFAULT_BUNDLES;
-const requested = only.length ? only : defaultBundles;
+const requested = only.length ? only : DEFAULT_BUNDLES;
 let pass = 0;
 let fail = 0;
 const failures = [];

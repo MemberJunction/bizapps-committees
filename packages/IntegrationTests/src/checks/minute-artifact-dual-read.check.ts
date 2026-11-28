@@ -1,16 +1,19 @@
 /**
  * minute-artifact-dual-read — cross-stack integration verification for the
- * Committees: Minutes & Committees: Artifacts MJ Docs dual-read bridge.
+ * Committees: Minutes & Committees: Artifacts MJ Docs dual-read bridge & Tasks Meeting Note handoff.
  *
  * Verifies:
  *   DR1 — Pinned MJ Docs minute (ApprovedArtifactVersionID) returns immutable v1 while v2 exists.
  *   DR2 — Unpinned live-draft MJ Docs minute resolves latest version (v2).
  *   DR3 — Legacy minute (MJArtifactID IS NULL) renders legacy Minute.Content with opt-in bridge flag.
- *   DR4 — Opt-in BridgeLegacyMinuteToMJDoc creates MJ: Artifacts + v1, preserves Minute.Content intact,
- *         is idempotent on repeat invocation, and supports PinApprovedMinuteVersion (self-cleaning).
+ *   DR4 — Opt-in BridgeLegacyMinuteToMJDoc creates MJ: Artifacts + v1 + Team SpaceItem delegation,
+ *         preserves Minute.Content intact, is idempotent, and promotes Team -> Shared on PinApprovedMinuteVersion.
  *   DR5 — Mixed Committees: Artifacts (external URL vs native MJ Docs) resolve in one batched RunViews call.
- *   DR6 — COM-WORLD multi-entity seed density spans >=20 realistic domain records across all governance entities.
+ *   DR6 — COM-WORLD multi-entity seed density spans >=20 realistic domain records across C4 entities.
+ *   DR7 — HandoffMeetingNoteToMinuteAction publishes MJ_BizApps_Tasks: Meeting Notes via PublishMeetingNoteAsMJDoc,
+ *         links DelegateEntityID/DelegateRecordID -> Team SpaceItem -> Minute.MJArtifactID, and promotes to Shared on approval.
  */
+import { type ActionParam } from '@memberjunction/actions-base';
 import {
     Assert,
     IntegrationCheckRegistry,
@@ -23,11 +26,12 @@ import {
     type MinuteDualReadInput,
 } from '@mj-biz-apps/committees-core';
 import type { mjBizAppsCommitteesMinuteEntity } from '@mj-biz-apps/committees-entities';
+import type { mjBizAppsTasksMeetingNoteEntity } from '@mj-biz-apps/tasks-entities';
 import {
     DeleteRow,
     E_ARTIFACT,
     E_COMMITTEE,
-    E_MEETING,
+    E_MEETING_GOVERNANCE,
     E_MINUTE,
     E_MJ_ARTIFACT,
     E_MJ_ARTIFACT_VERSION,
@@ -35,11 +39,17 @@ import {
     E_ORGANIZATION,
     E_PERSON,
     E_ROLE,
+    E_SPACE_ITEM,
+    E_TASK_MEETING,
+    E_TASK_MEETING_NOTE,
     E_TERM,
     E_USER,
+    E_VOTING_ELECTION,
     FindRows,
+    GetTypedEntity,
     ProviderOf,
     RequireSave,
+    RunRegisteredAction,
     WORLD_MARK,
 } from '../fixture.js';
 import { LoadWorld } from '../world/load-world.js';
@@ -181,7 +191,7 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
     },
     {
         Id: 'minute-artifact-dual-read.DR4',
-        Name: 'DR4 — opt-in BridgeLegacyMinuteToMJDoc preserves Minute.Content, is idempotent, and supports version pinning',
+        Name: 'DR4 — opt-in BridgeLegacyMinuteToMJDoc binds DelegateRecordID->Team SpaceItem, preserves Minute.Content, and promotes Team->Shared on approval',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = World();
@@ -191,9 +201,10 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
             let createdMinuteId: string | null = null;
             let createdArtifactId: string | null = null;
             let createdVersionId: string | null = null;
+            let createdSpaceItemId: string | null = null;
 
             try {
-                const tempMinute = await md.GetEntityObject<mjBizAppsCommitteesMinuteEntity>(E_MINUTE, ctx.User);
+                const tempMinute = await GetTypedEntity<mjBizAppsCommitteesMinuteEntity>(ctx, E_MINUTE);
                 tempMinute.NewRecord();
                 tempMinute.MeetingID = world.Meetings.programPostponed;
                 tempMinute.ApprovalStatus = 'Draft';
@@ -209,6 +220,7 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                         MinuteID: createdMinuteId,
                         ArtifactName: `${WORLD_MARK}:DR4 Bridged Program Minutes`,
                         OwnerUserID: ctx.User.ID,
+                        SpaceID: world.Committees.program,
                     },
                     ctx.User,
                     md,
@@ -217,8 +229,14 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                 Assert(bridged.AlreadyBridged === false, 'First bridge creates a new MJ Doc');
                 Assert(bridged.PreservedLegacyContent === true, 'PreservedLegacyContent must be true');
                 Assert(!!bridged.MJArtifactID && !!bridged.ArtifactVersionID, 'Created MJArtifactID and v1 ID');
+                Assert(!!bridged.SpaceItemID && bridged.Band === 'Team', `Expected Team-band SpaceItem delegation, got band=${bridged.Band}`);
+                Assert(
+                    !!bridged.DelegateEntityID && bridged.DelegateRecordID?.toLowerCase() === bridged.SpaceItemID?.toLowerCase(),
+                    'MJ: Artifacts.DelegateRecordID points to SpaceItem.ID',
+                );
                 createdArtifactId = bridged.MJArtifactID;
                 createdVersionId = bridged.ArtifactVersionID;
+                createdSpaceItemId = bridged.SpaceItemID ?? null;
 
                 // Verify legacy Minute.Content is completely untouched in the database
                 const afterBridge = await loadMinuteProjection(ctx, createdMinuteId);
@@ -247,12 +265,13 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                     'Idempotent call returns original MJArtifactID',
                 );
 
-                // Formal approval pins ApprovedArtifactVersionID to v1
+                // Formal approval pins ApprovedArtifactVersionID to v1 and promotes SpaceItem Team -> Shared
                 const pinned = await service.PinApprovedMinuteVersion(
                     {
                         MinuteID: createdMinuteId,
                         MarkApproved: true,
                         ApprovedByMeetingID: world.Meetings.financeThu,
+                        SpaceID: world.Committees.program,
                     },
                     ctx.User,
                     md,
@@ -263,6 +282,15 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                     'PinApprovedMinuteVersion pins v1',
                 );
                 Assert(pinned.VersionNumber === 1, `Expected pinned version 1, got ${pinned.VersionNumber}`);
+                Assert(pinned.Band === 'Shared' && pinned.PromotedToShared === true, `Expected SpaceItem promotion Team->Shared, got band=${pinned.Band}`);
+
+                const [spaceItemRow] = await FindRows<{ Band: string }>(
+                    ctx,
+                    E_SPACE_ITEM,
+                    `ID = '${createdSpaceItemId}'`,
+                    ['Band'],
+                );
+                Assert(spaceItemRow?.Band === 'Shared', `Persisted SpaceItem Band must be Shared, got ${spaceItemRow?.Band}`);
 
                 const [resolvedPinned] = await service.LoadAndResolveMinutes(
                     [await loadMinuteProjection(ctx, createdMinuteId)],
@@ -277,6 +305,9 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
             } finally {
                 if (createdMinuteId) {
                     await DeleteRow(ctx, E_MINUTE, createdMinuteId);
+                }
+                if (createdSpaceItemId) {
+                    await DeleteRow(ctx, E_SPACE_ITEM, createdSpaceItemId);
                 }
                 if (createdVersionId) {
                     await DeleteRow(ctx, E_MJ_ARTIFACT_VERSION, createdVersionId);
@@ -329,11 +360,11 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
     },
     {
         Id: 'minute-artifact-dual-read.DR6',
-        Name: 'DR6 — multi-entity COM-WORLD seed density covers >=20 domain records across organizations, committees, people, roles, meetings, minutes, and artifacts',
+        Name: 'DR6 — multi-entity COM-WORLD seed density covers >=20 domain records across C4 Spaces, Tasks Meetings, Voting, and MJ Docs',
         RequiresMutation: false,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = World();
-            const [orgs, committees, people, users, roles, terms, meetings, minutes, artifacts, motions] =
+            const [orgs, committees, people, users, roles, terms, meetings, governances, minutes, artifacts, motions, elections] =
                 await Promise.all([
                     FindRows<{ ID: string }>(ctx, E_ORGANIZATION, `ID = '${world.OrganizationID}'`, ['ID']),
                     FindRows<{ ID: string }>(ctx, E_COMMITTEE, `Description LIKE '${WORLD_MARK}:%'`, ['ID']),
@@ -348,8 +379,14 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                     ),
                     FindRows<{ ID: string }>(
                         ctx,
-                        E_MEETING,
+                        E_TASK_MEETING,
                         `ID IN (${Object.values(world.Meetings).map((id) => `'${id}'`).join(',')})`,
+                        ['ID'],
+                    ),
+                    FindRows<{ ID: string }>(
+                        ctx,
+                        E_MEETING_GOVERNANCE,
+                        `ID IN (${Object.values(world.MeetingGovernances).map((id) => `'${id}'`).join(',')})`,
                         ['ID'],
                     ),
                     FindRows<{ ID: string; MJArtifactID: string | null; ApprovedArtifactVersionID: string | null }>(
@@ -365,6 +402,7 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                         ['ID', 'MJArtifactID'],
                     ),
                     FindRows<{ ID: string }>(ctx, E_MOTION, '', ['ID']),
+                    FindRows<{ ID: string }>(ctx, E_VOTING_ELECTION, `ID = '${world.Elections.governanceOpen}'`, ['ID']),
                 ]);
 
             const totalDomainRecords =
@@ -375,17 +413,21 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                 roles.length +
                 terms.length +
                 meetings.length +
+                governances.length +
                 minutes.length +
                 artifacts.length +
-                motions.length;
+                motions.length +
+                elections.length;
 
             Assert(orgs.length >= 1, 'At least 1 organization seeded');
             Assert(committees.length >= 9, `Expected >=9 committees, got ${committees.length}`);
             Assert(people.length >= 30, `Expected >=30 people, got ${people.length}`);
             Assert(users.length >= 5, `Expected >=5 persona users, got ${users.length}`);
-            Assert(roles.length >= 4, `Expected >=4 roles, got ${roles.length}`);
-            Assert(meetings.length >= 13, `Expected >=13 meetings, got ${meetings.length}`);
+            Assert(roles.length >= 5, `Expected >=5 roles (including Non-Voting Member), got ${roles.length}`);
+            Assert(meetings.length >= 13, `Expected >=13 Tasks meetings, got ${meetings.length}`);
+            Assert(governances.length >= 13, `Expected >=13 MeetingGovernance rows, got ${governances.length}`);
             Assert(minutes.length >= 6, `Expected >=6 minutes (legacy + pinned + draft), got ${minutes.length}`);
+            Assert(elections.length >= 1, 'At least 1 BizApps Voting election seeded');
             Assert(
                 minutes.some((m) => m.MJArtifactID === null) &&
                     minutes.some((m) => m.MJArtifactID !== null && m.ApprovedArtifactVersionID !== null) &&
@@ -397,6 +439,93 @@ export const MinuteArtifactDualReadChecks: NamedCheck[] = [
                 'Artifacts span both external URL links and native MJ Docs',
             );
             Assert(totalDomainRecords >= 20, `Expected >=20 realistic domain records, got ${totalDomainRecords}`);
+        },
+    },
+    {
+        Id: 'minute-artifact-dual-read.DR7',
+        Name: 'DR7 — HandoffMeetingNoteToMinuteAction publishes MeetingNote via PublishMeetingNoteAsMJDoc, delegates SpaceItem (Team->Shared), and links Minute.MJArtifactID',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const world = World();
+            const md = ProviderOf(ctx);
+
+            let noteId: string | null = null;
+            let minuteId: string | null = null;
+            let artifactId: string | null = null;
+            let versionIds: string[] = [];
+            let spaceItemId: string | null = null;
+
+            try {
+                const note = await GetTypedEntity<mjBizAppsTasksMeetingNoteEntity>(ctx, E_TASK_MEETING_NOTE);
+                note.NewRecord();
+                note.MeetingID = world.Meetings.membershipWed;
+                note.Kind = 'Summary';
+                note.Title = `${WORLD_MARK}:DR7 Meeting Note Handoff`;
+                note.Body = '# Fall Recruitment Session\n\nApproved outreach packet and member onboarding checklist.';
+                note.Source = 'Manual';
+                note.Status = 'Final';
+                note.AuthorPersonID = world.People.jordan;
+                note.ArtifactID = null;
+                await RequireSave(note, 'DR7 temporary MeetingNote');
+                noteId = note.ID;
+
+                const params: ActionParam[] = [
+                    { Name: 'MeetingNoteID', Type: 'Input', Value: noteId },
+                    { Name: 'MeetingID', Type: 'Input', Value: world.Meetings.membershipWed },
+                    { Name: 'CommitteeID', Type: 'Input', Value: world.Committees.membership },
+                    { Name: 'ArtifactName', Type: 'Input', Value: `${WORLD_MARK}:DR7 Bridged Recruitment Minutes` },
+                ];
+                const outcome = await RunRegisteredAction(ctx, 'Committees.HandoffMeetingNoteToMinute', params);
+                Assert(outcome.Success, `HandoffMeetingNoteToMinuteAction failed: ${outcome.Message}`);
+
+                minuteId = String(params.find((p) => p.Name === 'MinuteID')?.Value ?? '');
+                artifactId = String(params.find((p) => p.Name === 'MJArtifactID')?.Value ?? '');
+                spaceItemId = String(params.find((p) => p.Name === 'SpaceItemID')?.Value ?? '');
+                const band = String(params.find((p) => p.Name === 'Band')?.Value ?? '');
+                const delegateRecordId = String(params.find((p) => p.Name === 'DelegateRecordID')?.Value ?? '');
+
+                Assert(minuteId.length > 0 && artifactId.length > 0 && spaceItemId.length > 0, 'Handoff outputs MinuteID, MJArtifactID, SpaceItemID');
+                Assert(band === 'Team', `Draft minute SpaceItem starts in Team band, got ${band}`);
+                Assert(delegateRecordId.toLowerCase() === spaceItemId.toLowerCase(), 'DelegateRecordID matches SpaceItemID');
+
+                const [refreshedNote] = await FindRows<{ ArtifactID: string | null }>(
+                    ctx,
+                    E_TASK_MEETING_NOTE,
+                    `ID = '${noteId}'`,
+                    ['ArtifactID'],
+                );
+                Assert(
+                    refreshedNote.ArtifactID?.toLowerCase() === artifactId.toLowerCase(),
+                    'PublishMeetingNoteAsMJDoc persisted MeetingNote.ArtifactID',
+                );
+
+                const versions = await FindRows<{ ID: string }>(
+                    ctx,
+                    E_MJ_ARTIFACT_VERSION,
+                    `ArtifactID = '${artifactId}'`,
+                    ['ID'],
+                );
+                versionIds = versions.map((v) => v.ID);
+                Assert(versionIds.length >= 1, 'Published MJArtifact has at least v1 version');
+
+                // Promote draft -> Approved and verify SpaceItem moves Team -> Shared & ApprovedArtifactVersionID pins
+                const promoted = await new MinuteArtifactBridgeService().ApproveMinuteAndPromoteDoc(
+                    {
+                        MinuteID: minuteId,
+                        SpaceID: world.Committees.membership,
+                    },
+                    ctx.User,
+                    md,
+                );
+                Assert(promoted.Success && promoted.Band === 'Shared', `ApproveMinuteAndPromoteDoc promoted to Shared: ${promoted.ErrorMessage ?? ''}`);
+                Assert(!!promoted.ApprovedArtifactVersionID, 'ApprovedArtifactVersionID pinned');
+            } finally {
+                if (minuteId) await DeleteRow(ctx, E_MINUTE, minuteId);
+                if (noteId) await DeleteRow(ctx, E_TASK_MEETING_NOTE, noteId);
+                if (spaceItemId) await DeleteRow(ctx, E_SPACE_ITEM, spaceItemId);
+                for (const vid of versionIds) await DeleteRow(ctx, E_MJ_ARTIFACT_VERSION, vid);
+                if (artifactId) await DeleteRow(ctx, E_MJ_ARTIFACT, artifactId);
+            }
         },
     },
 ];

@@ -98,11 +98,11 @@ export class CommitteeTaskService {
             { EntityName: 'Committees: Committees', Fields: ['ID', 'Name'], ResultType: 'simple' },
         ], contextUser);
 
-        const tasks = (tasksR?.Success ? tasksR.Results : []) as unknown as TaskQueryRow[];
+        const tasks: TaskQueryRow[] = tasksR?.Success ? (tasksR.Results as TaskQueryRow[]) : [];
         if (tasks.length === 0) return [];
 
-        const links = (linksR?.Success ? linksR.Results : []) as unknown as LinkRow[];
-        const committees = (committeesR?.Success ? committeesR.Results : []) as unknown as CommitteeNameRow[];
+        const links: LinkRow[] = linksR?.Success ? (linksR.Results as LinkRow[]) : [];
+        const committees: CommitteeNameRow[] = committeesR?.Success ? (committeesR.Results as CommitteeNameRow[]) : [];
         const assignments = preloadedAssignments ?? await this.loadAssignmentsForTasks(rv, tasks.map(t => t.ID), contextUser);
         const people = await this.loadAssigneeNames(rv, assignments, contextUser);
 
@@ -152,7 +152,7 @@ export class CommitteeTaskService {
         const rows: AssignmentRow[] = [];
         for (const res of results) {
             if (res?.Success && Array.isArray(res.Results)) {
-                rows.push(...(res.Results as unknown as AssignmentRow[]));
+                rows.push(...(res.Results as AssignmentRow[]));
             }
         }
         return rows;
@@ -177,7 +177,7 @@ export class CommitteeTaskService {
         const rows: PersonRow[] = [];
         for (const res of results) {
             if (res?.Success && Array.isArray(res.Results)) {
-                rows.push(...(res.Results as unknown as PersonRow[]));
+                rows.push(...(res.Results as PersonRow[]));
             }
         }
         return rows;

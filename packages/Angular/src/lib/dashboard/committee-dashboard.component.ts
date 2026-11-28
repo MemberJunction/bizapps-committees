@@ -7,8 +7,24 @@ import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 import { CommitteeTaskService, CommitteeTaskRow } from '@mj-biz-apps/committees-core';
 
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
 interface DashboardIdRow {
     ID: string;
+}
+
+interface DashboardMeetingLinkRow {
+    MeetingID: string;
+    RecordID: string;
+}
+
+interface RawDashboardMeetingRow {
+    ID: string;
+    Name: string;
+    StartsAt: string | Date;
+    Status: string;
+    LocationType?: string | null;
+    VideoJoinURL?: string | null;
 }
 
 interface DashboardMeetingRow {
@@ -86,7 +102,7 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
     }
 
     OpenMeetingRecord(meetingID: string): void {
-        this.navigation.OpenEntityRecord('Committees: Meetings', CompositeKey.FromID(meetingID));
+        this.navigation.OpenEntityRecord('MJ_BizApps_Tasks: Meetings', CompositeKey.FromID(meetingID));
     }
 
     GetDocIcon(category: string | null | undefined): string {
@@ -117,26 +133,10 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
         const committeeFilter = myCommitteeIDs.map(id => `'${id}'`).join(',');
         const rv = new RunView();
         const today = new Date().toISOString().split('T')[0];
-        const committeeEntityID = new Metadata().EntityByName('Committees: Committees')?.ID ?? null;
+        const committeeEntityID = new Metadata().EntityByName('Committees: Committees')?.ID ?? COMMITTEES_ENTITY_ID;
 
         const tasksPromise = new CommitteeTaskService().GetTasks({});
-        const [committees, upcoming, recent, links] = await rv.RunViews(
-            this.buildDashboardQueries(committeeFilter, today, committeeEntityID));
-
-        const tasks = (await tasksPromise).filter(t =>
-            t.CommitteeIDs.some(cid => myCommitteeIDs.some(mine => UUIDsEqual(mine, cid))));
-        this.applyDashboardResults(
-            committees as TypedBatchResult<DashboardIdRow>,
-            upcoming as TypedBatchResult<DashboardMeetingRow>,
-            recent as TypedBatchResult<DashboardMeetingRow>,
-            tasks,
-            today
-        );
-        await this.loadRecentDocuments(rv, links as TypedBatchResult<DashboardFileLinkRow>);
-    }
-
-    private buildDashboardQueries(committeeFilter: string, today: string, committeeEntityID: string | null): Parameters<RunView['RunViews']>[0] {
-        return [
+        const [committeesR, meetingLinksR, fileLinksR] = await rv.RunViews([
             {
                 EntityName: 'Committees: Committees',
                 ExtraFilter: `Status='Active' AND ID IN (${committeeFilter})`,
@@ -144,19 +144,9 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
                 ResultType: 'simple'
             },
             {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `StartDateTime >= '${today}' AND Status IN ('Scheduled', 'Draft') AND CommitteeID IN (${committeeFilter})`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'Committee', 'Status', 'LocationType', 'VideoJoinURL'],
-                OrderBy: 'StartDateTime ASC',
-                MaxRows: 10,
-                ResultType: 'simple'
-            },
-            {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `Status = 'Completed' AND CommitteeID IN (${committeeFilter})`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'Committee', 'Status'],
-                OrderBy: 'StartDateTime DESC',
-                MaxRows: 5,
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID IN (${committeeFilter})`,
+                Fields: ['MeetingID', 'RecordID'],
                 ResultType: 'simple'
             },
             {
@@ -167,29 +157,65 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
                     : '1=0',
                 ResultType: 'simple'
             }
-        ];
-    }
+        ]);
 
-    private applyDashboardResults(
-        committees: TypedBatchResult<DashboardIdRow>,
-        upcoming: TypedBatchResult<DashboardMeetingRow>,
-        recent: TypedBatchResult<DashboardMeetingRow>,
-        tasks: CommitteeTaskRow[],
-        today: string
-    ): void {
-        if (committees.Success) {
-            this.CommitteeCount = committees.Results.length;
+        const meetingLinks = meetingLinksR.Success ? (meetingLinksR.Results as DashboardMeetingLinkRow[]) : [];
+        const meetingIDs = [...new Set(meetingLinks.map(l => `'${l.MeetingID}'`))];
+
+        let upcomingRows: RawDashboardMeetingRow[] = [];
+        let recentRows: RawDashboardMeetingRow[] = [];
+        if (meetingIDs.length > 0) {
+            const meetingFilter = meetingIDs.join(',');
+            const [upcomingR, recentR] = await rv.RunViews([
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `StartsAt >= '${today}' AND Status IN ('Scheduled', 'Draft') AND ID IN (${meetingFilter})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'Status', 'LocationType', 'VideoJoinURL'],
+                    OrderBy: 'StartsAt ASC',
+                    MaxRows: 10,
+                    ResultType: 'simple'
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `Status = 'Completed' AND ID IN (${meetingFilter})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'Status'],
+                    OrderBy: 'StartsAt DESC',
+                    MaxRows: 5,
+                    ResultType: 'simple'
+                }
+            ]);
+            upcomingRows = upcomingR.Success ? (upcomingR.Results as RawDashboardMeetingRow[]) : [];
+            recentRows = recentR.Success ? (recentR.Results as RawDashboardMeetingRow[]) : [];
         }
-        if (upcoming.Success) {
-            this.UpcomingMeetings = upcoming.Results;
-            this.ActiveMeetingCount = upcoming.Results.length;
-        }
-        if (recent.Success) {
-            this.RecentMeetings = recent.Results;
-        }
+
+        const tasks = (await tasksPromise).filter(t =>
+            t.CommitteeIDs.some(cid => myCommitteeIDs.some(mine => UUIDsEqual(mine, cid))));
+
+        this.CommitteeCount = (committeesR as TypedBatchResult<DashboardIdRow>).Success
+            ? (committeesR as TypedBatchResult<DashboardIdRow>).Results.length
+            : 0;
+        this.UpcomingMeetings = upcomingRows.map(m => ({
+            ID: m.ID,
+            Name: m.Name,
+            StartDateTime: m.StartsAt,
+            Committee: null,
+            Status: m.Status,
+            LocationType: m.LocationType,
+            VideoJoinURL: m.VideoJoinURL,
+        }));
+        this.ActiveMeetingCount = this.UpcomingMeetings.length;
+        this.RecentMeetings = recentRows.map(m => ({
+            ID: m.ID,
+            Name: m.Name,
+            StartDateTime: m.StartsAt,
+            Committee: null,
+            Status: m.Status,
+        }));
         this.MyTasks = tasks.slice(0, 20);
         this.OpenTaskCount = tasks.length;
         this.OverdueTaskCount = tasks.filter(t => t.DueAt != null && t.DueAt < today).length;
+
+        await this.loadRecentDocuments(rv, fileLinksR as TypedBatchResult<DashboardFileLinkRow>);
     }
 
     private async resolveUserCommitteeIDs(): Promise<string[]> {

@@ -2,7 +2,7 @@
   {
     "fields": {
       "Name": "Committees & Governance",
-      "Description": "Understand and query the BizApps Committees governance app — committees, terms and memberships, meetings and quorum risk, agenda items, motions, ballots, votes, minutes approvals, and committee artifacts — respecting ballot secrecy and row-level security through RunView. Installed by the BizApps Committees app.",
+      "Description": "Understand and query the BizApps Committees governance app — Collaboration-backed committees and terms, memberships, Tasks meetings and agenda items, Meeting Governance quorum/gavel tracking, motions, BizApps Voting elections, minutes approvals, and committee artifacts — respecting ballot secrecy and Collaboration row-level security through RunView. Installed by the BizApps Committees app.",
       "Instructions": "@file:templates/committees-chief-of-staff.skill.md",
       "Status": "Active",
       "ActivationMode": "Auto",

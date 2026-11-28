@@ -131,7 +131,7 @@
 .tab-pill.active {
     background: var(--mj-bg-surface);
     color: var(--mj-text-primary);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--mj-shadow-sm);
 }
 
 /* ─── Empty State ─── */

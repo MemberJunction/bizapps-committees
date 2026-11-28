@@ -68,31 +68,28 @@ interface MembershipRow {
   Status: 'Pending' | 'Active' | 'Suspended' | 'Ended';
 }
 
-interface BallotRow {
+interface CommitteeSpaceRow {
   ID: string;
-  CommitteeID: string;
-  MotionID: string;
-  Status: 'Open' | 'Closed' | 'Cancelled';
-  IsSealed: boolean;
+  Name: string;
 }
 
-interface VoteRow {
+interface MotionBriefingRow {
   ID: string;
-  MotionID: string;
-  MembershipID: string;
-  VoteValue: 'Yes' | 'No' | 'Abstain' | 'Absent';
+  CommitteeID: string;
+  Name: string;
+  VotingElectionID: string | null;
 }
 
 interface CommitteesDataset {
   userPeople: UserPersonLink[];
+  committees: CommitteeSpaceRow[];
   memberships: MembershipRow[];
-  ballots: BallotRow[];
-  votes: VoteRow[];
+  motions: MotionBriefingRow[];
 }
 
-interface GovernanceVoteBriefing {
+interface GovernanceBriefing {
   userId: string;
-  visibleVotes: VoteRow[];
+  visibleMotions: MotionBriefingRow[];
 }
 
 const UUID_V4_RE = /^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/;
@@ -135,12 +132,8 @@ function resolveEffectiveSkillNames(
 }
 
 /**
- * Typed RunView harness modeling `Committees: Visible Votes` RLS predicate from
- * `metadata/row-level-security-filters/.row-level-security-filters.json`:
- *   1. A vote the caller cast (caller's Person holds MembershipID), OR
- *   2. A roll-call vote on a motion that has no ballot, OR
- *   3. A vote on a Closed or Cancelled ballot where IsSealed = false.
- * Sealed ballots and Open ballots NEVER expose another member's vote.
+ * Typed RunView harness modeling C4 `fnCollaborationAccess` RLS isolation across
+ * Committee Spaces (`Committees: Motions` scoped by active `Committees: Memberships`).
  */
 class CommitteesRlsRunViewHarness {
   private readonly dataset: CommitteesDataset;
@@ -150,7 +143,7 @@ class CommitteesRlsRunViewHarness {
   }
 
   public async RunView<T>(params: RunViewParams, contextUser: UserInfo): Promise<RunViewResult<T>> {
-    if (params.EntityName !== 'Committees: Votes') {
+    if (params.EntityName !== 'Committees: Motions') {
       return {
         Success: false,
         Results: [],
@@ -165,42 +158,40 @@ class CommitteesRlsRunViewHarness {
     const callerPeople = new Set(
       this.dataset.userPeople.filter((link) => link.UserID === contextUser.ID).map((link) => link.PersonID),
     );
-    const callerMemberships = new Set(
-      this.dataset.memberships.filter((m) => callerPeople.has(m.PersonID)).map((m) => m.ID),
+    const accessibleCommittees = new Set(
+      this.dataset.memberships
+        .filter((m) => callerPeople.has(m.PersonID) && m.Status === 'Active')
+        .map((m) => m.CommitteeID),
     );
-    const ballotByMotion = new Map(this.dataset.ballots.map((b) => [b.MotionID, b]));
 
-    const visibleVotes = this.dataset.votes.filter((vote) => {
-      if (callerMemberships.has(vote.MembershipID)) return true;
-      const ballot = ballotByMotion.get(vote.MotionID);
-      if (!ballot) return true; // Roll-call motion with no ballot
-      return (ballot.Status === 'Closed' || ballot.Status === 'Cancelled') && !ballot.IsSealed;
-    });
+    const visibleMotions = this.dataset.motions.filter((motion) =>
+      accessibleCommittees.has(motion.CommitteeID),
+    );
 
     return {
       Success: true,
-      Results: visibleVotes as T[],
+      Results: visibleMotions as T[],
       UserViewRunID: '',
-      RowCount: visibleVotes.length,
-      TotalRowCount: visibleVotes.length,
+      RowCount: visibleMotions.length,
+      TotalRowCount: visibleMotions.length,
       ExecutionTime: 1,
       ErrorMessage: '',
     };
   }
 }
 
-async function queryGovernanceVotesBriefing(
+async function queryGovernanceMotionsBriefing(
   runView: CommitteesRlsRunViewHarness,
   contextUser: UserInfo,
-): Promise<GovernanceVoteBriefing> {
-  const votesRes = await runView.RunView<VoteRow>(
-    { EntityName: 'Committees: Votes', ResultType: 'simple' },
+): Promise<GovernanceBriefing> {
+  const res = await runView.RunView<MotionBriefingRow>(
+    { EntityName: 'Committees: Motions', ResultType: 'simple' },
     contextUser,
   );
-  if (!votesRes.Success) {
+  if (!res.Success) {
     throw new Error('Committees Chief of Staff RunView read failed');
   }
-  return { userId: contextUser.ID, visibleVotes: votesRes.Results };
+  return { userId: contextUser.ID, visibleMotions: res.Results };
 }
 
 describe('Committees Chief of Staff skill — metadata & auto-install integrity', () => {
@@ -242,12 +233,16 @@ describe('Committees Chief of Staff skill — metadata & auto-install integrity'
 
     const markdown = readFileSync(templatePath, 'utf8');
     expect(markdown).toContain('Committees: Committees');
-    expect(markdown).toContain('Committees: Meetings');
+    expect(markdown).toContain('Committees: Terms');
     expect(markdown).toContain('Committees: Memberships');
-    expect(markdown).toContain('Committees: Ballots');
-    expect(markdown).toContain('Committees: Votes');
+    expect(markdown).toContain('Committees: Meeting Governances');
+    expect(markdown).toContain('MJ_BizApps_Tasks: Meetings');
+    expect(markdown).toContain('Committees: Motions');
+    expect(markdown).toContain('MJ_BizApps_Voting: Elections');
     expect(markdown).toContain('Committees: Minutes');
-    expect(markdown).toContain('Committees: Visible Votes');
+    expect(markdown).not.toContain('Committees: Meetings');
+    expect(markdown).not.toContain('Committees: Ballots');
+    expect(markdown).not.toContain('Committees: Votes');
     expect(markdown).toContain('RunView');
     expect(markdown).toMatch(/never execute raw SQL/i);
 
@@ -267,66 +262,37 @@ describe('Committees Chief of Staff skill — metadata & auto-install integrity'
   });
 });
 
-describe('Committees Chief of Staff skill — two-user ballot secrecy RLS isolation', () => {
+describe('Committees Chief of Staff skill — two-user RLS space isolation', () => {
   const dataset: CommitteesDataset = {
     userPeople: [
       { UserID: 'user-alice', PersonID: 'person-alice' },
       { UserID: 'user-bob', PersonID: 'person-bob' },
     ],
+    committees: [
+      { ID: 'comm-board', Name: 'Board of Directors' },
+      { ID: 'comm-audit', Name: 'Audit Committee' },
+    ],
     memberships: [
-      { ID: 'mem-alice', PersonID: 'person-alice', CommitteeID: 'comm-board', Status: 'Active' },
-      { ID: 'mem-bob', PersonID: 'person-bob', CommitteeID: 'comm-board', Status: 'Active' },
+      { ID: 'mem-alice-board', PersonID: 'person-alice', CommitteeID: 'comm-board', Status: 'Active' },
+      { ID: 'mem-bob-audit', PersonID: 'person-bob', CommitteeID: 'comm-audit', Status: 'Active' },
     ],
-    ballots: [
-      { ID: 'ballot-open', CommitteeID: 'comm-board', MotionID: 'motion-open', Status: 'Open', IsSealed: false },
-      { ID: 'ballot-sealed', CommitteeID: 'comm-board', MotionID: 'motion-sealed', Status: 'Closed', IsSealed: true },
-      { ID: 'ballot-public-closed', CommitteeID: 'comm-board', MotionID: 'motion-closed', Status: 'Closed', IsSealed: false },
-    ],
-    votes: [
-      // Open ballot — each member sees ONLY their own vote.
-      { ID: 'vote-open-alice', MotionID: 'motion-open', MembershipID: 'mem-alice', VoteValue: 'Yes' },
-      { ID: 'vote-open-bob', MotionID: 'motion-open', MembershipID: 'mem-bob', VoteValue: 'No' },
-      // Sealed closed ballot — each member sees ONLY their own vote forever.
-      { ID: 'vote-sealed-alice', MotionID: 'motion-sealed', MembershipID: 'mem-alice', VoteValue: 'No' },
-      { ID: 'vote-sealed-bob', MotionID: 'motion-sealed', MembershipID: 'mem-bob', VoteValue: 'Yes' },
-      // Unsealed closed ballot — both members see all votes.
-      { ID: 'vote-closed-alice', MotionID: 'motion-closed', MembershipID: 'mem-alice', VoteValue: 'Yes' },
-      { ID: 'vote-closed-bob', MotionID: 'motion-closed', MembershipID: 'mem-bob', VoteValue: 'Abstain' },
-      // Roll-call motion (no ballot) — both members see all votes.
-      { ID: 'vote-rollcall-alice', MotionID: 'motion-rollcall', MembershipID: 'mem-alice', VoteValue: 'Yes' },
-      { ID: 'vote-rollcall-bob', MotionID: 'motion-rollcall', MembershipID: 'mem-bob', VoteValue: 'Yes' },
+    motions: [
+      { ID: 'motion-board-1', CommitteeID: 'comm-board', Name: 'Approve Board Charter', VotingElectionID: 'el-1' },
+      { ID: 'motion-audit-1', CommitteeID: 'comm-audit', Name: 'Approve Audit Plan', VotingElectionID: 'el-2' },
     ],
   };
 
-  it('gives Member A and Member B distinct vote views while strictly enforcing Open and Sealed ballot secrecy', async () => {
+  it('gives Member A and Member B distinct committee motion views strictly honoring Space RLS', async () => {
     const harness = new CommitteesRlsRunViewHarness(dataset);
     const alice = makeUser('user-alice', 'alice@governance.example');
     const bob = makeUser('user-bob', 'bob@governance.example');
 
     const [briefAlice, briefBob] = await Promise.all([
-      queryGovernanceVotesBriefing(harness, alice),
-      queryGovernanceVotesBriefing(harness, bob),
+      queryGovernanceMotionsBriefing(harness, alice),
+      queryGovernanceMotionsBriefing(harness, bob),
     ]);
 
-    const aliceVoteIds = briefAlice.visibleVotes.map((v) => v.ID);
-    const bobVoteIds = briefBob.visibleVotes.map((v) => v.ID);
-
-    // Alice sees her own open/sealed votes + unsealed closed + roll-call votes, NEVER Bob's open or sealed votes.
-    expect(aliceVoteIds).toContain('vote-open-alice');
-    expect(aliceVoteIds).toContain('vote-sealed-alice');
-    expect(aliceVoteIds).toContain('vote-closed-bob');
-    expect(aliceVoteIds).toContain('vote-rollcall-bob');
-    expect(aliceVoteIds).not.toContain('vote-open-bob');
-    expect(aliceVoteIds).not.toContain('vote-sealed-bob');
-
-    // Bob sees his own open/sealed votes + unsealed closed + roll-call votes, NEVER Alice's open or sealed votes.
-    expect(bobVoteIds).toContain('vote-open-bob');
-    expect(bobVoteIds).toContain('vote-sealed-bob');
-    expect(bobVoteIds).toContain('vote-closed-alice');
-    expect(bobVoteIds).toContain('vote-rollcall-alice');
-    expect(bobVoteIds).not.toContain('vote-open-alice');
-    expect(bobVoteIds).not.toContain('vote-sealed-alice');
-
-    expect(aliceVoteIds).not.toEqual(bobVoteIds);
+    expect(briefAlice.visibleMotions.map((m) => m.ID)).toEqual(['motion-board-1']);
+    expect(briefBob.visibleMotions.map((m) => m.ID)).toEqual(['motion-audit-1']);
   });
 });

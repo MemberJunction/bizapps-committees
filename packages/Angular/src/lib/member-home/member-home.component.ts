@@ -3,13 +3,10 @@ import { Metadata, RunView } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
-import { BallotService, CommitteeTaskService, CommitteeTaskRow, INTENT_ASK_WINDOW_DAYS, RenewalIntentValue } from '@mj-biz-apps/committees-core';
+import { CommitteeTaskService, CommitteeTaskRow, INTENT_ASK_WINDOW_DAYS, RenewalIntentValue } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
-import {
-    mjBizAppsCommitteesAttendanceEntity,
-    mjBizAppsCommitteesVoteEntity, mjBizAppsCommitteesMembershipEntity,
-} from '@mj-biz-apps/committees-entities';
-import { mjBizAppsTasksTaskEntity } from '@mj-biz-apps/tasks-entities';
+import { mjBizAppsCommitteesMembershipEntity } from '@mj-biz-apps/committees-entities';
+import { mjBizAppsTasksMeetingAttendeeEntity, mjBizAppsTasksTaskEntity } from '@mj-biz-apps/tasks-entities';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 import { OpenExternalUrl } from '../shared/open-external-url';
 import {
@@ -20,19 +17,52 @@ import {
 
 export type MemberHomeViewMode = 'home' | 'dashboard';
 
-interface TermRow { ID: string; CommitteeID: string; Committee: string; EndDate: string | null; Status: string; }
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
+interface TermRow {
+    ID: string;
+    ParentID: string;
+    Parent: string;
+    StartedAt: string | null;
+    PlannedCloseAt: string | null;
+    ClosedAt: string | null;
+    Status: string;
+}
 interface MembershipRow { ID: string; TermID: string; PersonID: string; Role: string; RoleID: string; RenewalIntent: RenewalIntentValue; }
 interface RoleRow { ID: string; IsVotingRole: boolean; }
+interface MeetingLinkRow { MeetingID: string; RecordID: string; }
 interface MeetingRow {
-    ID: string; CommitteeID: string; Committee: string; Name: string;
-    StartDateTime: string; EndDateTime: string | null; LocationType: string | null;
-    LocationText: string | null; VideoJoinURL: string | null; Status: string;
+    ID: string;
+    CommitteeID: string;
+    Committee: string;
+    Name: string;
+    StartDateTime: string;
+    EndDateTime: string | null;
+    LocationType: string | null;
+    LocationText: string | null;
+    VideoJoinURL: string | null;
+    Status: string;
 }
-interface AgendaCountRow { ID: string; MeetingID: string; ItemType: string; }
-interface BallotRow { ID: string; CommitteeID: string; Committee: string; MotionID: string; Motion: string; ClosesAt: string; IsSealed: boolean; Status: string; }
-interface VoteRow { ID: string; MotionID: string; MembershipID: string; VoteValue: string; }
-interface MinuteRow { ID: string; MeetingID: string | null; Meeting: string | null; ApprovalStatus: string; }
-interface AttendanceSummaryRow { ID: string; MeetingID: string; AttendanceStatus: string; }
+interface RawTaskMeetingRow {
+    ID: string;
+    Name: string;
+    StartsAt: string;
+    EndsAt: string | null;
+    LocationType: string | null;
+    Location: string | null;
+    VideoJoinURL: string | null;
+    Status: string;
+}
+interface AgendaCountRow { ID: string; MeetingID: string; Type: string | null; }
+interface OpenMotionRow { ID: string; CommitteeID: string | null; Name: string; VotingElectionID: string | null; }
+interface OpenElectionRow { ID: string; Name: string; Status: string; SecrecyMode: string; ClosesAt: string | null; }
+interface MinuteRow { ID: string; MeetingID: string | null; ApprovalStatus: string; }
+interface AttendanceSummaryRow {
+    ID: string;
+    MeetingID: string;
+    ResponseStatus: string | null;
+    AttendanceStatus: string | null;
+}
 interface MotionRow { ID: string; Name: string; Result: string; YesCount: number | null; NoCount: number | null; AbstainCount: number | null; __mj_CreatedAt: string; }
 
 /** One card in "Your committees". */
@@ -45,9 +75,7 @@ export interface MyCommittee {
     TermEnd: Date | null;
     AttendanceRate: number | null;
     RenewalIntent: RenewalIntentValue;
-    /** Term ends within the ask window → show the intent question. */
     AskIntent: boolean;
-    /** UI-only: answered members re-open the question via "Change answer". */
     EditingIntent?: boolean;
 }
 
@@ -58,13 +86,11 @@ export interface NeedsYouItem {
     Title: string;
     Detail: string;
     Urgent: boolean;
-    /** ballot items carry what's needed to vote inline */
     BallotMotionID?: string;
+    ElectionID?: string;
     MyMembershipID?: string;
     Sealed?: boolean;
-    /** minutes items open the review overlay */
     MeetingID?: string;
-    /** tasks complete inline */
     TaskID?: string;
 }
 
@@ -73,9 +99,8 @@ export interface RecentDecision { When: Date; Text: string; MyVote: string; }
 export function LoadMemberHome(): void { }
 
 /**
- * Member Home ("My Committees") — UX v2 screen 06, the volunteer view.
- * One glance: next meeting, what needs you, your committees (with renewal
- * intent capture), recent decisions. Default nav item of the member app.
+ * Member Home ("My Committees") — primary landing surface for committee members
+ * and external space participants (`Committees` app, `MemberHomeComponent`).
  */
 @Component({
     standalone: false,
@@ -94,16 +119,15 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
     NextMeeting: MeetingRow | null = null;
     NextMeetingAgendaCount = 0;
     NextMeetingVoteCount = 0;
-    /** My attendance row for the next meeting (RSVP state). */
     MyRsvp: 'Expected' | 'Absent' | null = null;
     Needs: NeedsYouItem[] = [];
     Committees: MyCommittee[] = [];
     Decisions: RecentDecision[] = [];
     MinutesReviewMeetingID: string | null = null;
+    ActiveBallotItem: NeedsYouItem | null = null;
     ViewMode: MemberHomeViewMode = 'home';
 
     private personID: string | null = null;
-    private myMembershipIDs = new Set<string>();
     private myAttendanceID: string | null = null;
     private cdr = inject(ChangeDetectorRef);
 
@@ -118,7 +142,6 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
             'home'
         );
         await this.Load();
-        // Required by the shell: clears the app loading screen on direct URL loads.
         this.NotifyLoadComplete();
     }
 
@@ -128,8 +151,6 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         WriteUserStringPreference(MEMBER_HOME_VIEW_MODE_SETTING_KEY, mode);
         this.cdr.markForCheck();
     }
-
-    // ── Load ────────────────────────────────────────────────────
 
     async Load(): Promise<void> {
         this.IsLoading = true;
@@ -156,46 +177,134 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         await CommitteesLookupEngine.Instance.Config();
         const rv = new RunView();
         const [membershipsR, termsR] = await rv.RunViews([
-            { EntityName: 'Committees: Memberships', ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`, Fields: ['ID', 'TermID', 'PersonID', 'Role', 'RoleID', 'RenewalIntent'], ResultType: 'simple' },
-            { EntityName: 'Committees: Terms', Fields: ['ID', 'CommitteeID', 'Committee', 'EndDate', 'Status'], ResultType: 'simple' },
+            {
+                EntityName: 'Committees: Memberships',
+                ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`,
+                Fields: ['ID', 'TermID', 'PersonID', 'Role', 'RoleID', 'RenewalIntent'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Terms',
+                Fields: ['ID', 'ParentID', 'Parent', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status'],
+                ResultType: 'simple',
+            },
         ]);
         const memberships: MembershipRow[] = membershipsR.Success ? (membershipsR.Results as MembershipRow[]) : [];
         const terms: TermRow[] = termsR.Success ? (termsR.Results as TermRow[]) : [];
-        // Roles come from the process-wide lookup engine — no per-load query.
         const roles: RoleRow[] = CommitteesLookupEngine.Instance.Roles.map(r => ({ ID: r.ID, IsVotingRole: r.IsVotingRole }));
 
-        this.myMembershipIDs = new Set(memberships.map(m => m.ID.toLowerCase()));
         const now = new Date();
         this.Committees = this.buildCommitteeCards(memberships, terms, roles, now);
 
         const committeeIDs = [...new Set(this.Committees.map(c => `'${c.CommitteeID}'`))];
         if (committeeIDs.length === 0) return;
         const committeeFilter = committeeIDs.join(',');
+        const committeeNameById = new Map(this.Committees.map(c => [c.CommitteeID.toLowerCase(), c.CommitteeName]));
 
-        // My open tasks come from BizAppsTasks, concurrently with the batch below.
         const myTasksPromise = new CommitteeTaskService().GetTasks({ AssignedToPersonID: personID });
-        const [meetingsR, ballotsR, minutesR, myVotesR, myAttR] = await rv.RunViews([
-            { EntityName: 'Committees: Meetings', ExtraFilter: `CommitteeID IN (${committeeFilter})`, Fields: ['ID', 'CommitteeID', 'Committee', 'Name', 'StartDateTime', 'EndDateTime', 'LocationType', 'LocationText', 'VideoJoinURL', 'Status'], OrderBy: 'StartDateTime ASC', ResultType: 'simple' },
-            { EntityName: 'Committees: Ballots', ExtraFilter: `Status = 'Open' AND CommitteeID IN (${committeeFilter})`, ResultType: 'simple' },
-            { EntityName: 'Committees: Minutes', ExtraFilter: "ApprovalStatus = 'PendingApproval'", Fields: ['ID', 'MeetingID', 'Meeting', 'ApprovalStatus'], ResultType: 'simple' },
-            { EntityName: 'Committees: Votes', ExtraFilter: `MembershipID IN (${[...this.myMembershipIDs].map(id => `'${id}'`).join(',')})`, Fields: ['ID', 'MotionID', 'MembershipID', 'VoteValue'], ResultType: 'simple' },
-            { EntityName: 'Committees: Attendances', ExtraFilter: `PersonID = '${personID}'`, Fields: ['ID', 'MeetingID', 'PersonID', 'AttendanceStatus'], ResultType: 'simple' },
+        const [linksR, motionsR, minutesR, myAttR, recentMotionsR] = await rv.RunViews([
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID IN (${committeeFilter})`,
+                Fields: ['MeetingID', 'RecordID'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Motions',
+                ExtraFilter: `CommitteeID IN (${committeeFilter}) AND VotingElectionID IS NOT NULL`,
+                Fields: ['ID', 'CommitteeID', 'Name', 'VotingElectionID'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Minutes',
+                ExtraFilter: "ApprovalStatus = 'PendingApproval'",
+                Fields: ['ID', 'MeetingID', 'ApprovalStatus'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                ExtraFilter: `PersonID = '${personID}'`,
+                Fields: ['ID', 'MeetingID', 'ResponseStatus', 'AttendanceStatus'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Motions',
+                ExtraFilter: `CommitteeID IN (${committeeFilter}) AND Result <> 'Pending'`,
+                Fields: ['ID', 'Name', 'Result', 'YesCount', 'NoCount', 'AbstainCount', '__mj_CreatedAt'],
+                OrderBy: '__mj_CreatedAt DESC',
+                MaxRows: 4,
+                ResultType: 'simple',
+            },
         ]);
-        const meetings: MeetingRow[] = meetingsR.Success ? (meetingsR.Results as MeetingRow[]) : [];
-        const actions = await myTasksPromise;
-        const ballots: BallotRow[] = ballotsR.Success ? (ballotsR.Results as BallotRow[]) : [];
+
+        const links: MeetingLinkRow[] = linksR.Success ? (linksR.Results as MeetingLinkRow[]) : [];
+        const motionsWithElections: OpenMotionRow[] = motionsR.Success ? (motionsR.Results as OpenMotionRow[]) : [];
         const minutes: MinuteRow[] = minutesR.Success ? (minutesR.Results as MinuteRow[]) : [];
-        const myVotes: VoteRow[] = myVotesR.Success ? (myVotesR.Results as VoteRow[]) : [];
         const myAttendance: AttendanceSummaryRow[] = myAttR.Success ? (myAttR.Results as AttendanceSummaryRow[]) : [];
+        const recentMotions: MotionRow[] = recentMotionsR.Success ? (recentMotionsR.Results as MotionRow[]) : [];
+
+        const meetingIds = [...new Set(links.map(l => l.MeetingID))];
+        const electionIds = [...new Set(
+            motionsWithElections.map(m => m.VotingElectionID).filter((id): id is string => Boolean(id))
+        )];
+
+        const followUpViews = [
+            meetingIds.length > 0
+                ? {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `ID IN (${meetingIds.map(id => `'${id}'`).join(',')})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'LocationType', 'Location', 'VideoJoinURL', 'Status'],
+                    OrderBy: 'StartsAt ASC',
+                    ResultType: 'simple' as const,
+                }
+                : { EntityName: 'MJ_BizApps_Tasks: Meetings', ExtraFilter: '1=0', Fields: ['ID'], ResultType: 'simple' as const },
+            electionIds.length > 0
+                ? {
+                    EntityName: 'MJ_BizApps_Voting: Elections',
+                    ExtraFilter: `Status = 'Open' AND ID IN (${electionIds.map(id => `'${id}'`).join(',')})`,
+                    Fields: ['ID', 'Name', 'Status', 'SecrecyMode', 'ClosesAt'],
+                    ResultType: 'simple' as const,
+                }
+                : { EntityName: 'MJ_BizApps_Voting: Elections', ExtraFilter: '1=0', Fields: ['ID'], ResultType: 'simple' as const },
+        ];
+
+        const [followUpResults, actions] = await Promise.all([
+            rv.RunViews(followUpViews),
+            myTasksPromise,
+        ]);
+        const [meetingsR, openElectionsR] = followUpResults;
+
+        const rawMeetings: RawTaskMeetingRow[] = meetingsR.Success ? (meetingsR.Results as RawTaskMeetingRow[]) : [];
+        const committeeIdByMeeting = new Map(links.map(l => [l.MeetingID.toLowerCase(), l.RecordID]));
+        const meetings: MeetingRow[] = rawMeetings.map(m => {
+            const committeeId = committeeIdByMeeting.get(m.ID.toLowerCase()) ?? '';
+            return {
+                ID: m.ID,
+                CommitteeID: committeeId,
+                Committee: committeeNameById.get(committeeId.toLowerCase()) ?? 'Committee',
+                Name: m.Name,
+                StartDateTime: m.StartsAt,
+                EndDateTime: m.EndsAt,
+                LocationType: m.LocationType,
+                LocationText: m.Location,
+                VideoJoinURL: m.VideoJoinURL,
+                Status: m.Status,
+            };
+        });
+
+        const openElections: OpenElectionRow[] = openElectionsR.Success ? (openElectionsR.Results as OpenElectionRow[]) : [];
 
         this.pickNextMeeting(meetings, myAttendance, now);
         await this.loadNextMeetingAgenda();
         this.computeAttendanceRates(meetings, myAttendance);
-        this.buildNeeds(actions, ballots, minutes, myVotes, meetings, now);
-        await this.loadDecisions(myVotes);
+        this.buildNeeds(actions, motionsWithElections, openElections, minutes, meetings, now);
+        this.Decisions = recentMotions.map(m => ({
+            When: new Date(m.__mj_CreatedAt),
+            Text: `${m.Name} — ${m.Result.toLowerCase()}${m.YesCount != null ? ` ${m.YesCount}-${m.NoCount}-${m.AbstainCount}` : ''}`,
+            MyVote: m.Result,
+        }));
     }
 
-    /** One card per active membership, term-anchored, with the intent-ask window applied. */
     private buildCommitteeCards(memberships: MembershipRow[], terms: TermRow[], roles: RoleRow[], now: Date): MyCommittee[] {
         const termsByID = new Map(terms.map(t => [t.ID.toLowerCase(), t]));
         const votingRoles = new Set(roles.filter(r => r.IsVotingRole).map(r => r.ID.toLowerCase()));
@@ -203,12 +312,13 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
             .map(m => {
                 const term = termsByID.get(m.TermID.toLowerCase());
                 if (!term) return null;
-                const end = term.EndDate ? new Date(term.EndDate) : null;
+                const endRaw = term.ClosedAt ?? term.PlannedCloseAt;
+                const end = endRaw ? new Date(endRaw) : null;
                 const daysLeft = end ? Math.ceil((end.getTime() - now.getTime()) / 86_400_000) : null;
                 return {
                     MembershipID: m.ID,
-                    CommitteeID: term.CommitteeID,
-                    CommitteeName: term.Committee,
+                    CommitteeID: term.ParentID,
+                    CommitteeName: term.Parent,
                     RoleName: m.Role,
                     IsVoting: votingRoles.has(m.RoleID.toLowerCase()),
                     TermEnd: end,
@@ -220,14 +330,14 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
             .filter((c): c is MyCommittee => c !== null);
     }
 
-    private pickNextMeeting(meetings: MeetingRow[], myAttendance: { ID: string; MeetingID: string; AttendanceStatus: string }[], now: Date): void {
+    private pickNextMeeting(meetings: MeetingRow[], myAttendance: AttendanceSummaryRow[], now: Date): void {
         this.NextMeeting = meetings.find(m =>
             new Date(m.StartDateTime) >= now && (m.Status === 'Scheduled' || m.Status === 'InProgress')) ?? null;
         if (this.NextMeeting) {
             const mine = myAttendance.find(a => a.MeetingID.toLowerCase() === this.NextMeeting!.ID.toLowerCase());
             this.myAttendanceID = mine?.ID ?? null;
-            this.MyRsvp = mine?.AttendanceStatus === 'Absent' ? 'Absent'
-                : mine?.AttendanceStatus === 'Expected' || mine?.AttendanceStatus === 'Present' ? 'Expected'
+            this.MyRsvp = mine?.ResponseStatus === 'Declined' ? 'Absent'
+                : mine?.ResponseStatus === 'Accepted' || mine?.AttendanceStatus === 'Present' ? 'Expected'
                 : null;
         }
     }
@@ -236,17 +346,17 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         if (!this.NextMeeting) return;
         const rv = new RunView();
         const result = await rv.RunView<AgendaCountRow>({
-            EntityName: 'Committees: Agenda Items',
+            EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
             ExtraFilter: `MeetingID = '${this.NextMeeting.ID}'`,
-            Fields: ['ID', 'MeetingID', 'ItemType'],
+            Fields: ['ID', 'MeetingID', 'Type'],
             ResultType: 'simple',
         });
         const items: AgendaCountRow[] = result.Success ? (result.Results ?? []) : [];
         this.NextMeetingAgendaCount = items.length;
-        this.NextMeetingVoteCount = items.filter(i => i.ItemType === 'Vote').length;
+        this.NextMeetingVoteCount = items.filter(i => (i.Type ?? '').toLowerCase() === 'vote').length;
     }
 
-    private computeAttendanceRates(meetings: MeetingRow[], myAttendance: { MeetingID: string; AttendanceStatus: string }[], ): void {
+    private computeAttendanceRates(meetings: MeetingRow[], myAttendance: AttendanceSummaryRow[]): void {
         const completedByCommittee = new Map<string, Set<string>>();
         for (const m of meetings.filter(m => m.Status === 'Completed')) {
             const key = m.CommitteeID.toLowerCase();
@@ -257,14 +367,20 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
             if (!meetingIDs || meetingIDs.size === 0) continue;
             const mine = myAttendance.filter(a => meetingIDs.has(a.MeetingID.toLowerCase()));
             if (mine.length === 0) continue;
-            const present = mine.filter(a => a.AttendanceStatus === 'Present' || a.AttendanceStatus === 'Partial').length;
+            const present = mine.filter(a =>
+                a.AttendanceStatus === 'Present' || a.AttendanceStatus === 'Late' || a.AttendanceStatus === 'LeftEarly'
+            ).length;
             c.AttendanceRate = present / mine.length;
         }
     }
 
     private buildNeeds(
-        actions: CommitteeTaskRow[], ballots: BallotRow[], minutes: MinuteRow[],
-        myVotes: VoteRow[], meetings: MeetingRow[], now: Date
+        actions: CommitteeTaskRow[],
+        motions: OpenMotionRow[],
+        openElections: OpenElectionRow[],
+        minutes: MinuteRow[],
+        meetings: MeetingRow[],
+        now: Date
     ): void {
         const needs: NeedsYouItem[] = [];
         for (const a of actions) {
@@ -278,55 +394,44 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
                 Title: a.Name, Detail: `${a.CommitteeNames[0] ?? 'Committee'} · ${dueTxt}`, Urgent: overdue,
             });
         }
-        const votedMotions = new Set(myVotes.map(v => v.MotionID.toLowerCase()));
-        for (const b of ballots) {
-            if (votedMotions.has(b.MotionID.toLowerCase())) continue;
-            const myCommittee = this.Committees.find(c => c.CommitteeID.toLowerCase() === b.CommitteeID.toLowerCase());
+
+        const electionById = new Map(openElections.map(e => [e.ID.toLowerCase(), e]));
+        for (const motion of motions) {
+            if (!motion.VotingElectionID || !motion.CommitteeID) continue;
+            const election = electionById.get(motion.VotingElectionID.toLowerCase());
+            if (!election) continue;
+            const myCommittee = this.Committees.find(c => c.CommitteeID.toLowerCase() === motion.CommitteeID!.toLowerCase());
             if (!myCommittee?.IsVoting) continue;
-            const closes = new Date(b.ClosesAt);
+            const closes = election.ClosesAt ? new Date(election.ClosesAt) : null;
             needs.push({
-                Kind: 'ballot', Key: `b-${b.ID}`, BallotMotionID: b.MotionID,
-                MyMembershipID: myCommittee.MembershipID, Sealed: b.IsSealed,
-                Title: `Vote: ${b.Motion}`,
-                Detail: `${b.Committee} · e-ballot closes ${closes.toLocaleDateString([], { month: 'short', day: 'numeric' })}`,
-                Urgent: (closes.getTime() - now.getTime()) < 2 * 86_400_000,
+                Kind: 'ballot',
+                Key: `b-${election.ID}`,
+                BallotMotionID: motion.ID,
+                ElectionID: election.ID,
+                MyMembershipID: myCommittee.MembershipID,
+                Sealed: election.SecrecyMode !== 'Open',
+                Title: `Vote: ${motion.Name}`,
+                Detail: closes
+                    ? `${myCommittee.CommitteeName} · ${election.SecrecyMode} e-ballot closes ${closes.toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+                    : `${myCommittee.CommitteeName} · ${election.SecrecyMode} e-ballot open`,
+                Urgent: closes !== null && (closes.getTime() - now.getTime()) < 2 * 86_400_000,
             });
         }
-        const meetingCommittee = new Map(meetings.map(m => [m.ID.toLowerCase(), m.CommitteeID.toLowerCase()]));
+
+        const meetingById = new Map(meetings.map(m => [m.ID.toLowerCase(), m]));
         const myCommitteeIDs = new Set(this.Committees.map(c => c.CommitteeID.toLowerCase()));
         for (const mi of minutes) {
-            if (!mi.MeetingID) continue;   // a minute not tied to a meeting can't be attributed to a committee
-            const committeeID = meetingCommittee.get(mi.MeetingID.toLowerCase());
-            if (!committeeID || !myCommitteeIDs.has(committeeID)) continue;
+            if (!mi.MeetingID) continue;
+            const meeting = meetingById.get(mi.MeetingID.toLowerCase());
+            if (!meeting || !myCommitteeIDs.has(meeting.CommitteeID.toLowerCase())) continue;
             needs.push({
                 Kind: 'minutes', Key: `m-${mi.ID}`, MeetingID: mi.MeetingID,
-                Title: `Read the minutes: ${mi.Meeting}`,
+                Title: `Read the minutes: ${meeting.Name}`,
                 Detail: 'You may vote on approving them at an upcoming meeting', Urgent: false,
             });
         }
         this.Needs = needs.sort((a, b) => Number(b.Urgent) - Number(a.Urgent));
     }
-
-    private async loadDecisions(myVotes: VoteRow[]): Promise<void> {
-        if (myVotes.length === 0) { this.Decisions = []; return; }
-        const rv = new RunView();
-        const result = await rv.RunView<MotionRow>({
-            EntityName: 'Committees: Motions',
-            ExtraFilter: `ID IN (${myVotes.map(v => `'${v.MotionID}'`).join(',')}) AND Result <> 'Pending'`,
-            Fields: ['ID', 'Name', 'Result', 'YesCount', 'NoCount', 'AbstainCount', '__mj_CreatedAt'],
-            OrderBy: '__mj_CreatedAt DESC',
-            ResultType: 'simple',
-        });
-        const motions: MotionRow[] = result.Success ? (result.Results ?? []) : [];
-        const voteByMotion = new Map(myVotes.map(v => [v.MotionID.toLowerCase(), v.VoteValue]));
-        this.Decisions = motions.slice(0, 4).map(m => ({
-            When: new Date(m.__mj_CreatedAt),
-            Text: `${m.Name} — ${m.Result.toLowerCase()}${m.YesCount != null ? ` ${m.YesCount}-${m.NoCount}-${m.AbstainCount}` : ''}`,
-            MyVote: voteByMotion.get(m.ID.toLowerCase()) ?? '—',
-        }));
-    }
-
-    // ── Derived ─────────────────────────────────────────────────
 
     get NeedsCount(): number { return this.Needs.length; }
 
@@ -342,21 +447,20 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         return Date.now() >= start - 15 * 60_000;
     }
 
-    // ── Actions ─────────────────────────────────────────────────
-
     async OnRsvp(attending: boolean): Promise<void> {
         if (!this.NextMeeting || !this.personID || this.IsActing) return;
         this.IsActing = true;
         try {
             const md = new Metadata();
-            const att = await md.GetEntityObject<mjBizAppsCommitteesAttendanceEntity>('Committees: Attendances');
+            const att = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
             if (this.myAttendanceID) {
-                if (!await att.Load(this.myAttendanceID)) throw new Error('Attendance not found');
+                if (!await att.Load(this.myAttendanceID)) throw new Error('Attendance record not found');
             } else {
                 att.MeetingID = this.NextMeeting.ID;
                 att.PersonID = this.personID;
             }
-            att.AttendanceStatus = attending ? 'Expected' : 'Absent';
+            att.ResponseStatus = attending ? 'Accepted' : 'Declined';
+            att.RespondedAt = new Date();
             if (!await att.Save()) throw new Error(att.LatestResult?.CompleteMessage ?? 'RSVP failed');
             this.myAttendanceID = att.ID;
             this.MyRsvp = attending ? 'Expected' : 'Absent';
@@ -386,21 +490,22 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         this.cdr.detectChanges();
     }
 
-    async OnBallotVote(item: NeedsYouItem, value: 'Yes' | 'No' | 'Abstain'): Promise<void> {
-        if (!item.BallotMotionID || !item.MyMembershipID || this.IsActing) return;
-        this.IsActing = true;
-        try {
-            const md = new Metadata();
-            const vote = await md.GetEntityObject<mjBizAppsCommitteesVoteEntity>('Committees: Votes');
-            vote.MotionID = item.BallotMotionID;
-            vote.MembershipID = item.MyMembershipID;
-            vote.VoteValue = value;
-            if (!await vote.Save()) throw new Error(vote.LatestResult?.CompleteMessage ?? 'Vote failed');
-            this.Needs = this.Needs.filter(n => n.Key !== item.Key);
-        } catch (err) {
-            this.ErrorMessage = err instanceof Error ? err.message : 'Vote failed';
+    OnOpenBallot(item: NeedsYouItem): void {
+        this.ActiveBallotItem = item;
+        this.cdr.detectChanges();
+    }
+
+    OnCloseBallot(): void {
+        this.ActiveBallotItem = null;
+        this.cdr.detectChanges();
+    }
+
+    OnBallotCast(receiptCode: string): void {
+        if (this.ActiveBallotItem) {
+            this.Needs = this.Needs.filter(n => n.Key !== this.ActiveBallotItem!.Key);
+            this.ActiveBallotItem = null;
         }
-        this.IsActing = false;
+        void receiptCode;
         this.cdr.detectChanges();
     }
 
@@ -409,7 +514,6 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         this.cdr.detectChanges();
     }
 
-    /** The reader may have approved the minutes in the overlay — refresh the feed. */
     async OnMinutesExited(): Promise<void> {
         this.MinutesReviewMeetingID = null;
         this.cdr.detectChanges();
@@ -442,7 +546,6 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         }
     }
 
-    /** Client-generated ICS download for the next meeting. */
     OnAddToCalendar(): void {
         const m = this.NextMeeting;
         if (!m) return;
@@ -465,16 +568,12 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
     }
 
     OnJoin(): void {
-        // SECURITY: VideoJoinURL is a user-editable field — only http(s) may open (see OpenExternalUrl).
         OpenExternalUrl(this.NextMeeting?.VideoJoinURL);
     }
 
     IntentButtons(): Array<'Yes' | 'No' | 'Undecided'> { return ['Yes', 'No', 'Undecided']; }
 
-    /** Sealed-ballot note reuses BallotService semantics for the tooltip. */
     SealNote(item: NeedsYouItem): string {
-        return item.Sealed && BallotService.AreChoicesSealed({ IsSealed: true, Status: 'Open' })
-            ? 'Your choice is sealed until the ballot closes'
-            : '';
+        return item.Sealed ? 'Your choice is protected according to election secrecy rules' : '';
     }
 }

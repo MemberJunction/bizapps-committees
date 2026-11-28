@@ -1,4 +1,17 @@
+<mj-page-layout>
 <div class="cc-page">
+    @if (AccessDenied) {
+        <div class="card cc-empty-card" role="status" aria-live="polite">
+            <div class="empty">
+                <span class="eicon"><i class="fa-solid fa-shield-halved"></i></span>
+                <b>Internal Staff Access Required</b>
+                <p>Command Center is restricted to committee administrators and internal staff. Redirecting to My Committees…</p>
+                <button type="button" class="btn primary" (click)="RedirectToMyCommittees()">
+                    <i class="fa-solid fa-user"></i> Go to My Committees
+                </button>
+            </div>
+        </div>
+    } @else {
     <!-- Page header -->
     <header class="page-header">
         <div class="ph-row">
@@ -122,4 +135,6 @@
             </div>
         }
     </div>
+    }
 </div>
+</mj-page-layout>

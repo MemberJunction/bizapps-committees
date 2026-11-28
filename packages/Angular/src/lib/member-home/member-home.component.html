@@ -112,11 +112,9 @@
                 </button>
               }
               @case ('ballot') {
-                <div class="seg" role="group" [attr.aria-label]="'Vote: ' + item.Title" [title]="SealNote(item)">
-                  <button type="button" class="y" [disabled]="IsActing" (click)="OnBallotVote(item, 'Yes')">Yes</button>
-                  <button type="button" class="nn" [disabled]="IsActing" (click)="OnBallotVote(item, 'No')">No</button>
-                  <button type="button" class="ab" [disabled]="IsActing" (click)="OnBallotVote(item, 'Abstain')">Abstain</button>
-                </div>
+                <button type="button" class="btn lg primary" [title]="SealNote(item)" (click)="OnOpenBallot(item)">
+                  <i class="fa-solid fa-check-to-slot"></i> Open ballot
+                </button>
               }
               @case ('minutes') {
                 <button type="button" class="btn lg" (click)="OnReadMinutes(item)"><i class="fa-solid fa-file-lines"></i> Read minutes</button>
@@ -195,4 +193,19 @@
 
 @if (MinutesReviewMeetingID) {
   <committees-minutes-review [MeetingID]="MinutesReviewMeetingID" (Exited)="OnMinutesExited()"></committees-minutes-review>
+}
+
+@if (ActiveBallotItem?.ElectionID) {
+  <section class="panel" aria-label="Cast electronic ballot">
+    <div class="panel-h">
+      <i class="fa-solid fa-check-to-slot"></i>
+      <h2>{{ ActiveBallotItem?.Title }}</h2>
+      <span class="spacer"></span>
+      <button type="button" class="btn sm" (click)="OnCloseBallot()">Close</button>
+    </div>
+    <mj-voting-explorer-ballot
+      [electionId]="ActiveBallotItem!.ElectionID!"
+      (BallotCast)="OnBallotCast($event)">
+    </mj-voting-explorer-ballot>
+  </section>
 }

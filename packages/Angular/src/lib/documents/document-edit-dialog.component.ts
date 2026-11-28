@@ -356,10 +356,10 @@ export class DocumentEditDialogComponent implements OnInit {
                 ResultType: 'simple'
             },
             {
-                EntityName: 'Committees: Meetings',
+                EntityName: 'MJ_BizApps_Tasks: Meetings',
                 Fields: ['ID', 'Name'],
                 ExtraFilter: "Status NOT IN ('Cancelled')",
-                OrderBy: 'StartDateTime DESC',
+                OrderBy: 'StartsAt DESC',
                 MaxRows: 100,
                 ResultType: 'simple'
             },
@@ -434,7 +434,7 @@ export class DocumentEditDialogComponent implements OnInit {
                 const entityName = link.Entity;
                 if (entityName === 'Committees: Committees') {
                     this.SelectedCommitteeID = link.RecordID;
-                } else if (entityName === 'Committees: Meetings') {
+                } else if (entityName === 'MJ_BizApps_Tasks: Meetings') {
                     this.SelectedMeetingID = link.RecordID;
                 }
             }
@@ -465,7 +465,7 @@ export class DocumentEditDialogComponent implements OnInit {
             linkPromises.push(this.createLink(md, 'Committees: Committees', this.SelectedCommitteeID));
         }
         if (this.SelectedMeetingID) {
-            linkPromises.push(this.createLink(md, 'Committees: Meetings', this.SelectedMeetingID));
+            linkPromises.push(this.createLink(md, 'MJ_BizApps_Tasks: Meetings', this.SelectedMeetingID));
         }
 
         await Promise.all(linkPromises);

@@ -1,7 +1,8 @@
 export * from './generated/entity_subclasses'
+export * from './custom/CommitteeEntity'
 export * from './custom/MembershipEntity'
-export * from './custom/MeetingEntity'
 export * from './custom/MinuteEntity'
+export * from './custom/TermEntity'
 
 /**
  * This function is used to force the generated entities to be loaded. This is necessary because of the way that tree shaking works in webpack.
@@ -15,5 +16,5 @@ export * from './custom/MinuteEntity'
  * import { LoadGeneratedEntities } from '@mj-biz-apps/committees-entities'
  * LoadGeneratedEntities()
  */
-export function LoadGeneratedEntities() {
+export function LoadGeneratedEntities(): void {
 }

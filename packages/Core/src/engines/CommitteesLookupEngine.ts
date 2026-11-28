@@ -10,17 +10,15 @@ import {
     mjBizAppsCommitteesRoleEntity,
     mjBizAppsCommitteesTypeEntity,
     mjBizAppsCommitteesArtifactTypeEntity,
-    mjBizAppsCommitteesVideoProviderEntity,
 } from '@mj-biz-apps/committees-entities';
 
 const normalizeKey = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase();
 
 /**
  * Singleton lookup engine for slow-changing committee metadata: roles,
- * committee types, artifact types, and video providers. Cached across the
- * process so consumers (UI dropdowns, server-side validators, authorization)
- * hit the DB at most once per user/provider session unless `Config(true)` is
- * called explicitly.
+ * committee types, and artifact types. Cached across the process so
+ * consumers (UI dropdowns, server-side validators, authorization) hit the DB
+ * at most once per user/provider session unless `Config(true)` is called explicitly.
  *
  * Security & multi-provider invariants:
  * - Overrides `ProviderToUse` to always route through the active provider
@@ -31,9 +29,7 @@ const normalizeKey = (value: string | null | undefined): string => (value ?? '')
  * - Gates every entity on `EntityInfo.GetUserPermisions(user)?.CanRead` so
  *   permission-restricted roles never fail engine startup.
  * - Uses `CacheLocal: true` ONLY for shared, non-RLS taxonomy tables
- *   (`Roles`, `Types`, `Artifact Types`) and `CacheLocal: false` for
- *   config/admin-scoped entities (`Video Providers`) to avoid cross-persona
- *   IndexedDB bleed.
+ *   (`Roles`, `Types`, `Artifact Types`).
  *
  * **Browser consumers**: import via the subpath export to avoid pulling in
  * server-only transitive dependencies:
@@ -55,7 +51,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
     private _Roles: mjBizAppsCommitteesRoleEntity[] = [];
     private _CommitteeTypes: mjBizAppsCommitteesTypeEntity[] = [];
     private _ArtifactTypes: mjBizAppsCommitteesArtifactTypeEntity[] = [];
-    private _VideoProviders: mjBizAppsCommitteesVideoProviderEntity[] = [];
 
     private _rolesById: Map<string, mjBizAppsCommitteesRoleEntity> | null = null;
     private _rolesByName: Map<string, mjBizAppsCommitteesRoleEntity> | null = null;
@@ -63,7 +58,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
     private _typesByName: Map<string, mjBizAppsCommitteesTypeEntity> | null = null;
     private _artifactTypesById: Map<string, mjBizAppsCommitteesArtifactTypeEntity> | null = null;
     private _artifactTypesByName: Map<string, mjBizAppsCommitteesArtifactTypeEntity> | null = null;
-    private _videoProvidersById: Map<string, mjBizAppsCommitteesVideoProviderEntity> | null = null;
 
     private _activeProvider: IMetadataProvider | null = null;
     private _loadedForUserId: string | null = null;
@@ -133,18 +127,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
             this._ArtifactTypes = [];
         }
 
-        // Video Providers may carry credential links and stricter role permissions,
-        // so gate on CanRead and keep CacheLocal: false (memory-only per session).
-        if (this.canReadEntity(md, 'Committees: Video Providers', effectiveUser)) {
-            configs.push({
-                EntityName: 'Committees: Video Providers',
-                PropertyName: '_VideoProviders',
-                CacheLocal: false,
-            });
-        } else {
-            this._VideoProviders = [];
-        }
-
         if (configs.length > 0) {
             await this.Load(configs, md, shouldForceRefresh, effectiveUser);
         }
@@ -169,7 +151,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         this._Roles = [];
         this._CommitteeTypes = [];
         this._ArtifactTypes = [];
-        this._VideoProviders = [];
         this.resetLookupIndexes();
     }
 
@@ -200,7 +181,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         this._typesByName = null;
         this._artifactTypesById = null;
         this._artifactTypesByName = null;
-        this._videoProvidersById = null;
     }
 
     // ─── Collections ───────────────────────────────────────────────────────────
@@ -228,23 +208,6 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
     /** All artifact types used for documents/files attached to committees. */
     public get ArtifactTypes(): mjBizAppsCommitteesArtifactTypeEntity[] {
         return this._ArtifactTypes;
-    }
-
-    /** All configured video conferencing providers (empty when caller lacks CanRead). */
-    public get VideoProviders(): mjBizAppsCommitteesVideoProviderEntity[] {
-        return this._VideoProviders;
-    }
-
-    /** Active video conferencing providers, sorted by Name ascending. */
-    public get ActiveVideoProviders(): mjBizAppsCommitteesVideoProviderEntity[] {
-        return this._VideoProviders
-            .filter(p => p.IsActive)
-            .sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? ''));
-    }
-
-    /** The default active video conferencing provider, or undefined if none configured. */
-    public get DefaultVideoProvider(): mjBizAppsCommitteesVideoProviderEntity | undefined {
-        return this._VideoProviders.find(p => p.IsActive && p.IsDefault);
     }
 
     // ─── O(1) Lookups ──────────────────────────────────────────────────────────
@@ -344,23 +307,5 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         if (!key) return undefined;
         this.ensureArtifactTypeMaps();
         return this._artifactTypesByName?.get(key);
-    }
-
-    private ensureVideoProviderMap(): void {
-        if (!this._videoProvidersById) {
-            const byId = new Map<string, mjBizAppsCommitteesVideoProviderEntity>();
-            for (const p of this._VideoProviders) {
-                if (p.ID) byId.set(normalizeKey(p.ID), p);
-            }
-            this._videoProvidersById = byId;
-        }
-    }
-
-    /** Case-insensitive O(1) video-provider lookup by ID. */
-    public VideoProviderById(id: string | null | undefined): mjBizAppsCommitteesVideoProviderEntity | undefined {
-        const key = normalizeKey(id);
-        if (!key) return undefined;
-        this.ensureVideoProviderMap();
-        return this._videoProvidersById?.get(key);
     }
 }

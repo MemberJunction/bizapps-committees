@@ -603,4 +603,213 @@ describe('MinuteArtifactBridgeService — opt-in bridge & approval pinning', () 
         expect(res.Success).toBe(false);
         expect(res.ErrorMessage).toContain('without MJArtifactID');
     });
+
+    it('binds MJ: Artifacts DelegateEntityID/DelegateRecordID to Team-band SpaceItem on bridge and promotes Team -> Shared on approval', async () => {
+        const SPACE_ID = '80000000-0000-4000-8000-000000000001';
+        const SPACE_ITEM_ID = '90000000-0000-4000-8000-000000000001';
+        const SPACE_ITEMS_ENTITY_ID = 'a0000000-0000-4000-8000-000000000001';
+        const ARTIFACTS_ENTITY_ID = 'b0000000-0000-4000-8000-000000000001';
+
+        const minuteEntity = createFakeEntity({
+            ID: MINUTE_ID_1,
+            MeetingID: MEETING_ID,
+            Content: '# Officer Draft Minutes',
+            ApprovalStatus: 'Draft',
+            MJArtifactID: null,
+            ApprovedArtifactVersionID: null,
+        });
+        const artifactEntity = createFakeEntity({
+            ID: ARTIFACT_ID_1,
+            DelegateEntityID: null,
+            DelegateRecordID: null,
+        } as Partial<FakeEntityRecord> & { DelegateEntityID?: string | null; DelegateRecordID?: string | null }) as FakeEntityRecord & {
+            DelegateEntityID?: string | null;
+            DelegateRecordID?: string | null;
+        };
+        const versionEntity = createFakeEntity({
+            ID: VERSION_ID_1,
+            ArtifactID: ARTIFACT_ID_1,
+            VersionNumber: 1,
+        });
+        const spaceItemEntity = createFakeEntity({
+            ID: SPACE_ITEM_ID,
+        }) as FakeEntityRecord & {
+            SpaceID?: string;
+            EntityID?: string;
+            RecordID?: string;
+            Band?: 'Team' | 'Shared';
+            Folder?: string | null;
+            ArtifactVersionID?: string | null;
+            PromotedAt?: Date | null;
+            PromotedByUserID?: string | null;
+        };
+
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+            RunView: vi.fn(async (params: RunViewParams) => {
+                if (params.EntityName === 'MJ_BizApps_Collaboration: Space Items') {
+                    return { Success: true, Results: [] };
+                }
+                if (params.EntityName === 'MJ: Artifact Versions') {
+                    return { Success: true, Results: [makeVersion(VERSION_ID_1, ARTIFACT_ID_1, 1, '# Officer Draft Minutes')] };
+                }
+                return { Success: true, Results: [] };
+            }),
+        } as Partial<RunView> as RunView);
+
+        const md = {
+            CurrentUser: { ID: USER_ID } as UserInfo,
+            EntityByName: (name: string) => {
+                if (name === 'MJ_BizApps_Collaboration: Space Items') {
+                    return { ID: SPACE_ITEMS_ENTITY_ID } as ReturnType<IMetadataProvider['EntityByName']>;
+                }
+                if (name === 'MJ: Artifacts') {
+                    return { ID: ARTIFACTS_ENTITY_ID } as ReturnType<IMetadataProvider['EntityByName']>;
+                }
+                return undefined;
+            },
+            GetEntityObject: vi.fn(async (entityName: string) => {
+                if (entityName === 'Committees: Minutes') return minuteEntity;
+                if (entityName === 'MJ: Artifacts') return artifactEntity;
+                if (entityName === 'MJ: Artifact Versions') return versionEntity;
+                if (entityName === 'MJ_BizApps_Collaboration: Space Items') return spaceItemEntity;
+                throw new Error(`Unexpected entity ${entityName}`);
+            }),
+        } as Partial<IMetadataProvider> as IMetadataProvider;
+
+        const service = new MinuteArtifactBridgeService();
+        const bridged = await service.BridgeLegacyMinuteToMJDoc(
+            { MinuteID: MINUTE_ID_1, ArtifactTypeID: TYPE_ID_MD, SpaceID: SPACE_ID },
+            { ID: USER_ID } as UserInfo,
+            md
+        );
+
+        expect(bridged.Success).toBe(true);
+        expect(bridged.SpaceItemID).toBe(SPACE_ITEM_ID);
+        expect(bridged.Band).toBe('Team');
+        expect(bridged.DelegateEntityID).toBe(SPACE_ITEMS_ENTITY_ID);
+        expect(bridged.DelegateRecordID).toBe(SPACE_ITEM_ID);
+        expect(spaceItemEntity.Band).toBe('Team');
+        expect(spaceItemEntity.RecordID).toBe(`ID|${ARTIFACT_ID_1}`);
+        expect(artifactEntity.DelegateEntityID).toBe(SPACE_ITEMS_ENTITY_ID);
+        expect(artifactEntity.DelegateRecordID).toBe(SPACE_ITEM_ID);
+
+        const approved = await service.ApproveMinuteAndPromoteDoc(
+            { MinuteID: MINUTE_ID_1, ArtifactVersionID: VERSION_ID_1 },
+            { ID: USER_ID } as UserInfo,
+            md
+        );
+
+        expect(approved.Success).toBe(true);
+        expect(approved.Band).toBe('Shared');
+        expect(approved.PromotedToShared).toBe(true);
+        expect(approved.ApprovedArtifactVersionID).toBe(VERSION_ID_1);
+        expect(spaceItemEntity.Band).toBe('Shared');
+        expect(spaceItemEntity.PromotedByUserID).toBe(USER_ID);
+        expect(spaceItemEntity.PromotedAt).toBeInstanceOf(Date);
+    });
+
+    it('hands off MJ_BizApps_Tasks: Meeting Notes (via PublishMeetingNote callback or pre-linked ArtifactID) into Committees: Minutes with SpaceItem delegation', async () => {
+        const NOTE_ID = 'c0000000-0000-4000-8000-000000000001';
+        const SPACE_ID = '80000000-0000-4000-8000-000000000001';
+        const SPACE_ITEM_ID = '90000000-0000-4000-8000-000000000001';
+        const SPACE_ITEMS_ENTITY_ID = 'a0000000-0000-4000-8000-000000000001';
+        const ARTIFACTS_ENTITY_ID = 'b0000000-0000-4000-8000-000000000001';
+
+        const meetingNoteEntity = createFakeEntity({
+            ID: NOTE_ID,
+        }) as FakeEntityRecord & {
+            MeetingID?: string;
+            Title?: string | null;
+            Body?: string;
+            Kind?: string;
+            ArtifactID?: string | null;
+        };
+        meetingNoteEntity.MeetingID = MEETING_ID;
+        meetingNoteEntity.Title = 'Q4 Draft Minutes Note';
+        meetingNoteEntity.Body = '## Approved Budget Motion\nPassed unanimously.';
+        meetingNoteEntity.Kind = 'Notes';
+        meetingNoteEntity.ArtifactID = null;
+
+        const minuteEntity = createFakeEntity({
+            ID: MINUTE_ID_1,
+            MeetingID: MEETING_ID,
+            Content: null,
+            ApprovalStatus: 'Draft',
+            MJArtifactID: null,
+            ApprovedArtifactVersionID: null,
+        });
+        const artifactEntity = createFakeEntity({
+            ID: ARTIFACT_ID_1,
+        }) as FakeEntityRecord & {
+            DelegateEntityID?: string | null;
+            DelegateRecordID?: string | null;
+        };
+        const spaceItemEntity = createFakeEntity({
+            ID: SPACE_ITEM_ID,
+        }) as FakeEntityRecord & {
+            SpaceID?: string;
+            EntityID?: string;
+            RecordID?: string;
+            Band?: 'Team' | 'Shared';
+        };
+
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+            RunView: vi.fn(async (params: RunViewParams) => {
+                if (params.EntityName === 'MJ_BizApps_Tasks: Meeting Links') {
+                    return { Success: true, Results: [{ RecordID: SPACE_ID }] };
+                }
+                if (params.EntityName === 'MJ: Artifact Versions') {
+                    return { Success: true, Results: [makeVersion(VERSION_ID_1, ARTIFACT_ID_1, 1, meetingNoteEntity.Body ?? '')] };
+                }
+                return { Success: true, Results: [] };
+            }),
+        } as Partial<RunView> as RunView);
+
+        const md = {
+            CurrentUser: { ID: USER_ID } as UserInfo,
+            EntityByName: (name: string) => {
+                if (name === 'MJ_BizApps_Collaboration: Space Items') {
+                    return { ID: SPACE_ITEMS_ENTITY_ID } as ReturnType<IMetadataProvider['EntityByName']>;
+                }
+                if (name === 'MJ: Artifacts') {
+                    return { ID: ARTIFACTS_ENTITY_ID } as ReturnType<IMetadataProvider['EntityByName']>;
+                }
+                return undefined;
+            },
+            GetEntityObject: vi.fn(async (entityName: string) => {
+                if (entityName === 'MJ_BizApps_Tasks: Meeting Notes') return meetingNoteEntity;
+                if (entityName === 'Committees: Minutes') return minuteEntity;
+                if (entityName === 'MJ: Artifacts') return artifactEntity;
+                if (entityName === 'MJ_BizApps_Collaboration: Space Items') return spaceItemEntity;
+                throw new Error(`Unexpected entity ${entityName}`);
+            }),
+        } as Partial<IMetadataProvider> as IMetadataProvider;
+
+        const publishSpy = vi.fn(async () => ({
+            ArtifactID: ARTIFACT_ID_1,
+            ArtifactVersionID: VERSION_ID_1,
+            VersionNumber: 1,
+        }));
+
+        const service = new MinuteArtifactBridgeService();
+        const res = await service.HandoffMeetingNoteToMinute(
+            {
+                MeetingNoteID: NOTE_ID,
+                PublishMeetingNote: publishSpy,
+            },
+            { ID: USER_ID } as UserInfo,
+            md
+        );
+
+        expect(publishSpy).toHaveBeenCalledTimes(1);
+        expect(res.Success).toBe(true);
+        expect(res.PublishedMeetingNote).toBe(true);
+        expect(res.CreatedMinute).toBe(true);
+        expect(res.MJArtifactID).toBe(ARTIFACT_ID_1);
+        expect(res.SpaceItemID).toBe(SPACE_ITEM_ID);
+        expect(res.Band).toBe('Team');
+        expect(res.DelegateEntityID).toBe(SPACE_ITEMS_ENTITY_ID);
+        expect(res.DelegateRecordID).toBe(SPACE_ITEM_ID);
+        expect(minuteEntity.MJArtifactID).toBe(ARTIFACT_ID_1);
+    });
 });

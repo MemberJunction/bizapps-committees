@@ -104,7 +104,7 @@
 }
 
 .com-avatar.officer {
-    background: linear-gradient(135deg, #818cf8, #4f46e5);
+    background: linear-gradient(135deg, var(--mj-color-indigo-400), var(--mj-color-indigo-600));
 }
 
 .com-card-id {
@@ -146,8 +146,8 @@
 }
 
 .com-pill.officer {
-    background: color-mix(in srgb, #818cf8 18%, transparent);
-    color: #c7d2fe;
+    background: color-mix(in srgb, var(--mj-color-indigo-400) 18%, transparent);
+    color: var(--mj-agent-accent-indigo);
 }
 
 .com-pill.active {

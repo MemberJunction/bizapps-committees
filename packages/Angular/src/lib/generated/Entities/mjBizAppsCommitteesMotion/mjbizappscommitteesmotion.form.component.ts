@@ -16,9 +16,7 @@ export class mjBizAppsCommitteesMotionFormComponent extends BaseFormComponent {
     override async ngOnInit() {
         await super.ngOnInit();
         this.initSections([
-            { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
-            { sectionKey: 'committeesVotes', sectionName: 'Votes', isExpanded: false },
-            { sectionKey: 'committeesBallots', sectionName: 'Ballots', isExpanded: false }
+            { sectionKey: 'details', sectionName: 'Details', isExpanded: true }
         ]);
     }
 }

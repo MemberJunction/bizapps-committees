@@ -1,37 +1,52 @@
 # `@mj-biz-apps/committees-ng`
 
-Angular UI components, entity forms, custom form panels, and MJ Explorer resources for the **MemberJunction Committees OpenApp**.
+Angular UI components, entity forms, custom form panels, Collaboration Space UI drivers, and MJ Explorer resources for the **MemberJunction Committees OpenApp** (`C4` Collaboration / Tasks / Voting architecture).
 
-## Dependency Model (`@memberjunction/ng-artifacts`)
+## Dependency Model (`@memberjunction/*` & OpenApp Sibling Peers)
 
-This package consumes `@memberjunction/ng-artifacts` (`<mj-artifact-viewer-panel>`) and `@memberjunction/ng-ui-components` (`<mj-page-layout>`) following the BizApps bounded peer-dependency standard:
+Following the BizApps bounded peer-dependency standard:
 
-- `peerDependencies`: `"@memberjunction/ng-artifacts": "^6.3.0-edge.1"` and `"@memberjunction/ng-ui-components": "^6.3.0-edge.1"`
-- `devDependencies`: `"@memberjunction/ng-artifacts": "6.3.0-edge.1"` and `"@memberjunction/ng-ui-components": "6.3.0-edge.1"` (anchors local builds; never ships in published `dependencies`)
+- `peerDependencies`: `"^6.3.0-edge.1"` for MemberJunction libraries (`@memberjunction/ng-artifacts`, `@memberjunction/ng-ui-components`, `@memberjunction/ng-base-types`, etc.) and sibling OpenApp UI/entity packages (`@mj-biz-apps/collaboration-core`, `collaboration-engine-base`, `collaboration-entities`, `collaboration-ng`, `collaboration-ng-widgets`, `tasks-ng`, `tasks-ng-widgets`, `voting-engine-base`, `voting-entities`, `voting-ng`, `voting-ng-widgets`).
+- `devDependencies`: pinned `"6.3.0-edge.1"` to anchor local `ngc` builds and Vitest runs; never shipped in `dependencies`.
+
+## Collaboration Space UI Drivers & Band-Aware Architecture
+
+Committees mounts directly inside Collaboration Spaces via `LoadCommitteeSpaceUIDrivers()`:
+
+- **`CommitteeSpaceUIDriver` (`committee`) & `TermSpaceUIDriver` (`committee-term`)**:
+  - **Overview Cards (`BaseSpaceOverviewCard`)**:
+    - `CommitteeCharterCardComponent` (`side: 'Shared'`, `placement: 'hero'`) — Committee Charter, active term, next meeting, open elections, and approved minutes (`COLLAB_OPEN_ARTIFACT` slide-over trigger).
+    - `CommitteeOfficerOpsCardComponent` (`side: 'Team'`, `placement: 'rail'`) — Officer-only quorum risk forecast, renewal pipeline, and executive sessions (hidden from `Shared`-band external participants).
+  - **Contributed Tabs (`BaseSpaceTab`)**:
+    - `CommitteeOverviewTabComponent` (`committee:overview`) — Band-aware Bento governance overview.
+    - `CommitteeMeetingsTabComponent` (`committee:meetings`) — Wraps Collaboration `<mjc-space-meetings-tab>` + `Committees: Meeting Governances` + Capture Motion + Approved Minutes MJ Doc link.
+    - `CommitteeMotionsBallotsTabComponent` (`committee:motions-ballots`) — Motion register, `MotionService.LaunchMotionVote`, `VotingEngineBase` configuration, `<mj-voting-explorer-ballot>`, `VotingVerifyReceiptOperation` receipt check, and `MotionService.SyncMotionResultsFromVoting`.
+    - `CommitteeMinutesDocsTabComponent` (`committee:library`) — Wraps `<mjc-space-library>` + `#104` dual-read `<committees-minute-document-viewer>` / `<committees-artifact-preview>`, filtering `Team`-band drafts away when `!CanSeeTeamSide`.
+    - `CommitteeWorkTabComponent` (`committee:work`) — Wraps `<mjc-space-work-workspace>` for committee-linked Tasks & WBS groups.
+    - `CommitteeRosterTermsTabComponent` (`committee:roster`) — Terms (`ParentID`), inline `RenewalIntent` updates, next-term staging via `TermRenewalService`, and Collaboration `SyncSeats` preview (`Memberships` ↔ `Space Members`).
+  - **Governance Hooks**: `GetHeaderChips` (guards Team-band quorum chips), `GetHeaderActions` (exposes Command Center only to internal Command Center roles), `GetDetailsForm` (hides `ParentID` & `ClosedAt`), and `TermSpaceUIDriver.BeforeInvite` (rejects invites to closed terms or `Team`-band invites for standard members).
+- **`CommitteeSpaceDataService`**: Bounded 24-entry LRU cache per normalized `spaceTypeCode:spaceId` key, automatic cache flush when `Metadata.CurrentUser?.ID` changes, in-flight promise deduplication, `CommitteesLookupEngine` / `VotingEngineBase` usage, and batched `RunViews` with `ResultType: 'simple'`.
+
+## Dual-Surface Landing & Role Gating
+
+- **Member Surface (`My Committees` / `MemberHomeComponent`)**: Primary landing experience for committee members and external `Space Participant` users, backed by `MJ_BizApps_Tasks: Meetings` / `Meeting Attendees` / `Meeting Agenda Items` and `MJ_BizApps_Voting: Elections` + `<mj-voting-explorer-ballot>`.
+- **Staff Surface (`Command Center` / `CommandCenterComponent`)**: Restricted to internal staff (`Committee Admin`, `Developer`, `Administrator`, `Owner`, or `Team`-band users). Direct deep-links by external `Space Participant` users short-circuit before loading portfolio metrics (`AccessDenied = true`) and redirect to `My Committees` (`NavigationService.SwitchToApp('B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01', 'My Committees')`).
 
 ## Dual-Read Minutes & `<mj-artifact-viewer-panel>` Integration
 
 ### `MinuteDocumentViewerComponent` (`<committees-minute-document-viewer>`)
 
-Wired into `MinutesReviewComponent`, `MeetingDetailViewComponent`, and the `MinuteDocumentFormPanel` (`slot: 'after-fields'` on `Committees: Minutes`):
+Wired into `MinutesReviewComponent`, `MeetingDetailViewComponent`, `CommitteeMinutesDocsTabComponent`, and `MinuteDocumentFormPanel` (`slot: 'after-fields'` on `Committees: Minutes`):
 
-- **Pinned MJ Docs (`MJArtifactID` + `ApprovedArtifactVersionID` populated)**: Renders the linked MJ Doc via `<mj-artifact-viewer-panel [artifactId]="..." [VersionNumber]="...">` strictly locked to the approved artifact version number (`CanEdit = false`), displaying a **Pinned Approved vN** badge.
-- **Live Draft MJ Docs (`MJArtifactID` populated, `ApprovedArtifactVersionID IS NULL`)**: Renders the latest version via `<mj-artifact-viewer-panel>` with a **Live Draft vN** badge and optional officer **Pin Version** action (and auto-pins on formal approval in `MinutesReviewComponent`).
-- **Legacy Minutes (`MJArtifactID IS NULL`)**: Cleanly renders `Minute.Content` (or projects the section-by-section editor in `MinutesReviewComponent`) with zero regression alongside an opt-in **Bridge to MJ Docs** button invoking `MinuteArtifactBridgeService.BridgeLegacyMinuteToMJDoc` (preserving `Minute.Content` intact and deduplicating concurrent clicks).
-- **Missing / Inconsistent Link (`mj-doc-missing`)**: Displays clear diagnostics (`artifact-not-found`, `pinned-version-not-found`, `pinned-version-artifact-mismatch`, `orphaned-pinned-version`) and falls back to preserved `Minute.Content` when available.
-
-### `CommitteeArtifactPreviewComponent` (`<committees-artifact-preview>`)
-
-Wired into `CommitteeWorkspaceComponent`, `MeetingDetailViewComponent`, and `ArtifactDocumentFormPanel` (`slot: 'after-fields'` on `Committees: Artifacts`):
-
-- **Native MJ Docs (`MJArtifactID` populated)**: Surfaces an **MJ Doc** badge and opens `<mj-artifact-viewer-panel>` inline or in a slide-over drawer.
-- **External URL Artifacts (`MJArtifactID IS NULL`)**: Preserves external URL link behavior identically via `OpenExternalUrl` (validating `http:` / `https:` schemes only).
+- **Pinned MJ Docs (`MJArtifactID` + `ApprovedArtifactVersionID`)**: Renders the immutable approved snapshot (`CanEdit = false`).
+- **Live Draft MJ Docs (`MJArtifactID` set, `ApprovedArtifactVersionID IS NULL`)**: Renders live versions with officer pinning support.
+- **Legacy Minutes (`MJArtifactID IS NULL`)**: Renders `Minute.Content` intact with opt-in bridging via `MinuteArtifactBridgeService`.
 
 ## OpenApp v3 Readiness & UI Hygiene
 
-- **Dual Form Registration Parity**: `LoadCommitteesClient` (`mj-app.json` `startupExport`) retains `GeneratedFormsModule`, all 16 generated `@RegisterClass(BaseFormComponent, 'Committees: ...')` form classes, and `CustomFormsModule` (`@RegisterClassEx(BaseFormPanel, ...)` panels).
-- **Navigation & Resource Parity**: Every `BaseResourceComponent` is either wired in application `DefaultNavItems` or mounted in a wired parent template (`<committees-dashboard>` in `MemberHomeComponent`, `<committee-workspace>` in `ManagementCommitteeListComponent`), using `<mj-page-layout>`, `queueMicrotask(() => this.NotifyLoadStarted())`, and `NotifyLoadComplete()`.
-- **Tokens & Preferences**: Uses semantic `--mj-*` CSS custom properties exclusively (zero hardcoded `#hex`/`rgb()`/`rgba()`/`hsl()` color literals, zero `window.print()`), `ChangeDetectionStrategy.OnPush`, and `UserInfoEngine.Instance` for user preferences (`mj.committees.minuteViewer.showTabs`, `mj.committees.memberHome.viewMode`).
+- **Dual Form Registration Parity**: `LoadCommitteesClient` (`mj-app.json` `startupExport`) retains `GeneratedFormsModule`, all 11 C4 `@RegisterClass(BaseFormComponent, 'Committees: ...')` form classes, `CustomFormsModule` (`@RegisterClassEx(BaseFormPanel, ...)` panels), and `LoadCommitteeSpaceUIDrivers()`.
+- **Navigation & Resource Parity**: Every `BaseResourceComponent` is wired in application `DefaultNavItems` or mounted in a wired parent template, using `<mj-page-layout>`, `queueMicrotask(() => this.NotifyLoadStarted())`, and `NotifyLoadComplete()`.
+- **Tokens & Preferences**: Uses semantic `--mj-*` CSS custom properties exclusively (zero hardcoded `#hex`/`rgb()`/`rgba()`/`hsl()` color literals, zero `window.print()`, zero `localStorage`), `ChangeDetectionStrategy.OnPush`, and `UserInfoEngine.Instance`.
 
 ## Build & Test
 

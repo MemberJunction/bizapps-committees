@@ -1,5 +1,5 @@
 import { UUIDsEqual } from '@memberjunction/global';
-import { Metadata, RunView } from '@memberjunction/core';
+import { Metadata, RunView, type UserInfo } from '@memberjunction/core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 
 /**
@@ -15,6 +15,12 @@ export interface CommitteePermissions {
     CanView: boolean;
 }
 
+export interface CommitteeUserIdentityLike {
+    readonly ID?: string | null;
+    readonly Type?: string | null;
+    readonly UserRoles?: readonly { readonly Role?: string | null }[];
+}
+
 const NO_PERMISSIONS: CommitteePermissions = {
     IsMember: false,
     IsOfficer: false,
@@ -25,21 +31,62 @@ const NO_PERMISSIONS: CommitteePermissions = {
     CanView: false,
 };
 
+const INTERNAL_COMMAND_CENTER_ROLES = new Set([
+    'administrator',
+    'developer',
+    'owner',
+    'committee admin',
+]);
+
+/**
+ * Synchronous identity check for internal staff / admin roles (`Owner`, `Administrator`,
+ * `Developer`, `Committee Admin`). Explicitly returns `false` when the user is solely an
+ * external `Space Participant` without elevated internal roles.
+ */
+export function IsInternalCommandCenterRole(user: CommitteeUserIdentityLike | null | undefined): boolean {
+    if (!user) return false;
+    if ((user.Type ?? '').trim().toLowerCase() === 'owner') {
+        return true;
+    }
+    const roles = (user.UserRoles ?? [])
+        .map((r) => (r.Role ?? '').trim().toLowerCase())
+        .filter(Boolean);
+    if (roles.some((r) => INTERNAL_COMMAND_CENTER_ROLES.has(r))) {
+        return true;
+    }
+    return false;
+}
+
+/**
+ * True when the user holds the `Space Participant` external role without any
+ * internal admin role (`Owner`, `Administrator`, `Developer`, `Committee Admin`).
+ */
+export function IsExternalSpaceParticipant(user: CommitteeUserIdentityLike | null | undefined): boolean {
+    if (!user || IsInternalCommandCenterRole(user)) return false;
+    const roles = (user.UserRoles ?? [])
+        .map((r) => (r.Role ?? '').trim().toLowerCase())
+        .filter(Boolean);
+    return roles.includes('space participant');
+}
+
 /**
  * Client-side permission helper for committee role-based access control.
- * Resolves: User → Person (LinkedUserID) → Membership (active) → Term → Committee → Role
+ * Resolves: User -> Person (LinkedUserID) -> Membership (active) -> Term (ParentID) -> Committee -> Role
  *
- * Caches results per user session to avoid redundant queries.
+ * Caches results per user session to avoid redundant queries, resets automatically
+ * on user/impersonation changes, and deduplicates concurrent in-flight promises.
  */
 export class CommitteePermissionHelper {
     private static personID: string | null | undefined = undefined;
     private static membershipCache: MembershipRoleRow[] | null = null;
     private static lastUserID: string | null = null;
     private static staffCache: boolean | undefined = undefined;
+    private static commandCenterCache: boolean | undefined = undefined;
 
     private static personIDInFlight: Promise<string | null> | null = null;
     private static membershipInFlight: Promise<MembershipRoleRow[]> | null = null;
     private static staffInFlight: Promise<boolean> | null = null;
+    private static commandCenterInFlight: Promise<boolean> | null = null;
 
     /** Ensures session caches reset immediately whenever the active user changes (e.g. impersonation). */
     private static syncCurrentUser(): string | null {
@@ -72,7 +119,7 @@ export class CommitteePermissionHelper {
                 ExtraFilter: `LinkedUserID = '${userID}'`,
                 Fields: ['ID'],
                 MaxRows: 1,
-                ResultType: 'simple'
+                ResultType: 'simple',
             });
             const resolved = result.Success && result.Results && result.Results.length > 0
                 ? result.Results[0].ID
@@ -114,7 +161,7 @@ export class CommitteePermissionHelper {
                 EntityName: 'Committees: Memberships',
                 ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`,
                 Fields: ['RoleID', 'TermID'],
-                ResultType: 'simple'
+                ResultType: 'simple',
             });
 
             if (!memberResult.Success || !memberResult.Results || memberResult.Results.length === 0) {
@@ -139,28 +186,32 @@ export class CommitteePermissionHelper {
         }
     }
 
-    /** Joins membership rows to officer flags (lookup engine) and committee IDs (terms). */
+    /** Joins membership rows to officer flags (lookup engine) and committee IDs (terms via ParentID). */
     private static async resolveMembershipRoles(
-        rv: RunView, rows: { RoleID: string; TermID: string }[]
+        rv: RunView,
+        rows: { RoleID: string; TermID: string }[]
     ): Promise<MembershipRoleRow[]> {
-        // Roles come from the process-wide lookup engine — no per-call query.
         await CommitteesLookupEngine.Instance.Config();
 
-        const termIDs = [...new Set(rows.map(m => m.TermID))];
-        const termResult = await rv.RunView<{ ID: string; CommitteeID: string }>({
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `ID IN (${termIDs.map(id => `'${id}'`).join(',')})`,
-            Fields: ['ID', 'CommitteeID'],
-            ResultType: 'simple'
-        });
+        const termIDs = [...new Set(rows.map((m) => m.TermID).filter(Boolean))];
         const termToCommittee = new Map<string, string>();
-        if (termResult.Success && termResult.Results) {
-            for (const t of termResult.Results) {
-                termToCommittee.set(t.ID, t.CommitteeID);
+        if (termIDs.length > 0) {
+            const termResult = await rv.RunView<{ ID: string; ParentID: string | null }>({
+                EntityName: 'Committees: Terms',
+                ExtraFilter: `ID IN (${termIDs.map((id) => `'${id}'`).join(',')})`,
+                Fields: ['ID', 'ParentID'],
+                ResultType: 'simple',
+            });
+            if (termResult.Success && termResult.Results) {
+                for (const t of termResult.Results) {
+                    if (t.ParentID) {
+                        termToCommittee.set(t.ID, t.ParentID);
+                    }
+                }
             }
         }
 
-        return rows.map(m => ({
+        return rows.map((m) => ({
             RoleID: m.RoleID,
             TermID: m.TermID,
             CommitteeID: termToCommittee.get(m.TermID) ?? '',
@@ -188,7 +239,7 @@ export class CommitteePermissionHelper {
                 ExtraFilter: `UserID = '${userID}' AND Application = 'Committee Management'`,
                 Fields: ['ID'],
                 MaxRows: 1,
-                ResultType: 'simple'
+                ResultType: 'simple',
             });
             const isStaff = result.Success && result.Results != null && result.Results.length > 0;
             if (this.lastUserID === userID) {
@@ -208,14 +259,72 @@ export class CommitteePermissionHelper {
     }
 
     /**
+     * Dual-Surface Command Center Gate (Practice Pulse rule):
+     * Allows internal staff / `Committee Admin` / `Developer` / `Owner` / `Team`-band
+     * staff users; strictly rejects external committee participants (`Space Participant`
+     * or `Shared`-only participants without internal staff/admin authority).
+     */
+    static async CanAccessCommandCenter(explicitUser?: UserInfo | null): Promise<boolean> {
+        const userID = this.syncCurrentUser();
+        if (!explicitUser && this.commandCenterCache !== undefined) {
+            return this.commandCenterCache;
+        }
+        const effectiveUser = explicitUser ?? new Metadata().CurrentUser ?? null;
+        if (!effectiveUser?.ID) {
+            if (!explicitUser) this.commandCenterCache = false;
+            return false;
+        }
+
+        if (IsInternalCommandCenterRole(effectiveUser)) {
+            if (!explicitUser) this.commandCenterCache = true;
+            return true;
+        }
+
+        if (IsExternalSpaceParticipant(effectiveUser)) {
+            if (!explicitUser) this.commandCenterCache = false;
+            return false;
+        }
+
+        if (!explicitUser && this.commandCenterInFlight) {
+            return this.commandCenterInFlight;
+        }
+
+        const request = (async (): Promise<boolean> => {
+            const isStaff = await this.IsStaffUser();
+            if (isStaff) {
+                if (!explicitUser && this.lastUserID === userID) this.commandCenterCache = true;
+                return true;
+            }
+
+            const rv = new RunView();
+            const teamSeatRes = await rv.RunView<{ ID: string }>({
+                EntityName: 'MJ_BizApps_Collaboration: Space Members',
+                ExtraFilter: `UserID = '${effectiveUser.ID}' AND Band = 'Team' AND Status = 'Active'`,
+                Fields: ['ID'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            });
+            const hasTeamBand = teamSeatRes.Success && (teamSeatRes.Results?.length ?? 0) > 0;
+            if (!explicitUser && this.lastUserID === userID) {
+                this.commandCenterCache = hasTeamBand;
+            }
+            return hasTeamBand;
+        })();
+
+        if (!explicitUser) {
+            this.commandCenterInFlight = request;
+        }
+        try {
+            return await request;
+        } finally {
+            if (!explicitUser && this.commandCenterInFlight === request) {
+                this.commandCenterInFlight = null;
+            }
+        }
+    }
+
+    /**
      * Returns permissions for the current user in a specific committee.
-     *
-     * Permission model:
-     * - Staff (Committee Management app access): full management — Can* permissions for everything
-     * - Officer (Role.IsOfficer in active membership): IsOfficer flag only, used to gate
-     *   in-meeting authority (chair live meeting, mark complete, generate minutes).
-     *   Officers do NOT get Can* management permissions — those are staff-only.
-     * - Member: IsMember + CanView only.
      */
     static async GetPermissionsForCommittee(committeeID: string): Promise<CommitteePermissions> {
         const isStaff = await this.IsStaffUser();
@@ -232,18 +341,15 @@ export class CommitteePermissionHelper {
         }
 
         const memberships = await this.GetCurrentUserMemberships();
-        const forCommittee = memberships.filter(m => UUIDsEqual(m.CommitteeID, committeeID));
+        const forCommittee = memberships.filter((m) => UUIDsEqual(m.CommitteeID, committeeID));
 
         if (forCommittee.length === 0) return NO_PERMISSIONS;
 
-        const isOfficer = forCommittee.some(m => m.IsOfficer);
+        const isOfficer = forCommittee.some((m) => m.IsOfficer);
         return {
             IsMember: true,
             IsOfficer: isOfficer,
             IsStaff: false,
-            // Management permissions are staff-only. Officers retain IsOfficer for
-            // in-meeting authority (live chairing, mark complete, generate minutes)
-            // but cannot manage committee structure (members, terms, meetings, docs).
             CanManageMembers: false,
             CanManageMeetings: false,
             CanEditCommittee: false,
@@ -251,9 +357,7 @@ export class CommitteePermissionHelper {
         };
     }
 
-    /**
-     * Returns the set of committee IDs where the current user is an officer.
-     */
+    /** Returns the set of committee IDs where the current user is an officer. */
     static async GetOfficerCommitteeIDs(): Promise<Set<string>> {
         const memberships = await this.GetCurrentUserMemberships();
         const result = new Set<string>();
@@ -263,9 +367,7 @@ export class CommitteePermissionHelper {
         return result;
     }
 
-    /**
-     * Returns the set of committee IDs where the current user is a member (any role).
-     */
+    /** Returns the set of committee IDs where the current user is a member (any role). */
     static async GetMemberCommitteeIDs(): Promise<Set<string>> {
         const memberships = await this.GetCurrentUserMemberships();
         const result = new Set<string>();
@@ -275,24 +377,22 @@ export class CommitteePermissionHelper {
         return result;
     }
 
-    /**
-     * Returns whether the current user is an officer in any committee.
-     */
+    /** Returns whether the current user is an officer in any committee. */
     static async IsOfficerInAny(): Promise<boolean> {
         const memberships = await this.GetCurrentUserMemberships();
-        return memberships.some(m => m.IsOfficer);
+        return memberships.some((m) => m.IsOfficer);
     }
 
-    /**
-     * Clears the cache. Call when memberships change (e.g. after adding/removing members).
-     */
+    /** Clears the cache. Call when memberships or active persona change. */
     static ClearCache(): void {
         this.personID = undefined;
         this.membershipCache = null;
         this.staffCache = undefined;
+        this.commandCenterCache = undefined;
         this.personIDInFlight = null;
         this.membershipInFlight = null;
         this.staffInFlight = null;
+        this.commandCenterInFlight = null;
     }
 }
 

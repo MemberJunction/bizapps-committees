@@ -1,15 +1,19 @@
 import { Component, ChangeDetectionStrategy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RunView } from '@memberjunction/core';
+import { Metadata, RunView } from '@memberjunction/core';
 import { RegisterClassEx } from '@memberjunction/global';
 import { BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
 import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 
+interface MeetingLinkRow {
+    MeetingID: string;
+}
+
 interface MeetingRow {
     ID: string;
     Name: string;
-    StartDateTime: string;
-    LocationType: string;
+    StartsAt: string;
+    LocationType: string | null;
 }
 
 @RegisterClassEx(BaseFormPanel, {
@@ -30,18 +34,18 @@ interface MeetingRow {
             <!-- Card 1: Upcoming Meetings -->
             <div class="mj-overview-card">
                 <div class="mj-card-header">
-                    <div class="mj-card-title"><i class="fa-solid fa-calendar-days" style="color: var(--mj-brand-primary, #38bdf8);"></i> Scheduled Meetings</div>
+                    <div class="mj-card-title"><i class="fa-solid fa-calendar-days mj-icon-primary"></i> Scheduled Meetings</div>
                     <span class="mj-card-badge">{{ Meetings.length }} Sessions</span>
                 </div>
                 <div class="mj-card-body">
                     @if (Meetings.length === 0) {
-                        <span style="font-size: 12px; color: var(--mj-text-muted);">No upcoming meetings scheduled.</span>
+                        <span class="mj-empty-copy">No upcoming meetings scheduled.</span>
                     } @else {
                         @for (m of Meetings; track m.ID) {
                             <div
                                 class="mj-metric-row"
                                 mjRecordLink
-                                [EntityName]="'Committees: Meetings'"
+                                [EntityName]="'MJ_BizApps_Tasks: Meetings'"
                                 [RecordID]="m.ID"
                                 [DisplayName]="m.Name"
                                 (Navigate)="FormComponent.OnFormNavigate($event)">
@@ -56,7 +60,7 @@ interface MeetingRow {
             <!-- Card 2: Committee Governance -->
             <div class="mj-overview-card">
                 <div class="mj-card-header">
-                    <div class="mj-card-title"><i class="fa-solid fa-scale-balanced" style="color: #10b981;"></i> Committee Charter</div>
+                    <div class="mj-card-title"><i class="fa-solid fa-scale-balanced mj-icon-success"></i> Committee Charter</div>
                     <span class="mj-card-badge">Charter</span>
                 </div>
                 <div class="mj-card-body">
@@ -66,7 +70,7 @@ interface MeetingRow {
                     </div>
                     <div class="mj-metric-row">
                         <span class="mj-metric-label">Quorum Status</span>
-                        <span class="mj-pill mj-pill-green">Active Mandate</span>
+                        <span class="mj-pill mj-pill-green">{{ Committee?.Status || 'Active' }}</span>
                     </div>
                 </div>
             </div>
@@ -80,8 +84,8 @@ interface MeetingRow {
             gap: 16px;
         }
         .mj-overview-card {
-            background: var(--mj-bg-surface-card, #141f36);
-            border: 1px solid var(--mj-border-default, #223254);
+            background: var(--mj-bg-surface-card);
+            border: 1px solid var(--mj-border-default);
             border-radius: 10px;
             display: flex;
             flex-direction: column;
@@ -89,8 +93,8 @@ interface MeetingRow {
         }
         .mj-card-header {
             padding: 10px 14px;
-            background: var(--mj-bg-surface, #111a2e);
-            border-bottom: 1px solid var(--mj-border-default, #223254);
+            background: var(--mj-bg-surface);
+            border-bottom: 1px solid var(--mj-border-default);
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -98,18 +102,21 @@ interface MeetingRow {
         .mj-card-title {
             font-size: 12.5px;
             font-weight: 700;
-            color: var(--mj-text-primary, #f8fafc);
+            color: var(--mj-text-primary);
             display: flex;
             align-items: center;
             gap: 8px;
         }
+        .mj-icon-primary { color: var(--mj-brand-primary); }
+        .mj-icon-success { color: var(--mj-status-success); }
+        .mj-empty-copy { font-size: 12px; color: var(--mj-text-muted); }
         .mj-card-badge {
             font-size: 11px;
             padding: 2px 7px;
             border-radius: 9999px;
-            background: var(--mj-bg-surface-elevated, #1a2744);
-            color: var(--mj-text-secondary, #94a3b8);
-            border: 1px solid var(--mj-border-default, #223254);
+            background: var(--mj-bg-surface-elevated);
+            color: var(--mj-text-secondary);
+            border: 1px solid var(--mj-border-default);
         }
         .mj-card-body {
             padding: 14px;
@@ -123,11 +130,11 @@ interface MeetingRow {
             justify-content: space-between;
             font-size: 12px;
         }
-        .mj-metric-label { color: var(--mj-text-secondary, #94a3b8); }
-        .mj-metric-val { font-weight: 600; color: var(--mj-text-primary, #f8fafc); font-family: monospace; }
+        .mj-metric-label { color: var(--mj-text-secondary); }
+        .mj-metric-val { font-weight: 600; color: var(--mj-text-primary); font-family: monospace; }
         .mj-pill { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
-        .mj-pill-green { background: rgba(16, 185, 129, 0.15); color: #10b981; }
-        .mj-pill-blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .mj-pill-green { background: var(--mj-status-success-bg); color: var(--mj-status-success-text); }
+        .mj-pill-blue { background: var(--mj-status-info-bg); color: var(--mj-status-info-text); }
     `]
 })
 export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCommitteeEntity> implements OnInit {
@@ -139,18 +146,35 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
     }
 
     public ngOnInit(): void {
-        this.LoadUpcomingMeetings();
+        void this.LoadUpcomingMeetings();
     }
 
     private async LoadUpcomingMeetings(): Promise<void> {
         if (!this.Record?.ID) return;
         try {
+            const committeesEntityId = new Metadata().EntityByName('Committees: Committees')?.ID;
+            if (!committeesEntityId) return;
             const rv = new RunView();
+            const linkRes = await rv.RunView<MeetingLinkRow>({
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID = '${committeesEntityId}' AND RecordID = '${this.Record.ID}'`,
+                Fields: ['MeetingID'],
+                MaxRows: 25,
+                ResultType: 'simple'
+            });
+            const meetingIds = linkRes.Success
+                ? [...new Set((linkRes.Results ?? []).map((r) => r.MeetingID).filter(Boolean))]
+                : [];
+            if (meetingIds.length === 0) {
+                this.Meetings = [];
+                this.cdr.markForCheck();
+                return;
+            }
             const res = await rv.RunView<MeetingRow>({
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `CommitteeID = '${this.Record.ID}'`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'LocationType'],
-                OrderBy: 'StartDateTime DESC',
+                EntityName: 'MJ_BizApps_Tasks: Meetings',
+                ExtraFilter: `ID IN (${meetingIds.map((id) => `'${id}'`).join(',')})`,
+                Fields: ['ID', 'Name', 'StartsAt', 'LocationType'],
+                OrderBy: 'StartsAt DESC',
                 MaxRows: 10,
                 ResultType: 'simple'
             });

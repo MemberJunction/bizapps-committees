@@ -64,16 +64,24 @@
             <div class="committee-grid">
                 @for (committee of FilteredCommittees; track committee['ID']) {
                     <div class="committee-card clickable"
+                         role="button"
+                         tabindex="0"
+                         [attr.aria-expanded]="ExpandedCommitteeID === committee['ID']"
                          [class.inactive]="committee['Status'] === 'Inactive'"
                          [class.expanded]="ExpandedCommitteeID === committee['ID']"
-                         (click)="OnToggleExpand($any(committee['ID']))">
+                         (click)="OnToggleExpand($any(committee['ID']))"
+                         (keydown.enter)="OnToggleExpand($any(committee['ID']))"
+                         (keydown.space)="$event.preventDefault(); OnToggleExpand($any(committee['ID']))">
                         <div class="card-header">
                             <h3 class="committee-name">{{ committee['Name'] }}</h3>
                             @if (committee['Type']) {
                                 <span class="committee-type">{{ committee['Type'] }}</span>
                             }
                         </div>
-                        <button class="btn-edit" (click)="OnEditCommittee($any(committee['ID'])); $event.stopPropagation();"
+                        <button class="btn-edit"
+                            (click)="OnEditCommittee($any(committee['ID'])); $event.stopPropagation();"
+                            (keydown.enter)="$event.stopPropagation()"
+                            (keydown.space)="$event.stopPropagation()"
                             title="Edit committee settings"
                             aria-label="Edit committee settings">
                             <i class="fa-solid fa-ellipsis"></i>
@@ -100,7 +108,12 @@
 
                         <!-- Inline Membership Panel (read-only preview) -->
                         @if (ExpandedCommitteeID === committee['ID']) {
-                            <div class="inline-membership" (click)="$event.stopPropagation()">
+                            <div class="inline-membership"
+                                role="region"
+                                aria-label="Committee members"
+                                (click)="$event.stopPropagation()"
+                                (keydown.enter)="$event.stopPropagation()"
+                                (keydown.space)="$event.stopPropagation()">
                                 <committees-membership-panel
                                     [CommitteeID]="$any(committee['ID'])"
                                     [ReadOnly]="true">

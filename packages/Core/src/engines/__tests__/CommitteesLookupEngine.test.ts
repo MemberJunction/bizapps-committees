@@ -4,7 +4,6 @@ import type {
     mjBizAppsCommitteesArtifactTypeEntity,
     mjBizAppsCommitteesRoleEntity,
     mjBizAppsCommitteesTypeEntity,
-    mjBizAppsCommitteesVideoProviderEntity,
 } from '@mj-biz-apps/committees-entities';
 import { CommitteesLookupEngine } from '../CommitteesLookupEngine.js';
 
@@ -33,7 +32,6 @@ class TestableCommitteesLookupEngine extends CommitteesLookupEngine {
             _Roles?: mjBizAppsCommitteesRoleEntity[];
             _CommitteeTypes?: mjBizAppsCommitteesTypeEntity[];
             _ArtifactTypes?: mjBizAppsCommitteesArtifactTypeEntity[];
-            _VideoProviders?: mjBizAppsCommitteesVideoProviderEntity[];
         };
         for (const cfg of configs) {
             if (cfg.PropertyName === '_Roles') {
@@ -49,12 +47,6 @@ class TestableCommitteesLookupEngine extends CommitteesLookupEngine {
             } else if (cfg.PropertyName === '_ArtifactTypes') {
                 state._ArtifactTypes = [
                     { ID: 'art-charter', Name: 'Charter' } as mjBizAppsCommitteesArtifactTypeEntity,
-                ];
-            } else if (cfg.PropertyName === '_VideoProviders') {
-                state._VideoProviders = [
-                    { ID: 'vp-zoom', Name: 'Zoom', IsActive: true, IsDefault: true, ServerDriverKey: 'Zoom' } as mjBizAppsCommitteesVideoProviderEntity,
-                    { ID: 'vp-teams', Name: 'Teams', IsActive: true, IsDefault: false, ServerDriverKey: 'Teams' } as mjBizAppsCommitteesVideoProviderEntity,
-                    { ID: 'vp-old', Name: 'Legacy', IsActive: false, IsDefault: false, ServerDriverKey: 'Legacy' } as mjBizAppsCommitteesVideoProviderEntity,
                 ];
             }
         }
@@ -85,7 +77,7 @@ describe('CommitteesLookupEngine', () => {
         engine = TestableCommitteesLookupEngine.CreateForTest();
     });
 
-    it('uses active provider override and enforces CacheLocal: false on Video Providers', async () => {
+    it('uses active provider override and caches lookup entities cleanly', async () => {
         const providerA = makeProvider('user-a');
 
         await engine.Config(false, undefined, providerA);
@@ -98,10 +90,10 @@ describe('CommitteesLookupEngine', () => {
         expect(byEntity.get('Committees: Roles')?.CacheLocal).toBe(true);
         expect(byEntity.get('Committees: Types')?.CacheLocal).toBe(true);
         expect(byEntity.get('Committees: Artifact Types')?.CacheLocal).toBe(true);
-        expect(byEntity.get('Committees: Video Providers')?.CacheLocal).toBe(false);
+        expect(byEntity.has('Committees: Video Providers')).toBe(false);
     });
 
-    it('provides case-insensitive O(1) lookups across roles, types, artifact types, and video providers', async () => {
+    it('provides case-insensitive O(1) lookups across roles, types, and artifact types', async () => {
         const provider = makeProvider('user-a');
         await engine.Config(false, undefined, provider);
 
@@ -118,10 +110,6 @@ describe('CommitteesLookupEngine', () => {
         expect(engine.CommitteeTypeByName('standing')?.ID).toBe('type-standing');
         expect(engine.ArtifactTypeById('ART-CHARTER')?.Name).toBe('Charter');
         expect(engine.ArtifactTypeByName('charter')?.ID).toBe('art-charter');
-
-        expect(engine.DefaultVideoProvider?.ID).toBe('vp-zoom');
-        expect(engine.ActiveVideoProviders.map(p => p.Name)).toEqual(['Teams', 'Zoom']);
-        expect(engine.VideoProviderById('VP-TEAMS')?.Name).toBe('Teams');
     });
 
     it('auto-forces refresh and updates ProviderToUse when switching users/providers', async () => {
@@ -141,7 +129,7 @@ describe('CommitteesLookupEngine', () => {
     });
 
     it('gates entities by CanRead so restricted roles skip denied entities cleanly', async () => {
-        const restrictedProvider = makeProvider('user-guest', new Set(['Committees: Video Providers']));
+        const restrictedProvider = makeProvider('user-guest', new Set(['Committees: Artifact Types']));
 
         await engine.Config(false, undefined, restrictedProvider);
 
@@ -150,10 +138,8 @@ describe('CommitteesLookupEngine', () => {
         expect(entityNames).toEqual([
             'Committees: Roles',
             'Committees: Types',
-            'Committees: Artifact Types',
         ]);
-        expect(engine.VideoProviders).toEqual([]);
-        expect(engine.DefaultVideoProvider).toBeUndefined();
+        expect(engine.ArtifactTypes).toEqual([]);
     });
 
     it('clears cached collections and indexes on InvalidateCache()', async () => {
@@ -163,7 +149,8 @@ describe('CommitteesLookupEngine', () => {
 
         engine.InvalidateCache();
         expect(engine.Roles).toEqual([]);
-        expect(engine.VideoProviders).toEqual([]);
+        expect(engine.CommitteeTypes).toEqual([]);
+        expect(engine.ArtifactTypes).toEqual([]);
         expect(engine.RoleById('role-chair')).toBeUndefined();
         expect(engine.IsConfiguredForUser('user-a')).toBe(false);
     });

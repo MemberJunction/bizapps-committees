@@ -6,8 +6,9 @@ import { MJGlobal } from '@memberjunction/global';
 import { BaseFormComponent, BaseFormPanel } from '@memberjunction/ng-base-forms';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 
-// External peer OpenApp packages ship extensionless ESM dist imports incompatible with Node strict ESM resolution;
-// stub them so Committees' real generated forms, custom panels, and resource components execute live in Vitest.
+// External peer OpenApp packages ship extensionless ESM dist imports incompatible with Node strict ESM resolution
+// or Angular compiler runtime metadata; stub them so Committees' real forms, drivers, tabs, and resource
+// components execute live in Vitest.
 vi.mock('@mj-biz-apps/common-ng', () => ({
     AddressEditorComponent: class AddressEditorComponentStub {},
     ContactMethodListComponent: class ContactMethodListComponentStub {},
@@ -17,8 +18,38 @@ vi.mock('@mj-biz-apps/tasks-ng', () => ({
     BizAppsTasksModule: class BizAppsTasksModuleStub {},
     LoadBizAppsTasksClient: (): void => {},
 }));
+vi.mock('@mj-biz-apps/voting-ng', () => ({
+    VotingExplorerBallotComponent: class VotingExplorerBallotComponentStub {},
+    LoadBizAppsVotingClient: (): void => {},
+}));
+vi.mock('@mj-biz-apps/collaboration-ng', () => ({
+    CollabSpaceWorkWorkspaceComponent: class CollabSpaceWorkWorkspaceComponentStub {},
+}));
+vi.mock('@mj-biz-apps/collaboration-ng-widgets', async () => {
+    const actual = await vi.importActual<typeof import('@mj-biz-apps/collaboration-ng-widgets')>(
+        '@mj-biz-apps/collaboration-ng-widgets'
+    ).catch(() => null);
+    if (actual) return actual;
+    class BaseSpaceTab {}
+    class BaseSpaceOverviewCard {}
+    class BaseSpaceTypeUIDriver {}
+    return {
+        BaseSpaceTab,
+        BaseSpaceOverviewCard,
+        BaseSpaceTypeUIDriver,
+        COLLAB_OPEN_ARTIFACT: Symbol('COLLAB_OPEN_ARTIFACT'),
+        CollabSpaceMeetingsTabComponent: class {},
+        CollabSpaceLibraryComponent: class {},
+        overlayDescriptors: <T extends { key: string; sortKey?: number }>(defaults: readonly T[], own: readonly T[]) => {
+            const map = new Map<string, T>();
+            for (const d of defaults) map.set(d.key.toLowerCase(), d);
+            for (const o of own) map.set(o.key.toLowerCase(), o);
+            return [...map.values()].sort((a, b) => (a.sortKey ?? 100) - (b.sortKey ?? 100));
+        },
+    };
+});
 
-// Import real generated form subclasses, custom panels, and module to trigger live @RegisterClass / @RegisterClassEx
+// Import real generated form subclasses, custom panels, drivers, and module to trigger live @RegisterClass
 import '../lib/generated/generated-forms.module';
 import '../lib/custom/form-panels/minute-document.panel';
 import '../lib/custom/form-panels/artifact-document.panel';
@@ -27,26 +58,22 @@ import { LoadCommitteesClient, LoadCommitteesModule } from '../lib/module';
 const ANGULAR_ROOT = resolve(__dirname, '../..');
 const REPO_ROOT = resolve(ANGULAR_ROOT, '../..');
 
-const ALL_COMMITTEES_ENTITIES = [
-    'Committees: Agenda Items',
+/** Authoritative C4 entity roster (11 Committees entities after Task/Voting/Collab extraction). */
+const C4_COMMITTEES_ENTITIES = [
     'Committees: Artifact Types',
     'Committees: Artifacts',
-    'Committees: Attendances',
-    'Committees: Ballots',
     'Committees: Comments',
     'Committees: Committees',
-    'Committees: Meetings',
+    'Committees: Meeting Governances',
     'Committees: Memberships',
     'Committees: Minutes',
     'Committees: Motions',
     'Committees: Roles',
     'Committees: Terms',
     'Committees: Types',
-    'Committees: Video Providers',
-    'Committees: Votes',
 ] as const;
 
-const SLICE2_HTML_FILES = [
+const TOKEN_ENFORCED_HTML_FILES = [
     'src/lib/minutes/minute-document-viewer.component.html',
     'src/lib/documents/committee-artifact-preview.component.html',
     'src/lib/minutes-review/minutes-review.component.html',
@@ -54,9 +81,10 @@ const SLICE2_HTML_FILES = [
     'src/lib/committee-workspace/committee-workspace.component.html',
     'src/lib/dashboard/committee-dashboard.component.html',
     'src/lib/member-home/member-home.component.html',
+    'src/lib/command-center/command-center.component.html',
 ] as const;
 
-const SLICE2_TOKEN_ENFORCED_FILES = [
+const TOKEN_ENFORCED_FILES = [
     'src/lib/minutes/minute-document-viewer.component.css',
     'src/lib/minutes/minute-document-viewer.component.html',
     'src/lib/documents/committee-artifact-preview.component.css',
@@ -71,11 +99,23 @@ const SLICE2_TOKEN_ENFORCED_FILES = [
     'src/lib/dashboard/committee-dashboard.component.html',
     'src/lib/member-home/member-home.component.css',
     'src/lib/member-home/member-home.component.html',
+    'src/lib/command-center/command-center.component.html',
     'src/lib/custom/form-panels/minute-document.panel.ts',
     'src/lib/custom/form-panels/artifact-document.panel.ts',
+    'src/lib/custom/form-panels/meeting-header.panel.ts',
+    'src/lib/custom/form-panels/meeting-overview.panel.ts',
+    'src/lib/custom/form-panels/committee-overview.panel.ts',
+    'src/lib/drivers/cards/committee-charter-card.component.ts',
+    'src/lib/drivers/cards/committee-officer-ops-card.component.ts',
+    'src/lib/drivers/tabs/committee-overview-tab.component.ts',
+    'src/lib/drivers/tabs/committee-meetings-tab.component.ts',
+    'src/lib/drivers/tabs/committee-motions-ballots-tab.component.ts',
+    'src/lib/drivers/tabs/committee-minutes-docs-tab.component.ts',
+    'src/lib/drivers/tabs/committee-work-tab.component.ts',
+    'src/lib/drivers/tabs/committee-roster-terms-tab.component.ts',
 ] as const;
 
-const SLICE2_TS_FILES = [
+const STRICT_TS_FILES = [
     'src/lib/minutes/minute-dual-read.model.ts',
     'src/lib/minutes/minute-document-viewer.component.ts',
     'src/lib/documents/committee-artifact-preview.component.ts',
@@ -84,6 +124,18 @@ const SLICE2_TS_FILES = [
     'src/lib/committee-workspace/committee-workspace.component.ts',
     'src/lib/dashboard/committee-dashboard.component.ts',
     'src/lib/member-home/member-home.component.ts',
+    'src/lib/command-center/command-center.component.ts',
+    'src/lib/services/committee-space-data.service.ts',
+    'src/lib/shared/committee-permission-helper.ts',
+    'src/lib/drivers/committee-space-ui-driver.ts',
+    'src/lib/drivers/cards/committee-charter-card.component.ts',
+    'src/lib/drivers/cards/committee-officer-ops-card.component.ts',
+    'src/lib/drivers/tabs/committee-overview-tab.component.ts',
+    'src/lib/drivers/tabs/committee-meetings-tab.component.ts',
+    'src/lib/drivers/tabs/committee-motions-ballots-tab.component.ts',
+    'src/lib/drivers/tabs/committee-minutes-docs-tab.component.ts',
+    'src/lib/drivers/tabs/committee-work-tab.component.ts',
+    'src/lib/drivers/tabs/committee-roster-terms-tab.component.ts',
     'src/lib/custom/form-panels/minute-document.panel.ts',
     'src/lib/custom/form-panels/artifact-document.panel.ts',
 ] as const;
@@ -105,19 +157,17 @@ function walkFiles(dir: string, allowedExts: Set<string>): string[] {
     return out;
 }
 
-describe('OpenApp v3 Dual Form Registration & Resource Parity', () => {
-    it('registers every Committees entity in ClassFactory under BaseFormComponent and retains via startupExport', () => {
+describe('OpenApp v3 Dual Form Registration & Resource Parity (C4)', () => {
+    it('registers every C4 Committees entity in ClassFactory under BaseFormComponent and retains via startupExport', () => {
         LoadCommitteesClient();
         expect(LoadCommitteesClient).toBe(LoadCommitteesModule);
 
-        // Verify mj-app.json points startupExport at LoadCommitteesClient
         const manifest = JSON.parse(readFileSync(join(REPO_ROOT, 'mj-app.json'), 'utf8')) as {
             packages: { client: Array<{ name: string; startupExport: string }> };
         };
         const clientPkg = manifest.packages.client.find((p) => p.name === '@mj-biz-apps/committees-ng');
         expect(clientPkg?.startupExport).toBe('LoadCommitteesClient');
 
-        // Verify every entity listed in metadata/entities/.entities.json is registered
         const metadataEntitiesRaw = JSON.parse(
             readFileSync(join(REPO_ROOT, 'metadata/entities/.entities.json'), 'utf8')
         ) as Array<{ primaryKey: { ID: string } }>;
@@ -130,7 +180,7 @@ describe('OpenApp v3 Dual Form Registration & Resource Parity', () => {
 
         expect(metadataEntityNames.length).toBeGreaterThan(0);
 
-        const allEntityNames = new Set<string>([...ALL_COMMITTEES_ENTITIES, ...metadataEntityNames]);
+        const allEntityNames = new Set<string>([...C4_COMMITTEES_ENTITIES, ...metadataEntityNames]);
         for (const entityName of allEntityNames) {
             const registration = MJGlobal.Instance.ClassFactory.GetRegistration(BaseFormComponent, entityName);
             expect(registration, `Missing BaseFormComponent registration for '${entityName}'`).toBeDefined();
@@ -159,18 +209,15 @@ describe('OpenApp v3 Dual Form Registration & Resource Parity', () => {
             navDriverMatches.map((name) => (name === 'ActionItemTrackerComponent' ? 'TaskTrackerComponent' : name))
         );
 
-        // Verify all DefaultNavItems drivers are registered in ClassFactory
         for (const driver of wiredDrivers) {
             const reg = MJGlobal.Instance.ClassFactory.GetRegistration(BaseResourceComponent, driver);
             expect(reg, `DefaultNavItems DriverClass '${driver}' is not registered`).toBeDefined();
         }
 
-        // Gather all HTML templates in packages/Angular/src/lib to check mounted selectors
         const htmlContents = walkFiles(join(ANGULAR_ROOT, 'src/lib'), new Set(['.html']))
             .map((file) => readFileSync(file, 'utf8'))
             .join('\n');
 
-        // Every BaseResourceComponent in src/lib must be either in DefaultNavItems OR mounted in a parent template
         const tsFiles = walkFiles(join(ANGULAR_ROOT, 'src/lib'), new Set(['.ts']));
         for (const file of tsFiles) {
             const src = readFileSync(file, 'utf8');
@@ -197,6 +244,10 @@ describe('OpenApp v3 Dual Form Registration & Resource Parity', () => {
                 html: 'src/lib/member-home/member-home.component.html',
             },
             {
+                ts: 'src/lib/command-center/command-center.component.ts',
+                html: 'src/lib/command-center/command-center.component.html',
+            },
+            {
                 ts: 'src/lib/dashboard/committee-dashboard.component.ts',
                 html: 'src/lib/dashboard/committee-dashboard.component.html',
             },
@@ -221,10 +272,10 @@ describe('OpenApp v3 Dual Form Registration & Resource Parity', () => {
 });
 
 describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
-    it('enforces zero raw #hex, rgb(), rgba(), hsl(), or hsla() color literals in Slice 2 Angular styles & templates', () => {
+    it('enforces zero raw #hex, rgb(), rgba(), hsl(), or hsla() color literals in C4 & Slice 3 Angular files', () => {
         const rawColorPattern = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(/g;
 
-        for (const relPath of SLICE2_TOKEN_ENFORCED_FILES) {
+        for (const relPath of TOKEN_ENFORCED_FILES) {
             const content = readFileSync(join(ANGULAR_ROOT, relPath), 'utf8');
             const matches = content.match(rawColorPattern) ?? [];
             expect(
@@ -242,8 +293,8 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
         }
     });
 
-    it('enforces zero localStorage/sessionStorage and zero any/unknown casts in Slice 2 Angular TypeScript files', () => {
-        for (const relPath of SLICE2_TS_FILES) {
+    it('enforces zero localStorage/sessionStorage and zero any/unknown casts in C4 & Slice 3 Angular files', () => {
+        for (const relPath of STRICT_TS_FILES) {
             const content = readFileSync(join(ANGULAR_ROOT, relPath), 'utf8');
             expect(content, `Forbidden localStorage in ${relPath}`).not.toMatch(/\blocalStorage\b/);
             expect(content, `Forbidden sessionStorage in ${relPath}`).not.toMatch(/\bsessionStorage\b/);
@@ -252,10 +303,10 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
         }
     });
 
-    it('enforces WCAG ARIA role and keyboard activation on clickable <div>/<span> elements in touched Angular HTML templates', () => {
+    it('enforces WCAG ARIA role and keyboard activation on clickable <div>/<span> elements in HTML templates', () => {
         const clickableNonInteractiveTagPattern = /<(div|span)\b[^>]*\(click\)=[^>]*>/g;
 
-        for (const relPath of SLICE2_HTML_FILES) {
+        for (const relPath of TOKEN_ENFORCED_HTML_FILES) {
             const html = readFileSync(join(ANGULAR_ROOT, relPath), 'utf8');
             const matches = html.match(clickableNonInteractiveTagPattern) ?? [];
             for (const tag of matches) {
@@ -272,23 +323,118 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
                 }
             }
         }
+    });
 
-        const dashboardHtml = readFileSync(
-            join(ANGULAR_ROOT, 'src/lib/dashboard/committee-dashboard.component.html'),
-            'utf8'
-        );
-        const joinBtnMatch = /<a\b[^>]*class="join-btn"[^>]*>/.exec(dashboardHtml);
-        expect(joinBtnMatch, 'Expected .join-btn anchor in committee-dashboard.component.html').not.toBeNull();
-        const joinBtnTag = joinBtnMatch?.[0] ?? '';
-        expect(joinBtnTag).toContain('(click)="$event.stopPropagation()"');
-        expect(joinBtnTag).toContain('(keydown.enter)="$event.stopPropagation()"');
-        expect(joinBtnTag).toContain('(keydown.space)="$event.stopPropagation()"');
+    it('enforces 0 OpenApp designTokens & WCAG (img alt, clickable div/span role) violations across ALL src/lib files', () => {
+        const stripFallbacks = (src: string): string => {
+            let out = '';
+            let i = 0;
+            while (i < src.length) {
+                if (src.startsWith('var(', i)) {
+                    const start = i;
+                    let depth = 0;
+                    let commaIdx = -1;
+                    let j = i + 3;
+                    while (j < src.length) {
+                        if (src[j] === '(') depth++;
+                        else if (src[j] === ')') {
+                            depth--;
+                            if (depth === 0) break;
+                        } else if (src[j] === ',' && depth === 1 && commaIdx === -1) {
+                            commaIdx = j;
+                        }
+                        j++;
+                    }
+                    if (j < src.length && depth === 0) {
+                        out += commaIdx !== -1 ? `${src.slice(start, commaIdx)})` : src.slice(start, j + 1);
+                        i = j + 1;
+                        continue;
+                    }
+                }
+                out += src[i++];
+            }
+            return out;
+        };
 
-        const dashboardCss = readFileSync(
-            join(ANGULAR_ROOT, 'src/lib/dashboard/committee-dashboard.component.css'),
-            'utf8'
-        );
-        expect(dashboardCss).toMatch(/\.row-item\s*\{[^}]*cursor:\s*pointer/);
-        expect(dashboardCss).toMatch(/\.row-item:focus-visible\s*\{[^}]*outline:[^}]*var\(--mj-/);
+        const stripTsComments = (src: string): string => {
+            let out = '';
+            let i = 0;
+            while (i < src.length) {
+                const ch = src[i];
+                const next = i + 1 < src.length ? src[i + 1] : '';
+                if (ch === "'" || ch === '"' || ch === '`') {
+                    const quote = ch;
+                    out += ch;
+                    i++;
+                    while (i < src.length) {
+                        const c = src[i];
+                        out += c;
+                        if (c === '\\' && i + 1 < src.length) {
+                            i++;
+                            out += src[i++];
+                            continue;
+                        }
+                        if (c === quote) {
+                            i++;
+                            break;
+                        }
+                        i++;
+                    }
+                    continue;
+                }
+                if (ch === '/' && next === '/') {
+                    i += 2;
+                    while (i < src.length && src[i] !== '\n') i++;
+                    continue;
+                }
+                if (ch === '/' && next === '*') {
+                    i += 2;
+                    while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) {
+                        if (src[i] === '\n') out += '\n';
+                        i++;
+                    }
+                    i += 2;
+                    continue;
+                }
+                out += src[i++];
+            }
+            return out;
+        };
+
+        const hexColorRegex = /(?:^|[\s:,(["'])#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![0-9a-fA-F_-])/g;
+        const rgbRegex = /\brgba?\s*\(/gi;
+        const hslRegex = /\bhsla?\s*\(/gi;
+        const imgMissingAltRegex = /<img\b(?![^>]*\balt\s*=)[^>]*>/gi;
+        const clickableDivSpanRegex = /<(?:div|span)\b(?=[^>]*\(click\))(?![^>]*\brole\s*=)[^>]*>/gi;
+
+        const allLibFiles = walkFiles(join(ANGULAR_ROOT, 'src/lib'), new Set(['.ts', '.html', '.css', '.scss']));
+        const violations: string[] = [];
+
+        for (const file of allLibFiles) {
+            const rel = relative(ANGULAR_ROOT, file);
+            const raw = readFileSync(file, 'utf8');
+            const noComments = file.endsWith('.ts')
+                ? stripTsComments(raw)
+                : raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+            const colorCleaned = stripFallbacks(noComments);
+
+            hexColorRegex.lastIndex = 0;
+            const hexMatch = hexColorRegex.exec(colorCleaned);
+            if (hexMatch) violations.push(`Raw hex '${hexMatch[0].trim()}' in ${rel}`);
+            rgbRegex.lastIndex = 0;
+            if (rgbRegex.test(colorCleaned)) violations.push(`Raw rgb()/rgba() in ${rel}`);
+            hslRegex.lastIndex = 0;
+            if (hslRegex.test(colorCleaned)) violations.push(`Raw hsl()/hsla() in ${rel}`);
+
+            if (file.endsWith('.html')) {
+                const htmlCleaned = raw.replace(/<!--[\s\S]*?-->/g, '');
+                imgMissingAltRegex.lastIndex = 0;
+                if (imgMissingAltRegex.test(htmlCleaned)) violations.push(`<img> missing alt in ${rel}`);
+                clickableDivSpanRegex.lastIndex = 0;
+                if (clickableDivSpanRegex.test(htmlCleaned)) violations.push(`Clickable <div>/<span> missing role in ${rel}`);
+            }
+        }
+
+        expect(violations, violations.join('\n')).toEqual([]);
     });
 });

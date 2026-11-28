@@ -13,29 +13,36 @@ import { AddressEditorComponent, ContactMethodListComponent, RelationshipListCom
 // BizAppsTasks reusable components
 import { BizAppsTasksModule, LoadBizAppsTasksClient } from '@mj-biz-apps/tasks-ng';
 
+// BizAppsVoting explorer ballot component
+import { LoadBizAppsVotingClient, VotingExplorerBallotComponent } from '@mj-biz-apps/voting-ng';
+
 // Generated entity forms & custom form panels (retained in startupExport against tree-shaking)
 import { GeneratedFormsModule } from './generated/generated-forms.module';
-import { mjBizAppsCommitteesAgendaItemFormComponent } from './generated/Entities/mjBizAppsCommitteesAgendaItem/mjbizappscommitteesagendaitem.form.component';
 import { mjBizAppsCommitteesArtifactFormComponent } from './generated/Entities/mjBizAppsCommitteesArtifact/mjbizappscommitteesartifact.form.component';
 import { mjBizAppsCommitteesArtifactTypeFormComponent } from './generated/Entities/mjBizAppsCommitteesArtifactType/mjbizappscommitteesartifacttype.form.component';
-import { mjBizAppsCommitteesAttendanceFormComponent } from './generated/Entities/mjBizAppsCommitteesAttendance/mjbizappscommitteesattendance.form.component';
-import { mjBizAppsCommitteesBallotFormComponent } from './generated/Entities/mjBizAppsCommitteesBallot/mjbizappscommitteesballot.form.component';
 import { mjBizAppsCommitteesCommentFormComponent } from './generated/Entities/mjBizAppsCommitteesComment/mjbizappscommitteescomment.form.component';
 import { mjBizAppsCommitteesCommitteeFormComponent } from './generated/Entities/mjBizAppsCommitteesCommittee/mjbizappscommitteescommittee.form.component';
-import { mjBizAppsCommitteesMeetingFormComponent } from './generated/Entities/mjBizAppsCommitteesMeeting/mjbizappscommitteesmeeting.form.component';
+import { mjBizAppsCommitteesMeetingGovernanceFormComponent } from './generated/Entities/mjBizAppsCommitteesMeetingGovernance/mjbizappscommitteesmeetinggovernance.form.component';
 import { mjBizAppsCommitteesMembershipFormComponent } from './generated/Entities/mjBizAppsCommitteesMembership/mjbizappscommitteesmembership.form.component';
 import { mjBizAppsCommitteesMinuteFormComponent } from './generated/Entities/mjBizAppsCommitteesMinute/mjbizappscommitteesminute.form.component';
 import { mjBizAppsCommitteesMotionFormComponent } from './generated/Entities/mjBizAppsCommitteesMotion/mjbizappscommitteesmotion.form.component';
 import { mjBizAppsCommitteesRoleFormComponent } from './generated/Entities/mjBizAppsCommitteesRole/mjbizappscommitteesrole.form.component';
 import { mjBizAppsCommitteesTermFormComponent } from './generated/Entities/mjBizAppsCommitteesTerm/mjbizappscommitteesterm.form.component';
 import { mjBizAppsCommitteesTypeFormComponent } from './generated/Entities/mjBizAppsCommitteesType/mjbizappscommitteestype.form.component';
-import { mjBizAppsCommitteesVideoProviderFormComponent } from './generated/Entities/mjBizAppsCommitteesVideoProvider/mjbizappscommitteesvideoprovider.form.component';
-import { mjBizAppsCommitteesVoteFormComponent } from './generated/Entities/mjBizAppsCommitteesVote/mjbizappscommitteesvote.form.component';
 import { CustomFormsModule, LoadCustomFormsModule } from './custom/custom-forms.module';
 
-// Standalone dual-read MJ Docs viewer components
+// Standalone dual-read MJ Docs viewer components & C4 Space drivers/tabs/cards
 import { MinuteDocumentViewerComponent } from './minutes/minute-document-viewer.component';
 import { CommitteeArtifactPreviewComponent } from './documents/committee-artifact-preview.component';
+import { LoadCommitteeSpaceUIDrivers } from './drivers/committee-space-ui-driver';
+import { CommitteeCharterCardComponent } from './drivers/cards/committee-charter-card.component';
+import { CommitteeOfficerOpsCardComponent } from './drivers/cards/committee-officer-ops-card.component';
+import { CommitteeOverviewTabComponent } from './drivers/tabs/committee-overview-tab.component';
+import { CommitteeMeetingsTabComponent } from './drivers/tabs/committee-meetings-tab.component';
+import { CommitteeMotionsBallotsTabComponent } from './drivers/tabs/committee-motions-ballots-tab.component';
+import { CommitteeMinutesDocsTabComponent } from './drivers/tabs/committee-minutes-docs-tab.component';
+import { CommitteeWorkTabComponent } from './drivers/tabs/committee-work-tab.component';
+import { CommitteeRosterTermsTabComponent } from './drivers/tabs/committee-roster-terms-tab.component';
 
 // Committees components
 import { CommitteeDashboardComponent, LoadCommitteeDashboard } from './dashboard/committee-dashboard.component';
@@ -80,22 +87,17 @@ import { PersonCreateDialogComponent } from './shared/person-create-dialog.compo
 import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.component';
 
 const GENERATED_FORM_COMPONENTS = [
-    mjBizAppsCommitteesAgendaItemFormComponent,
     mjBizAppsCommitteesArtifactFormComponent,
     mjBizAppsCommitteesArtifactTypeFormComponent,
-    mjBizAppsCommitteesAttendanceFormComponent,
-    mjBizAppsCommitteesBallotFormComponent,
     mjBizAppsCommitteesCommentFormComponent,
     mjBizAppsCommitteesCommitteeFormComponent,
-    mjBizAppsCommitteesMeetingFormComponent,
+    mjBizAppsCommitteesMeetingGovernanceFormComponent,
     mjBizAppsCommitteesMembershipFormComponent,
     mjBizAppsCommitteesMinuteFormComponent,
     mjBizAppsCommitteesMotionFormComponent,
     mjBizAppsCommitteesRoleFormComponent,
     mjBizAppsCommitteesTermFormComponent,
     mjBizAppsCommitteesTypeFormComponent,
-    mjBizAppsCommitteesVideoProviderFormComponent,
-    mjBizAppsCommitteesVoteFormComponent,
 ];
 
 @NgModule({
@@ -151,8 +153,17 @@ const GENERATED_FORM_COMPONENTS = [
         ContactMethodListComponent,
         RelationshipListComponent,
         BizAppsTasksModule,
+        VotingExplorerBallotComponent,
         MinuteDocumentViewerComponent,
         CommitteeArtifactPreviewComponent,
+        CommitteeCharterCardComponent,
+        CommitteeOfficerOpsCardComponent,
+        CommitteeOverviewTabComponent,
+        CommitteeMeetingsTabComponent,
+        CommitteeMotionsBallotsTabComponent,
+        CommitteeMinutesDocsTabComponent,
+        CommitteeWorkTabComponent,
+        CommitteeRosterTermsTabComponent,
     ],
     exports: [
         CommitteeDashboardComponent,
@@ -187,11 +198,19 @@ const GENERATED_FORM_COMPONENTS = [
         MemberHomeComponent,
         MinuteDocumentViewerComponent,
         CommitteeArtifactPreviewComponent,
+        CommitteeCharterCardComponent,
+        CommitteeOfficerOpsCardComponent,
+        CommitteeOverviewTabComponent,
+        CommitteeMeetingsTabComponent,
+        CommitteeMotionsBallotsTabComponent,
+        CommitteeMinutesDocsTabComponent,
+        CommitteeWorkTabComponent,
+        CommitteeRosterTermsTabComponent,
     ]
 })
 export class CommitteesModule { }
 
-/** Tree-shaking prevention — retains all resources, generated entity forms, and custom form panels. */
+/** Tree-shaking prevention — retains all resources, generated entity forms, Space UI drivers, and custom form panels. */
 export function LoadCommitteesModule(): void {
     void GeneratedFormsModule;
     void GENERATED_FORM_COMPONENTS;
@@ -200,6 +219,8 @@ export function LoadCommitteesModule(): void {
     void CommitteeArtifactPreviewComponent;
     LoadCustomFormsModule();
     LoadBizAppsTasksClient();
+    LoadBizAppsVotingClient();
+    LoadCommitteeSpaceUIDrivers();
     LoadCommitteeDashboard();
     LoadCommitteeList();
     LoadCommitteeEditDialog();

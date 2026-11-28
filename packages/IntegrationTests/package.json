@@ -3,7 +3,7 @@
   "type": "module",
   "version": "6.3.0-edge.1",
   "private": true,
-  "description": "Integration check bundles for BizApps Committees. COM-WORLD commits so Explorer has rows to open.",
+  "description": "Integration check bundles for BizApps Committees (C4). COM-WORLD commits so Explorer has rows to open.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "license": "BUSL-1.1",
   "repository": {
@@ -19,21 +19,50 @@
     "url": "https://github.com/MemberJunction/bizapps-committees"
   },
   "dependencies": {
+    "@mj-biz-apps/committees-actions": "6.3.0-edge.1",
     "@mj-biz-apps/committees-core": "6.3.0-edge.1",
     "@mj-biz-apps/committees-core-entities-server": "6.3.0-edge.1",
     "@mj-biz-apps/committees-entities": "6.3.0-edge.1",
     "@mj-biz-apps/committees-server": "6.3.0-edge.1"
   },
   "peerDependencies": {
+    "@memberjunction/actions": "^6.3.0-edge.1",
+    "@memberjunction/actions-base": "^6.3.0-edge.1",
     "@memberjunction/core": "^6.3.0-edge.1",
     "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
-    "@memberjunction/testing-integration": "^6.3.0-edge.1"
+    "@memberjunction/testing-integration": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-server": "^6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/tasks-actions": "^6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/tasks-server": "^6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/voting-server": "^6.3.0-edge.1"
   },
   "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.1",
+    "@memberjunction/actions-base": "6.3.0-edge.1",
+    "@memberjunction/core": "6.3.0-edge.1",
+    "@memberjunction/core-entities": "6.3.0-edge.1",
+    "@memberjunction/global": "6.3.0-edge.1",
+    "@memberjunction/testing-integration": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-server": "6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/tasks-actions": "6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/tasks-server": "6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/voting-server": "6.3.0-edge.1",
     "@types/node": "^22.10.2",
     "tsc-alias": "^1.8.10",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.18"
+    "vitest": "1.6.1"
   }
 }

@@ -38,8 +38,8 @@
                 <div class="form-group">
                     <label class="form-label required">Committee</label>
                     <select class="form-input"
-                        [ngModel]="Meeting.CommitteeID"
-                        (ngModelChange)="Meeting.CommitteeID = $event">
+                        [ngModel]="SelectedCommitteeID"
+                        (ngModelChange)="SelectedCommitteeID = $event">
                         <option [ngValue]="null" disabled>Select committee...</option>
                         @for (c of Committees; track c.ID) {
                             <option [ngValue]="c.ID">{{ c.Name }}</option>
@@ -92,35 +92,22 @@
                     <label class="form-label">Location</label>
                     <input class="form-input"
                         type="text"
-                        [ngModel]="Meeting.LocationText"
-                        (ngModelChange)="Meeting.LocationText = $event"
+                        [ngModel]="Meeting.Location"
+                        (ngModelChange)="Meeting.Location = $event"
                         placeholder="Room name or address" />
                 </div>
             </div>
 
-            <!-- Video conferencing (Virtual or Hybrid) -->
+            <!-- Virtual conferencing (Virtual or Hybrid) -->
             @if (Meeting.LocationType === 'Virtual' || Meeting.LocationType === 'Hybrid') {
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Video Provider</label>
-                        @if (DefaultProvider) {
-                            <div class="form-input-static">
-                                <i class="fa-solid fa-video"></i> {{ DefaultProvider.Name }}
-                                <span class="badge-auto">auto</span>
-                            </div>
-                        } @else {
-                            <div class="form-input-static muted">No default provider configured</div>
-                        }
-                    </div>
-                    <div class="form-group">
                         <label class="form-label">Video Join URL</label>
-                        @if (Meeting.VideoJoinURL) {
-                            <a class="form-link" [href]="Meeting.VideoJoinURL" target="_blank">
-                                {{ Meeting.VideoJoinURL }}
-                            </a>
-                        } @else {
-                            <div class="form-input-static muted">Generated on save</div>
-                        }
+                        <input class="form-input"
+                            type="url"
+                            [ngModel]="Meeting.VideoJoinURL"
+                            (ngModelChange)="Meeting.VideoJoinURL = $event"
+                            placeholder="https://..." />
                     </div>
                 </div>
             }
@@ -140,8 +127,7 @@
                         <label class="form-label">Transcript URL</label>
                         <input class="form-input"
                             type="url"
-                            [ngModel]="Meeting.TranscriptURL"
-                            (ngModelChange)="Meeting.TranscriptURL = $event"
+                            [(ngModel)]="TranscriptURL"
                             placeholder="Link to transcript..." />
                     </div>
                 </div>
@@ -171,7 +157,7 @@
                             @for (item of AgendaItems; track item['ID']; let i = $index) {
                                 <div class="agenda-row" (click)="OnEditAgendaItem($any(item['ID']))">
                                     <span class="agenda-seq">{{ item['Sequence'] }}</span>
-                                    <i [class]="GetItemTypeIcon($any(item['ItemType']))" class="agenda-type-icon"></i>
+                                    <i [class]="GetItemTypeIcon($any(item['Type']))" class="agenda-type-icon"></i>
                                     <div class="agenda-info">
                                         <span class="agenda-title">{{ item['Name'] }}</span>
                                         <span class="agenda-meta">
@@ -243,7 +229,7 @@
             <!-- Comment thread (only for existing meetings) -->
             @if (!IsNew) {
                 <comment-thread
-                    [CommitteeID]="Meeting.CommitteeID"
+                    [CommitteeID]="SelectedCommitteeID"
                     [MeetingID]="Meeting.ID"
                 ></comment-thread>
             }
@@ -323,7 +309,7 @@
     <motion-edit-dialog
         [MotionID]="EditingMotionID"
         [MeetingID]="MeetingID ?? Meeting?.ID ?? null"
-        [CommitteeID]="Meeting?.CommitteeID ?? null"
+        [CommitteeID]="SelectedCommitteeID"
         (DialogClosed)="OnMotionDialogClosed($event)">
     </motion-edit-dialog>
 }

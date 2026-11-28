@@ -73,15 +73,12 @@
                 <span [style.width.%]="view.VotingMemberCount ? (view.Tally.Cast / view.VotingMemberCount * 100) : 0"></span>
               </div>
 
-              @if (view.MyVotableMembershipID) {
+              @if (view.MyElectionID) {
                 <div class="myvote">
-                  <b>Your vote:</b>
-                  <div class="seg" role="group" aria-label="Cast your vote">
-                    <button type="button" class="y" [disabled]="IsActing" (click)="OnCastVote(view, 'Yes')">Yes</button>
-                    <button type="button" class="nn" [disabled]="IsActing" (click)="OnCastVote(view, 'No')">No</button>
-                    <button type="button" class="ab" [disabled]="IsActing" (click)="OnCastVote(view, 'Abstain')">Abstain</button>
-                  </div>
-                  @if (view.Sealed) { <small class="muted">Your choice is sealed until the ballot closes.</small> }
+                  <button type="button" class="btn sm primary" [disabled]="IsActing" (click)="OpenMyBallot(view)">
+                    <i class="fa-solid fa-check-to-slot"></i> Cast my ballot
+                  </button>
+                  @if (view.Sealed) { <small class="muted">Your choice is protected under {{ view.Sealed ? 'confidential/secret' : 'open' }} rules.</small> }
                 </div>
               }
 
@@ -249,4 +246,17 @@
 @if (CloseTarget) {
   <committees-ballot-close-dialog [View]="CloseTarget" (Exited)="OnCloseDialogExited($event)">
   </committees-ballot-close-dialog>
+}
+
+@if (ActiveBallotElectionID) {
+  <section class="card" aria-label="Embedded voting ballot">
+    <div class="card-h">
+      <i class="fa-solid fa-check-to-slot"></i><h2>Cast Ballot</h2>
+      <span class="spacer"></span>
+      <button type="button" class="btn sm ghost" (click)="ActiveBallotElectionID = null">Close</button>
+    </div>
+    <div class="card-b">
+      <mj-voting-explorer-ballot [electionId]="ActiveBallotElectionID" (BallotCast)="OnBallotCast()"></mj-voting-explorer-ballot>
+    </div>
+  </section>
 }

@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RunView, Metadata, UserInfo } from '@memberjunction/core';
-import { mjBizAppsCommitteesMeetingEntity } from '@mj-biz-apps/committees-entities';
+import { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
 import {
     BridgeLegacyMinuteResult,
     CommitteeArtifactBridgeInput,
@@ -223,7 +223,7 @@ export class MeetingDetailViewComponent implements OnInit {
         this.cdr.markForCheck();
         try {
             const md = new Metadata();
-            const entity = await md.GetEntityObject<mjBizAppsCommitteesMeetingEntity>('Committees: Meetings');
+            const entity = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings');
             await entity.Load(this.Meeting.ID);
             entity.Status = 'Completed';
             const saved = await entity.Save();
@@ -262,26 +262,6 @@ export class MeetingDetailViewComponent implements OnInit {
         this.cdr.detectChanges();
     }
 
-    private async loadData(): Promise<void> {
-        const meetingId = NormalizeValidUuid(this.MeetingID);
-        if (!meetingId) {
-            this.resetDetailState();
-            return;
-        }
-        const rv = new RunView();
-        const [meetingResult, attendanceResult, agendaResult, motionResult, minuteResult, artifactResult] =
-            await rv.RunViews(this.buildDetailQueries(meetingId));
-        const rawArtifacts = this.applyDetailResults(
-            meetingResult as DetailBatchResult<MeetingRow>,
-            attendanceResult as DetailBatchResult<AttendanceRow>,
-            agendaResult as DetailBatchResult<AgendaRow>,
-            motionResult as DetailBatchResult<MotionRow>,
-            minuteResult as DetailBatchResult<MinuteRow>,
-            artifactResult as DetailBatchResult<CommitteeArtifactBridgeInput>
-        );
-        await this.resolveArtifactLinkedRecords(rawArtifacts);
-    }
-
     private resetDetailState(): void {
         this.Meeting = null;
         this.Attendance = [];
@@ -293,58 +273,120 @@ export class MeetingDetailViewComponent implements OnInit {
         this.PreviewArtifact = null;
     }
 
-    /** All per-meeting reads collapsed into one RunViews round trip. */
-    private buildDetailQueries(meetingId: string): Parameters<RunView['RunViews']>[0] {
-        return [
-            {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `ID='${meetingId}'`,
-                Fields: ['ID', 'CommitteeID', 'Name', 'StartDateTime', 'EndDateTime', 'Committee', 'Status',
-                         'LocationType', 'Location', 'VideoProvider', 'TranscriptURL'],
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'Committees: Attendances',
-                ExtraFilter: `MeetingID='${meetingId}'`,
-                Fields: ['ID', 'Person', 'AttendanceStatus'],
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'Committees: Agenda Items',
-                ExtraFilter: `MeetingID='${meetingId}'`,
-                OrderBy: 'Sequence ASC',
-                Fields: ['ID', 'Sequence', 'Name', 'ItemType', 'Status', 'Notes', 'DurationMinutes'],
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'Committees: Motions',
-                ExtraFilter: `MeetingID='${meetingId}'`,
-                OrderBy: 'Sequence ASC',
-                Fields: ['ID', 'Sequence', 'Name', 'Description', 'Result', 'ResultSummary',
-                         'YesCount', 'NoCount', 'AbstainCount'],
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'Committees: Minutes',
-                ExtraFilter: `MeetingID='${meetingId}'`,
-                Fields: [
-                    'ID', 'MeetingID', 'Content', 'ApprovalStatus', 'ApprovedAt',
-                    'ApprovedByMeetingID', 'MJArtifactID', 'ApprovedArtifactVersionID',
-                ],
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'Committees: Artifacts',
-                ExtraFilter: `MeetingID='${meetingId}'`,
-                Fields: [
-                    'ID', 'Name', 'Description', 'CommitteeID', 'MeetingID', 'AgendaItemID',
-                    'TaskID', 'ArtifactTypeID', 'Provider', 'ExternalID', 'URL', 'MimeType',
-                    'FileSize', 'MJArtifactID',
-                ],
-                OrderBy: 'Name ASC',
-                ResultType: 'simple',
-            },
-        ];
+    private async loadData(): Promise<void> {
+        const meetingId = NormalizeValidUuid(this.MeetingID);
+        if (!meetingId) {
+            this.resetDetailState();
+            return;
+        }
+        const rv = new RunView();
+        const [meetingResult, govResult, attendanceResult, agendaResult, motionResult, minuteResult, artifactResult] =
+            await rv.RunViews([
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `ID='${meetingId}'`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'Status', 'LocationType', 'Location'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Meeting Governances',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    Fields: ['ID', 'CommitteeID', 'Committee'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    Fields: ['ID', 'Person', 'AttendanceStatus'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    OrderBy: 'Sequence ASC',
+                    Fields: ['ID', 'Sequence', 'Name', 'Type', 'Status', 'Outcome', 'DurationMinutes'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Motions',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    OrderBy: 'Sequence ASC',
+                    Fields: ['ID', 'Sequence', 'Name', 'Description', 'Result', 'ResultSummary',
+                             'YesCount', 'NoCount', 'AbstainCount'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Minutes',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    Fields: [
+                        'ID', 'MeetingID', 'Content', 'ApprovalStatus', 'ApprovedAt',
+                        'ApprovedByMeetingID', 'MJArtifactID', 'ApprovedArtifactVersionID',
+                    ],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Artifacts',
+                    ExtraFilter: `MeetingID='${meetingId}'`,
+                    Fields: [
+                        'ID', 'Name', 'Description', 'CommitteeID', 'MeetingID', 'AgendaItemID',
+                        'TaskID', 'ArtifactTypeID', 'Provider', 'ExternalID', 'URL', 'MimeType',
+                        'FileSize', 'MJArtifactID',
+                    ],
+                    OrderBy: 'Name ASC',
+                    ResultType: 'simple',
+                },
+            ]);
+
+        const rawMeetings = meetingResult.Success
+            ? (meetingResult.Results as Array<{
+                ID: string; Name: string; StartsAt: Date; EndsAt: Date | null;
+                Status: string; LocationType: string | null; Location: string | null;
+            }>)
+            : [];
+        const govRows = govResult.Success
+            ? (govResult.Results as Array<{ CommitteeID: string | null; Committee: string | null }>)
+            : [];
+        const rawAgenda = agendaResult.Success
+            ? (agendaResult.Results as Array<{
+                ID: string; Sequence: number; Name: string; Type: string | null;
+                Status: string; Outcome: string | null; DurationMinutes: number | null;
+            }>)
+            : [];
+
+        const mappedMeeting: MeetingRow[] = rawMeetings[0]
+            ? [{
+                ID: rawMeetings[0].ID,
+                CommitteeID: govRows[0]?.CommitteeID ?? null,
+                Name: rawMeetings[0].Name,
+                StartDateTime: rawMeetings[0].StartsAt,
+                EndDateTime: rawMeetings[0].EndsAt,
+                Committee: govRows[0]?.Committee ?? 'Committee',
+                Status: rawMeetings[0].Status,
+                LocationType: rawMeetings[0].LocationType,
+                Location: rawMeetings[0].Location,
+                VideoProvider: null,
+                TranscriptURL: null,
+            }]
+            : [];
+        const mappedAgenda: AgendaRow[] = rawAgenda.map(a => ({
+            ID: a.ID,
+            Sequence: a.Sequence,
+            Name: a.Name,
+            ItemType: a.Type ?? 'Discussion',
+            Status: a.Status,
+            Notes: a.Outcome,
+            DurationMinutes: a.DurationMinutes,
+        }));
+
+        const rawArtifacts = this.applyDetailResults(
+            { Success: mappedMeeting.length > 0, Results: mappedMeeting },
+            attendanceResult as DetailBatchResult<AttendanceRow>,
+            { Success: agendaResult.Success, Results: mappedAgenda },
+            motionResult as DetailBatchResult<MotionRow>,
+            minuteResult as DetailBatchResult<MinuteRow>,
+            artifactResult as DetailBatchResult<CommitteeArtifactBridgeInput>
+        );
+        await this.resolveArtifactLinkedRecords(rawArtifacts);
     }
 
     private applyDetailResults(

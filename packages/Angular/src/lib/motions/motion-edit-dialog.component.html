@@ -100,31 +100,42 @@
             @if (!IsNew) {
                 <div class="voting-section">
                     <div class="voting-header">
-                        <label class="form-label">Votes</label>
+                        <label class="form-label">Vote Tally &amp; Election</label>
                         <span class="vote-tally">{{ TallyText }}</span>
                     </div>
 
-                    <div class="voter-grid">
-                        @for (voter of Voters; track voter.MembershipID) {
-                            <div class="voter-row" [class.non-voting]="!voter.IsVotingRole">
-                                <div class="voter-info">
-                                    <span class="voter-name">{{ voter.PersonName }}</span>
-                                    <span class="voter-role">{{ voter.RoleName }}</span>
-                                    @if (!voter.IsVotingRole) {
-                                        <span class="non-voting-tag">Non-voting</span>
-                                    }
-                                </div>
-                                <div class="vote-buttons">
-                                    @for (opt of VoteOptions; track opt) {
-                                        <button
-                                            [class]="'vote-btn ' + (voter.VoteValue === opt ? GetVoteClass(opt) : '')"
-                                            [class.active]="voter.VoteValue === opt"
-                                            (click)="OnVote(voter, opt)">
-                                            {{ opt }}
-                                        </button>
-                                    }
-                                </div>
-                            </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Yes</label>
+                            <input class="form-input" type="number" min="0"
+                                [ngModel]="Motion.YesCount"
+                                (ngModelChange)="Motion.YesCount = $event" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">No</label>
+                            <input class="form-input" type="number" min="0"
+                                [ngModel]="Motion.NoCount"
+                                (ngModelChange)="Motion.NoCount = $event" />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Abstain</label>
+                            <input class="form-input" type="number" min="0"
+                                [ngModel]="Motion.AbstainCount"
+                                (ngModelChange)="Motion.AbstainCount = $event" />
+                        </div>
+                    </div>
+
+                    <div class="dialog-actions">
+                        @if (!Motion.VotingElectionID) {
+                            <button type="button" class="btn btn-secondary" [disabled]="IsSyncingVote" (click)="OnLaunchElection()">
+                                <i class="fa-solid fa-check-to-slot"></i>
+                                {{ IsSyncingVote ? 'Launching...' : 'Launch Voting Election' }}
+                            </button>
+                        } @else {
+                            <button type="button" class="btn btn-secondary" [disabled]="IsSyncingVote" (click)="OnSyncFromVoting()">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                {{ IsSyncingVote ? 'Syncing...' : 'Sync Tally from Voting' }}
+                            </button>
                         }
                     </div>
                 </div>

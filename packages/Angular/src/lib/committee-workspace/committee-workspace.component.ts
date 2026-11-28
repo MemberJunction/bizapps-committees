@@ -21,18 +21,70 @@ import { NormalizeValidUuid } from '../minutes/minute-dual-read.model';
 
 export type WorkspaceTab = 'overview' | 'roster' | 'meetings' | 'motions' | 'actions' | 'documents';
 
-interface CommitteeRow { ID: string; Name: string; Status: string; IsPublic: boolean; Type: string; MissionStatement: string | null; FormationDate: string | null; ParentCommittee: string | null; }
-interface TermRow { ID: string; CommitteeID: string; Name: string; Status: string; StartDate: string; EndDate: string | null; }
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
+interface RawCommitteeRow {
+    ID: string;
+    Name: string;
+    Status: string;
+    IsPublic: boolean;
+    Type: string;
+    MissionStatement: string | null;
+    StartedAt: string | null;
+    Parent: string | null;
+}
+
+interface CommitteeRow {
+    ID: string;
+    Name: string;
+    Status: string;
+    IsPublic: boolean;
+    Type: string;
+    MissionStatement: string | null;
+    FormationDate: string | null;
+    ParentCommittee: string | null;
+}
+
+interface RawTermRow {
+    ID: string;
+    ParentID: string;
+    Name: string;
+    Status: string;
+    StartedAt: string | null;
+    PlannedCloseAt: string | null;
+    ClosedAt: string | null;
+}
+
+interface TermRow {
+    ID: string;
+    CommitteeID: string;
+    Name: string;
+    Status: string;
+    StartDate: string;
+    EndDate: string | null;
+}
+
 interface MembershipRow { ID: string; TermID: string; PersonID: string; RoleID: string; Status: string; Role: string; Person: string; StartDate: string; }
 interface RoleRow { ID: string; Name: string; IsVotingRole: boolean; IsOfficer: boolean; }
+interface MeetingLinkRow { MeetingID: string; }
+interface RawMeetingRow {
+    ID: string;
+    Name: string;
+    StartsAt: string;
+    EndsAt: string | null;
+    LocationType: string | null;
+    Location: string | null;
+    Status: string;
+}
 interface MeetingRow { ID: string; Name: string; StartDateTime: string; EndDateTime: string | null; LocationType: string | null; LocationText: string | null; Status: string; }
 interface WorkspaceArtifactRow extends CommitteeArtifactBridgeInput { ArtifactType: string | null; }
-interface BallotSummaryRow { ID: string; MotionID: string; Status: string; }
+interface MotionElectionRef { ID: string; VotingElectionID: string | null; }
+interface ElectionSummaryRow { ID: string; Status: string; }
 
 /**
  * Committee Workspace — one coherent surface per committee (UX v2 screen 02).
- * Staff view for Phase 1: Overview · Roster & Terms · Meetings · Motions ·
- * Actions · Documents in a left tab rail.
+ * Migrated to C4 IsA Space fields (`ParentID`, `StartedAt`, `PlannedCloseAt`,
+ * `ClosedAt`), `MJ_BizApps_Tasks: Meetings`, and `MJ_BizApps_Voting: Elections`.
  */
 @RegisterClass(BaseResourceComponent, 'CommitteeWorkspaceComponent')
 @Component({
@@ -59,11 +111,9 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
     ArtifactTypeById = new Map<string, string>();
     PreviewArtifact: ResolvedCommitteeArtifact | null = null;
     MotionCount = 0;
-    /** Committee-scoped motion register (meetings + this committee's e-ballots). */
     MotionRows: MotionRegisterRow[] = [];
     OpenBallotCount = 0;
     ShowEBallotDialog = false;
-    /** Meeting shown in the Live Meeting Mode overlay; null = overlay closed. */
     LiveMeetingID: string | null = null;
 
     private _committeeID: string | null = null;
@@ -100,12 +150,10 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
         this.ActiveTab = tab;
     }
 
-    /** Enters Live Meeting Mode (full-screen overlay, UX v2 screen 03). */
     OpenLiveMeeting(meetingID: string): void {
         this.LiveMeetingID = meetingID;
     }
 
-    /** Exit from Live Meeting Mode — reload so meeting/agenda statuses reflect the session. */
     OnLiveMeetingExited(): void {
         this.LiveMeetingID = null;
         void this.reload();
@@ -200,10 +248,26 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
         await CommitteesLookupEngine.Instance.Config();
         const tasksPromise = new CommitteeTaskService().GetTasks({});
         const registerPromise = new MotionService().GetRegister();
-        const [committee, terms, meetings, artifacts, ballots] = await rv.RunViews([
-            { EntityName: 'Committees: Committees', ExtraFilter: `ID='${id}'`, Fields: ['ID', 'Name', 'Status', 'IsPublic', 'Type', 'MissionStatement', 'FormationDate', 'ParentCommittee'], ResultType: 'simple' },
-            { EntityName: 'Committees: Terms', ExtraFilter: `CommitteeID='${id}'`, Fields: ['ID', 'CommitteeID', 'Name', 'Status', 'StartDate', 'EndDate'], OrderBy: 'StartDate DESC', ResultType: 'simple' },
-            { EntityName: 'Committees: Meetings', ExtraFilter: `CommitteeID='${id}'`, Fields: ['ID', 'Name', 'StartDateTime', 'EndDateTime', 'LocationType', 'LocationText', 'Status'], OrderBy: 'StartDateTime ASC', ResultType: 'simple' },
+        const [committee, terms, meetingLinks, artifacts, motions] = await rv.RunViews([
+            {
+                EntityName: 'Committees: Committees',
+                ExtraFilter: `ID='${id}'`,
+                Fields: ['ID', 'Name', 'Status', 'IsPublic', 'Type', 'MissionStatement', 'StartedAt', 'Parent'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Terms',
+                ExtraFilter: `ParentID='${id}'`,
+                Fields: ['ID', 'ParentID', 'Name', 'Status', 'StartedAt', 'PlannedCloseAt', 'ClosedAt'],
+                OrderBy: 'StartedAt DESC',
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID='${COMMITTEES_ENTITY_ID}' AND RecordID='${id}'`,
+                Fields: ['MeetingID'],
+                ResultType: 'simple',
+            },
             {
                 EntityName: 'Committees: Artifacts',
                 ExtraFilter: `CommitteeID='${id}'`,
@@ -214,27 +278,85 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
                 ],
                 ResultType: 'simple',
             },
-            { EntityName: 'Committees: Ballots', ExtraFilter: `CommitteeID = '${id}'`, Fields: ['ID', 'MotionID', 'Status'], ResultType: 'simple' },
+            {
+                EntityName: 'Committees: Motions',
+                ExtraFilter: `CommitteeID = '${id}' AND VotingElectionID IS NOT NULL`,
+                Fields: ['ID', 'VotingElectionID'],
+                ResultType: 'simple',
+            },
+        ]);
+
+        const meetingIdList = meetingLinks.Success
+            ? [...new Set((meetingLinks.Results as MeetingLinkRow[]).map(l => l.MeetingID).filter(Boolean))]
+            : [];
+        const motionElectionRefs = motions.Success ? (motions.Results as MotionElectionRef[]) : [];
+        const electionIdList = [...new Set(motionElectionRefs.map(m => m.VotingElectionID).filter((e): e is string => Boolean(e)))];
+
+        const [meetingsResult, electionsResult] = await rv.RunViews([
+            meetingIdList.length > 0
+                ? {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `ID IN (${meetingIdList.map(mid => `'${mid}'`).join(',')})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'LocationType', 'Location', 'Status'],
+                    OrderBy: 'StartsAt ASC',
+                    ResultType: 'simple',
+                }
+                : { EntityName: 'MJ_BizApps_Tasks: Meetings', ExtraFilter: '1=0', Fields: ['ID'], ResultType: 'simple' },
+            electionIdList.length > 0
+                ? {
+                    EntityName: 'MJ_BizApps_Voting: Elections',
+                    ExtraFilter: `ID IN (${electionIdList.map(eid => `'${eid}'`).join(',')})`,
+                    Fields: ['ID', 'Status'],
+                    ResultType: 'simple',
+                }
+                : { EntityName: 'MJ_BizApps_Voting: Elections', ExtraFilter: '1=0', Fields: ['ID'], ResultType: 'simple' },
         ]);
 
         const [allTasks, register] = await Promise.all([tasksPromise, registerPromise]);
         const committeeKey = id.toLowerCase();
-        const committeeRows: CommitteeRow[] = committee.Success ? (committee.Results as CommitteeRow[]) : [];
-        const termRows: TermRow[] = terms.Success ? (terms.Results as TermRow[]) : [];
-        const meetingRows: MeetingRow[] = meetings.Success ? (meetings.Results as MeetingRow[]) : [];
+        const rawCommitteeRows = committee.Success ? (committee.Results as RawCommitteeRow[]) : [];
+        const rawTermRows = terms.Success ? (terms.Results as RawTermRow[]) : [];
+        const rawMeetingRows = meetingsResult.Success ? (meetingsResult.Results as RawMeetingRow[]) : [];
         const artifactRows: WorkspaceArtifactRow[] = artifacts.Success ? (artifacts.Results as WorkspaceArtifactRow[]) : [];
-        const ballotRows: BallotSummaryRow[] = ballots.Success ? (ballots.Results as BallotSummaryRow[]) : [];
+        const electionRows: ElectionSummaryRow[] = electionsResult.Success ? (electionsResult.Results as ElectionSummaryRow[]) : [];
 
-        this.Committee = committeeRows[0] ?? null;
-        this.Terms = termRows;
-        this.Meetings = meetingRows;
+        const firstCommittee = rawCommitteeRows[0] ?? null;
+        this.Committee = firstCommittee
+            ? {
+                ID: firstCommittee.ID,
+                Name: firstCommittee.Name,
+                Status: firstCommittee.Status,
+                IsPublic: firstCommittee.IsPublic,
+                Type: firstCommittee.Type,
+                MissionStatement: firstCommittee.MissionStatement,
+                FormationDate: firstCommittee.StartedAt,
+                ParentCommittee: firstCommittee.Parent,
+            }
+            : null;
+        this.Terms = rawTermRows.map(t => ({
+            ID: t.ID,
+            CommitteeID: t.ParentID,
+            Name: t.Name,
+            Status: t.Status,
+            StartDate: t.StartedAt ?? '',
+            EndDate: t.ClosedAt ?? t.PlannedCloseAt,
+        }));
+        this.Meetings = rawMeetingRows.map(m => ({
+            ID: m.ID,
+            Name: m.Name,
+            StartDateTime: m.StartsAt,
+            EndDateTime: m.EndsAt,
+            LocationType: m.LocationType,
+            LocationText: m.Location,
+            Status: m.Status,
+        }));
         this.OpenActions = allTasks.filter(t => t.CommitteeIDs.some(cid => cid.toLowerCase() === committeeKey));
         this.Artifacts = artifactRows;
         this.ArtifactTypeById = new Map(artifactRows.map(a => [a.ID, a.ArtifactType ?? 'Document']));
         this.ResolvedArtifacts = await this.bridgeService.LoadAndResolveCommitteeArtifacts(artifactRows);
 
-        const ballotMotionIDs = new Set(ballotRows.map(b => b.MotionID.toLowerCase()));
-        this.OpenBallotCount = ballotRows.filter(b => b.Status === 'Open').length;
+        const ballotMotionIDs = new Set(motionElectionRefs.map(m => m.ID.toLowerCase()));
+        this.OpenBallotCount = electionRows.filter(e => e.Status === 'Open').length;
         const meetingMotions = register.Rows.filter(r => r.CommitteeID != null && r.CommitteeID.toLowerCase() === committeeKey);
         this.MotionCount = meetingMotions.length;
         this.MotionRows = register.Rows.filter(r =>

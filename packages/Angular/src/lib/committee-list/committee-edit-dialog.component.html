@@ -84,8 +84,8 @@
                 <div class="form-group">
                     <label class="form-label">Parent Committee</label>
                     <select class="form-input"
-                        [ngModel]="Committee.ParentCommitteeID"
-                        (ngModelChange)="Committee.ParentCommitteeID = $event">
+                        [ngModel]="Committee.ParentID"
+                        (ngModelChange)="Committee.ParentID = $event">
                         <option [ngValue]="null">None</option>
                         @for (parent of ParentCommittees; track parent.ID) {
                             <option [ngValue]="parent.ID">{{ parent.Name }}</option>

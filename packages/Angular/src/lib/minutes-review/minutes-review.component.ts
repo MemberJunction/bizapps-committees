@@ -104,12 +104,18 @@ export class MinutesReviewComponent implements OnInit {
         this.cdr.detectChanges();
         try {
             const rv = new RunView();
-            const [[meeting, minutes, attendance], isOfficer, isStaff] = await Promise.all([
+            const [[meeting, gov, minutes, attendance], isOfficer, isStaff] = await Promise.all([
                 rv.RunViews([
                     {
-                        EntityName: 'Committees: Meetings',
+                        EntityName: 'MJ_BizApps_Tasks: Meetings',
                         ExtraFilter: `ID = '${this._meetingID}'`,
-                        Fields: ['ID', 'Name', 'Committee', 'StartDateTime', 'Status'],
+                        Fields: ['ID', 'Name', 'StartsAt', 'Status'],
+                        ResultType: 'simple',
+                    },
+                    {
+                        EntityName: 'Committees: Meeting Governances',
+                        ExtraFilter: `MeetingID = '${this._meetingID}'`,
+                        Fields: ['ID', 'Committee'],
                         ResultType: 'simple',
                     },
                     {
@@ -123,8 +129,8 @@ export class MinutesReviewComponent implements OnInit {
                         ResultType: 'simple',
                     },
                     {
-                        EntityName: 'Committees: Attendances',
-                        ExtraFilter: `MeetingID = '${this._meetingID}' AND AttendanceStatus IN ('Present','Partial')`,
+                        EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                        ExtraFilter: `MeetingID = '${this._meetingID}' AND AttendanceStatus IN ('Present','Late','LeftEarly')`,
                         Fields: ['ID'],
                         ResultType: 'simple',
                     },
@@ -132,11 +138,23 @@ export class MinutesReviewComponent implements OnInit {
                 CommitteePermissionHelper.IsOfficerInAny(),
                 CommitteePermissionHelper.IsStaffUser(),
             ]);
-            const meetingRows: MeetingRow[] = meeting.Success ? (meeting.Results as MeetingRow[]) : [];
+            const rawMeetings = meeting.Success
+                ? (meeting.Results as Array<{ ID: string; Name: string; StartsAt: Date; Status: string }>)
+                : [];
+            const govRows = gov.Success ? (gov.Results as Array<{ ID: string; Committee: string }>) : [];
             const minuteRows: MinuteRow[] = minutes.Success ? (minutes.Results as MinuteRow[]) : [];
             const attendanceRows: AttendanceIdRow[] = attendance.Success ? (attendance.Results as AttendanceIdRow[]) : [];
 
-            this.Meeting = meetingRows[0] ?? null;
+            const firstMeeting = rawMeetings[0];
+            this.Meeting = firstMeeting
+                ? {
+                    ID: firstMeeting.ID,
+                    Name: firstMeeting.Name,
+                    Committee: govRows[0]?.Committee ?? 'Committee',
+                    StartDateTime: firstMeeting.StartsAt,
+                    Status: firstMeeting.Status,
+                }
+                : null;
             this.Minute = minuteRows[0] ?? null;
             this.AttendanceCount = attendanceRows.length;
             this.Sections = this.Minute?.Content ? MinutesReviewComponent.ParseSections(this.Minute.Content) : [];

@@ -1,5 +1,4 @@
-// Import entity package to trigger @RegisterClass decorators for entity
-// subclasses (incl. the custom MeetingEntity / MembershipEntity / MinuteEntity).
+// Import entity package to trigger @RegisterClass decorators for C4 entity subclasses.
 import '@mj-biz-apps/committees-entities';
 
 // Generated form components (triggers @RegisterClass for form components).
@@ -21,6 +20,36 @@ export { MeetingHeaderPanel } from './lib/custom/form-panels/meeting-header.pane
 export { MeetingOverviewPanel } from './lib/custom/form-panels/meeting-overview.panel';
 export { MinuteDocumentFormPanel } from './lib/custom/form-panels/minute-document.panel';
 export { ArtifactDocumentFormPanel } from './lib/custom/form-panels/artifact-document.panel';
+
+// Collaboration Space UI drivers, overview cards, and contributed tabs
+export {
+    COMMITTEE_SPACE_TYPE_CODE,
+    TERM_SPACE_TYPE_CODE,
+    CommitteeSpaceUIDriver,
+    TermSpaceUIDriver,
+    LoadCommitteeSpaceUIDrivers,
+} from './lib/drivers/committee-space-ui-driver';
+export { CommitteeCharterCardComponent } from './lib/drivers/cards/committee-charter-card.component';
+export { CommitteeOfficerOpsCardComponent } from './lib/drivers/cards/committee-officer-ops-card.component';
+export { CommitteeOverviewTabComponent } from './lib/drivers/tabs/committee-overview-tab.component';
+export { CommitteeMeetingsTabComponent } from './lib/drivers/tabs/committee-meetings-tab.component';
+export { CommitteeMotionsBallotsTabComponent } from './lib/drivers/tabs/committee-motions-ballots-tab.component';
+export { CommitteeMinutesDocsTabComponent } from './lib/drivers/tabs/committee-minutes-docs-tab.component';
+export { CommitteeWorkTabComponent } from './lib/drivers/tabs/committee-work-tab.component';
+export { CommitteeRosterTermsTabComponent } from './lib/drivers/tabs/committee-roster-terms-tab.component';
+export { CommitteeSpaceDataService } from './lib/services/committee-space-data.service';
+export type {
+    CommitteeSpaceBundle,
+    CommitteeSpaceHeaderSummary,
+    CommitteeTermSummary,
+    CommitteeMembershipSummary,
+    CollaborationSeatSummary,
+    SyncSeatPreviewRow,
+    CommitteeMeetingGovernanceSummary,
+    CommitteeMeetingSummary,
+    CommitteeElectionSummary,
+    CommitteeMotionSummary,
+} from './lib/services/committee-space-data.service';
 
 export * from './lib/module';
 export * from './lib/dashboard/committee-dashboard.component';

@@ -2,10 +2,25 @@ import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject }
 import { RegisterClass } from '@memberjunction/global';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
-import { RunView } from '@memberjunction/core';
+import { Metadata, RunView } from '@memberjunction/core';
 import { MeetingDialogResult } from './meeting-edit-dialog.component';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 import { OpenExternalUrl } from '../shared/open-external-url';
+
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
+interface RawMeetingLinkRow { MeetingID: string; RecordID: string; }
+interface RawCommitteeRow { ID: string; Name: string; }
+interface RawMeetingRow {
+    ID: string;
+    Name: string;
+    StartsAt: string | Date;
+    EndsAt: string | Date | null;
+    Status: string;
+    LocationType: string | null;
+    Location: string | null;
+    VideoJoinURL: string | null;
+}
 
 @RegisterClass(BaseResourceComponent, 'MeetingListComponent')
 @Component({
@@ -21,21 +36,18 @@ export class MeetingListComponent extends BaseResourceComponent implements OnIni
     IsLoading = true;
     ActiveTab: 'upcoming' | 'past' = 'upcoming';
 
-    /** Dialog state */
     ShowEditDialog = false;
     EditingMeetingID: string | null = null;
 
-    /** View state */
     ActiveView: 'list' | 'detail' = 'list';
     DetailMeetingID: string | null = null;
 
-    /** Permission state — staff users see "Schedule Meeting" button */
     IsStaff = false;
 
     private cdr = inject(ChangeDetectorRef);
 
     async ngOnInit(): Promise<void> {
-        this.NotifyLoadStarted();
+        queueMicrotask(() => this.NotifyLoadStarted());
         await Promise.all([
             this.loadMeetings(),
             this.loadPermissions()
@@ -68,7 +80,6 @@ export class MeetingListComponent extends BaseResourceComponent implements OnIni
 
     OnJoinMeeting(event: Event, url: string): void {
         event.stopPropagation();
-        // SECURITY: VideoJoinURL is a user-editable field — only http(s) may open (see OpenExternalUrl).
         OpenExternalUrl(url);
     }
 
@@ -79,8 +90,6 @@ export class MeetingListComponent extends BaseResourceComponent implements OnIni
     }
 
     OnOpenMeeting(meetingID: string, _isPast: boolean): void {
-        // Every meeting opens its detail view — prep (agenda builder) lives there,
-        // and Start meeting launches the Live Meeting overlay from the same page.
         this.DetailMeetingID = meetingID;
         this.ActiveView = 'detail';
         this.cdr.markForCheck();
@@ -89,7 +98,7 @@ export class MeetingListComponent extends BaseResourceComponent implements OnIni
     OnBackToList(): void {
         this.ActiveView = 'list';
         this.DetailMeetingID = null;
-        this.loadMeetings();
+        void this.loadMeetings();
         this.cdr.markForCheck();
     }
 
@@ -108,32 +117,73 @@ export class MeetingListComponent extends BaseResourceComponent implements OnIni
     private async loadMeetings(): Promise<void> {
         const rv = new RunView();
         const now = new Date().toISOString();
+        const committeeEntityId = new Metadata().EntityByName('Committees: Committees')?.ID ?? COMMITTEES_ENTITY_ID;
+
+        const [linksR, committeesR] = await rv.RunViews([
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID = '${committeeEntityId}'`,
+                Fields: ['MeetingID', 'RecordID'],
+                ResultType: 'simple'
+            },
+            {
+                EntityName: 'Committees: Committees',
+                Fields: ['ID', 'Name'],
+                ResultType: 'simple'
+            }
+        ]);
+
+        const links: RawMeetingLinkRow[] = linksR.Success ? (linksR.Results as RawMeetingLinkRow[]) : [];
+        const committeeNameById = new Map<string, string>(
+            (committeesR.Success ? (committeesR.Results as RawCommitteeRow[]) : [])
+                .map(c => [c.ID.toLowerCase(), c.Name])
+        );
+        const committeeByMeetingId = new Map<string, string>();
+        for (const l of links) {
+            const name = committeeNameById.get(l.RecordID.toLowerCase());
+            if (name) committeeByMeetingId.set(l.MeetingID.toLowerCase(), name);
+        }
+
+        const linkedMeetingIds = [...new Set(links.map(l => l.MeetingID).filter(Boolean))];
+        if (linkedMeetingIds.length === 0) {
+            this.UpcomingMeetings = [];
+            this.PastMeetings = [];
+            return;
+        }
+        const idFilter = `ID IN (${linkedMeetingIds.map(id => `'${id}'`).join(',')})`;
 
         const [upcoming, past] = await rv.RunViews([
             {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `StartDateTime >= '${now}' AND Status NOT IN ('Cancelled', 'Completed')`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'EndDateTime', 'Committee', 'Status', 'LocationType', 'Location', 'VideoJoinURL'],
-                OrderBy: 'StartDateTime ASC',
+                EntityName: 'MJ_BizApps_Tasks: Meetings',
+                ExtraFilter: `${idFilter} AND StartsAt >= '${now}' AND Status NOT IN ('Cancelled', 'Completed')`,
+                Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'Status', 'LocationType', 'Location', 'VideoJoinURL'],
+                OrderBy: 'StartsAt ASC',
                 MaxRows: 50,
                 ResultType: 'simple'
             },
             {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `StartDateTime < '${now}' OR Status IN ('Cancelled', 'Completed')`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'EndDateTime', 'Committee', 'Status', 'LocationType', 'Location', 'VideoJoinURL'],
-                OrderBy: 'StartDateTime DESC',
+                EntityName: 'MJ_BizApps_Tasks: Meetings',
+                ExtraFilter: `${idFilter} AND (StartsAt < '${now}' OR Status IN ('Cancelled', 'Completed'))`,
+                Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'Status', 'LocationType', 'Location', 'VideoJoinURL'],
+                OrderBy: 'StartsAt DESC',
                 MaxRows: 50,
                 ResultType: 'simple'
             }
         ]);
 
-        if (upcoming.Success) {
-            this.UpcomingMeetings = upcoming.Results;
-        }
-        if (past.Success) {
-            this.PastMeetings = past.Results;
-        }
+        const mapMeeting = (m: RawMeetingRow): Record<string, unknown> => ({
+            ...m,
+            StartDateTime: m.StartsAt,
+            EndDateTime: m.EndsAt,
+            Committee: committeeByMeetingId.get(m.ID.toLowerCase()) ?? 'Committee',
+        });
+
+        this.UpcomingMeetings = upcoming.Success
+            ? (upcoming.Results as RawMeetingRow[]).map(mapMeeting)
+            : [];
+        this.PastMeetings = past.Success
+            ? (past.Results as RawMeetingRow[]).map(mapMeeting)
+            : [];
     }
 }
 

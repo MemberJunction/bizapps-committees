@@ -73,8 +73,8 @@
             </label>
             <label class="fld">
               <span>Type</span>
-              <select [(ngModel)]="row.ItemType">
-                @for (t of ItemTypes; track t) { <option [value]="t">{{ t }}</option> }
+              <select [(ngModel)]="row.TypeID">
+                @for (t of ItemTypes; track t.ID) { <option [value]="t.ID">{{ t.Name }}</option> }
               </select>
             </label>
             <label class="fld">
@@ -111,8 +111,8 @@
     <div class="add">
       <i class="fa-solid fa-plus"></i>
       <input type="text" [(ngModel)]="NewName" (keyup.enter)="OnAdd()" placeholder="Add an agenda item — type a title and press Enter…" />
-      <select [(ngModel)]="NewType" aria-label="New item type">
-        @for (t of ItemTypes; track t) { <option [value]="t">{{ t }}</option> }
+      <select [(ngModel)]="NewTypeId" aria-label="New item type">
+        @for (t of ItemTypes; track t.ID) { <option [value]="t.ID">{{ t.Name }}</option> }
       </select>
       <button type="button" class="btn sm primary" [disabled]="IsSaving || !NewName.trim()" (click)="OnAdd()">Add</button>
     </div>

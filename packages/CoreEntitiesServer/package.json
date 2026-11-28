@@ -2,7 +2,7 @@
   "name": "@mj-biz-apps/committees-core-entities-server",
   "type": "module",
   "version": "6.3.0-edge.1",
-  "description": "Server-only business logic for the Committees OpenApp — AI-backed bulk import + minutes generation, video-conferencing providers, notification handlers, and upload-proxy middleware. Kept out of the browser-safe committees-core package.",
+  "description": "Server-only business logic for the Committees OpenApp — Collaboration Space drivers, AI-backed bulk import + minutes generation, notification & voting sync handlers, and upload-proxy middleware. Kept out of the browser-safe committees-core package.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "publishConfig": {
@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "tsc && tsc-alias -f",
-    "test": "node --test src/security/__tests__/*.spec.mjs"
+    "test": "vitest run && node --test src/security/__tests__/*.spec.mjs"
   },
   "author": "MemberJunction.com",
   "license": "BUSL-1.1",
@@ -27,7 +27,12 @@
     "@memberjunction/generic-database-provider": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
     "@memberjunction/server": "^6.3.0-edge.1",
-    "@mj-biz-apps/common-entities": "^6.3.0-edge.1"
+    "@mj-biz-apps/collaboration-core": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": "^6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "^6.3.0-edge.1"
   },
   "dependencies": {
     "@mj-biz-apps/committees-core": "6.3.0-edge.1",
@@ -36,8 +41,24 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
+    "@memberjunction/ai-agents": "6.3.0-edge.1",
+    "@memberjunction/ai-core-plus": "6.3.0-edge.1",
+    "@memberjunction/aiengine": "6.3.0-edge.1",
+    "@memberjunction/core": "6.3.0-edge.1",
+    "@memberjunction/core-entities": "6.3.0-edge.1",
+    "@memberjunction/credentials": "6.3.0-edge.1",
+    "@memberjunction/generic-database-provider": "6.3.0-edge.1",
+    "@memberjunction/global": "6.3.0-edge.1",
+    "@memberjunction/server": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-core-entities-server": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "6.3.0-edge.1",
     "@types/express": "^5.0.6",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "1.6.1"
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,7 @@
 import { RunView, UserInfo, LogError } from '@memberjunction/core';
 import { AIEngine } from '@memberjunction/aiengine';
 import { CompletionWithFallback } from './aiModel.js';
+import { chunkArray, extractValidGuids } from '../drivers/committee-driver-helpers.js';
 
 /**
  * AI succession suggestions for People & Terms (UX v2 screen 05).
@@ -31,30 +32,54 @@ export interface SuggestSuccessorsResult {
 interface CandidateEvidence {
     PersonID: string;
     PersonName: string;
-    Roles: string[];              // "Secretary, Technology Standards"
+    Roles: string[];
     AttendanceRate: number | null;
     CommitteeCount: number;
 }
 
 interface MembershipRow {
-    ID: string; TermID: string; PersonID: string; Person: string;
-    Role: string; RoleID: string; Status: string; RenewalIntent: string | null;
+    ID: string;
+    TermID: string;
+    PersonID: string;
+    Person: string;
+    Role: string;
+    RoleID: string;
+    Status: string;
+    RenewalIntent: string | null;
 }
-interface TermRow { ID: string; CommitteeID: string; Committee: string; Status: string; StartDate: string; EndDate: string | null; }
-interface MeetingRow { ID: string; CommitteeID: string; }
-interface AttendanceRow { MeetingID: string; PersonID: string; AttendanceStatus: string; }
+
+interface TermRow {
+    ID: string;
+    ParentID: string | null;
+    Status: string;
+    StartedAt: string | null;
+    PlannedCloseAt: string | null;
+}
+
+interface CommitteeRow {
+    ID: string;
+    Name: string;
+}
+
+interface MeetingRow {
+    ID: string;
+}
+
+interface AttendeeRow {
+    MeetingID: string;
+    PersonID: string | null;
+    AttendanceStatus: string;
+}
 
 const MAX_CANDIDATES = 12;
 const MAX_SUGGESTIONS = 3;
+const MAX_QUERY_ROWS = 500;
 
 export class SuccessionSuggestionService {
     public async GetSuggestions(committeeID: string, contextUser: UserInfo): Promise<SuggestSuccessorsResult> {
         try {
             const evidence = await this.buildEvidence(committeeID, contextUser);
-            if (evidence.openings.length === 0) {
-                return { Success: true, Suggestions: [] };
-            }
-            if (evidence.candidates.length === 0) {
+            if (evidence.openings.length === 0 || evidence.candidates.length === 0) {
                 return { Success: true, Suggestions: [] };
             }
             const prompt = this.buildPrompt(evidence);
@@ -64,7 +89,7 @@ export class SuccessionSuggestionService {
             const suggestions: SuccessorSuggestion[] = [];
             for (const pick of picks.slice(0, MAX_SUGGESTIONS)) {
                 const cand = byID.get((pick.PersonID ?? '').toLowerCase());
-                if (!cand) continue;   // the LLM may only pick from the pool we provided
+                if (!cand) continue; // the LLM may only pick from the pool we provided
                 suggestions.push({
                     PersonID: cand.PersonID,
                     PersonName: cand.PersonName,
@@ -87,21 +112,47 @@ export class SuccessionSuggestionService {
 
     private async buildEvidence(committeeID: string, contextUser: UserInfo) {
         const rv = new RunView();
-        const [termsR, membershipsR, meetingsR] = await rv.RunViews([
-            { EntityName: 'Committees: Terms', Fields: ['ID', 'CommitteeID', 'Committee', 'Status', 'StartDate', 'EndDate'], ResultType: 'simple' },
-            { EntityName: 'Committees: Memberships', ExtraFilter: "Status = 'Active'", Fields: ['ID', 'TermID', 'PersonID', 'Person', 'Role', 'RoleID', 'Status', 'RenewalIntent'], ResultType: 'simple' },
-            { EntityName: 'Committees: Meetings', ExtraFilter: "Status = 'Completed'", Fields: ['ID', 'CommitteeID'], ResultType: 'simple' },
+        const [committeesR, termsR, membershipsR, meetingsR] = await rv.RunViews([
+            {
+                EntityName: 'Committees: Committees',
+                Fields: ['ID', 'Name'],
+                MaxRows: MAX_QUERY_ROWS,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Terms',
+                Fields: ['ID', 'ParentID', 'Status', 'StartedAt', 'PlannedCloseAt'],
+                MaxRows: MAX_QUERY_ROWS,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Memberships',
+                ExtraFilter: "Status = 'Active'",
+                Fields: ['ID', 'TermID', 'PersonID', 'Person', 'Role', 'RoleID', 'Status', 'RenewalIntent'],
+                MaxRows: MAX_QUERY_ROWS,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meetings',
+                ExtraFilter: "Status = 'Completed'",
+                Fields: ['ID'],
+                MaxRows: MAX_QUERY_ROWS,
+                ResultType: 'simple',
+            },
         ], contextUser);
-        const terms = (termsR.Success ? termsR.Results : []) as unknown as TermRow[];
-        const memberships = (membershipsR.Success ? membershipsR.Results : []) as unknown as MembershipRow[];
-        const meetings = (meetingsR.Success ? meetingsR.Results : []) as unknown as MeetingRow[];
 
+        const committees = committeesR.Success ? (committeesR.Results ?? []) as CommitteeRow[] : [];
+        const terms = termsR.Success ? (termsR.Results ?? []) as TermRow[] : [];
+        const memberships = membershipsR.Success ? (membershipsR.Results ?? []) as MembershipRow[] : [];
+        const meetings = meetingsR.Success ? (meetingsR.Results ?? []) as MeetingRow[] : [];
+
+        const committeesByID = new Map(committees.map(c => [c.ID.toLowerCase(), c.Name]));
         const termsByID = new Map(terms.map(t => [t.ID.toLowerCase(), t]));
-        const committeeName = terms.find(t => t.CommitteeID.toLowerCase() === committeeID.toLowerCase())?.Committee ?? 'the committee';
+        const committeeName = committeesByID.get(committeeID.toLowerCase()) ?? 'the committee';
 
-        // Openings: current roster seats where intent = No (plus lapse note).
+        // Openings: current roster seats where intent = No (or empty active roster).
         const isTarget = (m: MembershipRow) =>
-            termsByID.get(m.TermID.toLowerCase())?.CommitteeID.toLowerCase() === committeeID.toLowerCase();
+            (termsByID.get(m.TermID.toLowerCase())?.ParentID ?? '').toLowerCase() === committeeID.toLowerCase();
         const roster = memberships.filter(isTarget);
         const rosterPersonIDs = new Set(roster.map(m => m.PersonID.toLowerCase()));
         const openings = roster
@@ -112,20 +163,30 @@ export class SuccessionSuggestionService {
         }
 
         // Candidate pool: active members of OTHER committees, not already on this one.
-        const attendance = await this.loadAttendance(meetings.map(m => m.ID), contextUser);
-        const rates = this.attendanceRates(attendance);
+        const attendees = await this.loadAttendees(
+            extractValidGuids(meetings.map(m => m.ID)),
+            contextUser
+        );
+        const rates = this.attendanceRates(attendees);
         const byPerson = new Map<string, CandidateEvidence>();
         for (const m of memberships) {
             if (rosterPersonIDs.has(m.PersonID.toLowerCase())) continue;
             const term = termsByID.get(m.TermID.toLowerCase());
-            if (!term) continue;
+            if (!term || !term.ParentID) continue;
+            const parentCommitteeName = committeesByID.get(term.ParentID.toLowerCase()) ?? 'Other Committee';
             const key = m.PersonID.toLowerCase();
             let c = byPerson.get(key);
             if (!c) {
-                c = { PersonID: m.PersonID, PersonName: m.Person, Roles: [], AttendanceRate: rates.get(key) ?? null, CommitteeCount: 0 };
+                c = {
+                    PersonID: m.PersonID,
+                    PersonName: m.Person,
+                    Roles: [],
+                    AttendanceRate: rates.get(key) ?? null,
+                    CommitteeCount: 0,
+                };
                 byPerson.set(key, c);
             }
-            c.Roles.push(`${m.Role}, ${term.Committee}`);
+            c.Roles.push(`${m.Role}, ${parentCommitteeName}`);
         }
         for (const c of byPerson.values()) {
             c.CommitteeCount = new Set(c.Roles.map(r => r.split(', ').slice(1).join(', '))).size;
@@ -138,70 +199,106 @@ export class SuccessionSuggestionService {
         return { committeeName, openings, candidates };
     }
 
-    private async loadAttendance(meetingIDs: string[], contextUser: UserInfo): Promise<AttendanceRow[]> {
+    private async loadAttendees(meetingIDs: string[], contextUser: UserInfo): Promise<AttendeeRow[]> {
         if (meetingIDs.length === 0) return [];
         const rv = new RunView();
-        const result = await rv.RunView({
-            EntityName: 'Committees: Attendances',
-            ExtraFilter: `MeetingID IN (${meetingIDs.map(id => `'${id}'`).join(',')})`,
-            Fields: ['MeetingID', 'PersonID', 'AttendanceStatus'],
-            ResultType: 'simple',
-        }, contextUser);
-        return (result.Success ? result.Results : []) as unknown as AttendanceRow[];
+        const chunks = chunkArray(meetingIDs);
+        const results = await rv.RunViews(
+            chunks.map(chunk => ({
+                EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                ExtraFilter: `MeetingID IN (${chunk.map(id => `'${id}'`).join(',')}) AND PersonID IS NOT NULL`,
+                Fields: ['MeetingID', 'PersonID', 'AttendanceStatus'],
+                MaxRows: MAX_QUERY_ROWS,
+                ResultType: 'simple' as const,
+            })),
+            contextUser
+        );
+
+        const rows: AttendeeRow[] = [];
+        for (const result of results) {
+            if (!result.Success || !result.Results) continue;
+            for (const row of result.Results as AttendeeRow[]) {
+                rows.push(row);
+            }
+        }
+        return rows;
     }
 
-    private attendanceRates(attendance: AttendanceRow[]): Map<string, number> {
+    private attendanceRates(attendees: AttendeeRow[]): Map<string, number> {
         const counts = new Map<string, { present: number; total: number }>();
-        for (const a of attendance) {
+        for (const a of attendees) {
+            if (!a.PersonID) continue;
+            if (a.AttendanceStatus === 'Unknown') continue;
             const key = a.PersonID.toLowerCase();
             const c = counts.get(key) ?? { present: 0, total: 0 };
             c.total++;
-            if (a.AttendanceStatus === 'Present' || a.AttendanceStatus === 'Partial') c.present++;
+            if (a.AttendanceStatus === 'Present' || a.AttendanceStatus === 'Late' || a.AttendanceStatus === 'LeftEarly') {
+                c.present++;
+            }
             counts.set(key, c);
         }
         const rates = new Map<string, number>();
-        for (const [k, c] of counts) if (c.total > 0) rates.set(k, c.present / c.total);
+        for (const [k, c] of counts) {
+            if (c.total > 0) rates.set(k, Math.round((c.present / c.total) * 100));
+        }
         return rates;
     }
 
-    // ── Prompt + parsing ────────────────────────────────────────
+    // ── AI fit assessment ───────────────────────────────────────
 
-    private buildPrompt(evidence: { committeeName: string; openings: string[]; candidates: CandidateEvidence[] }): string {
-        const candidateLines = evidence.candidates.map(c =>
-            `- PersonID: ${c.PersonID} | ${c.PersonName} | roles: ${c.Roles.join('; ')} | ` +
-            `attendance: ${c.AttendanceRate != null ? Math.round(c.AttendanceRate * 100) + '%' : 'no data'} | ` +
-            `committees served: ${c.CommitteeCount}`).join('\n');
+    private buildPrompt(ev: { committeeName: string; openings: string[]; candidates: CandidateEvidence[] }): string {
+        const candidateLines = ev.candidates.map(c =>
+            `- PersonID="${c.PersonID}" | ${c.PersonName} | Roles: ${c.Roles.join('; ')} | Attendance: ${c.AttendanceRate != null ? c.AttendanceRate + '%' : 'no completed meetings'} | Committees: ${c.CommitteeCount}`
+        ).join('\n');
 
-        return `You are a governance advisor helping fill upcoming committee vacancies.
+        return `You are advising a board governance chair on succession for "${ev.committeeName}".
 
-## COMMITTEE
-${evidence.committeeName}
+Openings:
+${ev.openings.map(o => `- ${o}`).join('\n')}
 
-## OPENINGS
-${evidence.openings.map(o => `- ${o}`).join('\n')}
-
-## CANDIDATE POOL (the ONLY people you may suggest — facts are authoritative)
+Candidate pool (people active on other committees; statistics are verified):
 ${candidateLines}
 
-## TASK
-Suggest up to ${MAX_SUGGESTIONS} candidates from the pool above for the openings. Base your reasoning ONLY on
-the facts provided (roles, attendance, breadth of service) — do not invent qualifications.
+Pick up to ${MAX_SUGGESTIONS} strongest candidates from the list above. Do NOT invent candidates, metrics, or numbers not present in the evidence above. Return ONLY a JSON array of objects with exact fields:
+[
+  {
+    "PersonID": "<must match a PersonID above>",
+    "Fit": "<short label, e.g. High Governance Fit>",
+    "Rationale": "<1-2 concise sentences citing verified evidence above>"
+  }
+]`;
+    }
 
-Respond with ONLY a JSON array, no prose:
-[{"PersonID": "<exact PersonID from the pool>", "Fit": "<seat/track, e.g. 'Board — Member track'>", "Rationale": "<1-2 sentences citing the provided facts>"}]`;
+    private parsePicks(raw: string): Array<{ PersonID?: string; Fit?: string; Rationale?: string }> {
+        const cleaned = raw.trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        try {
+            const parsed: unknown = JSON.parse(cleaned);
+            if (Array.isArray(parsed)) {
+                return parsed.filter((item): item is { PersonID?: string; Fit?: string; Rationale?: string } =>
+                    typeof item === 'object' && item !== null
+                );
+            }
+        } catch {
+            const start = cleaned.indexOf('[');
+            const end = cleaned.lastIndexOf(']');
+            if (start >= 0 && end > start) {
+                try {
+                    const sliced: unknown = JSON.parse(cleaned.slice(start, end + 1));
+                    if (Array.isArray(sliced)) {
+                        return sliced.filter((item): item is { PersonID?: string; Fit?: string; Rationale?: string } =>
+                            typeof item === 'object' && item !== null
+                        );
+                    }
+                } catch {
+                    // Fallback to empty array
+                }
+            }
+        }
+        return [];
     }
 
     private async callAI(prompt: string, contextUser: UserInfo): Promise<string> {
         await AIEngine.Instance.Config(false, contextUser);
         return CompletionWithFallback(prompt, contextUser);
-    }
-
-    private parsePicks(raw: string): Array<{ PersonID?: string; Fit?: string; Rationale?: string }> {
-        const start = raw.indexOf('[');
-        const end = raw.lastIndexOf(']');
-        if (start === -1 || end === -1 || end <= start) throw new Error('AI response did not contain a JSON array');
-        const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
-        if (!Array.isArray(parsed)) throw new Error('AI response was not a JSON array');
-        return parsed as Array<{ PersonID?: string; Fit?: string; Rationale?: string }>;
     }
 }

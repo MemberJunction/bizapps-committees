@@ -52,7 +52,7 @@ describe('CommitteePermissionHelper', () => {
                 return { Success: true, Results: [{ RoleID: 'role-chair', TermID: 'term-1' }] } as Awaited<ReturnType<RunView['RunView']>>;
             }
             if (params.EntityName === 'Committees: Terms') {
-                return { Success: true, Results: [{ ID: 'term-1', CommitteeID: 'comm-1' }] } as Awaited<ReturnType<RunView['RunView']>>;
+                return { Success: true, Results: [{ ID: 'term-1', ParentID: 'comm-1' }] } as Awaited<ReturnType<RunView['RunView']>>;
             }
             throw new Error(`Unexpected RunView entity: ${params.EntityName}`);
         });

@@ -54,18 +54,52 @@ export interface RenewalContext {
     Roles: RoleRow[];
 }
 
+interface RawTermRenewalRow {
+    ID: string;
+    ParentID: string;
+    Parent?: string | null;
+    Name: string;
+    StartedAt: string | Date | null;
+    PlannedCloseAt: string | Date | null;
+    ClosedAt: string | Date | null;
+}
+
 export class TermRenewalService {
     /** Loads terms/memberships/roles and assembles the wizard's opening state. */
     public async GetRenewalContext(committeeID: string, contextUser?: UserInfo, now: Date = new Date()): Promise<RenewalContext> {
         await CommitteesLookupEngine.Instance.Config(false, contextUser);
         const rv = new RunView();
-        const termsR = await rv.RunView({
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `CommitteeID = '${committeeID}'`,
-            Fields: ['ID', 'CommitteeID', 'Committee', 'Name', 'StartDate', 'EndDate', 'Status'],
-            ResultType: 'simple',
-        }, contextUser);
-        const terms = (termsR.Success ? termsR.Results : []) as unknown as TermRow[];
+        const [termsR, committeeR] = await rv.RunViews([
+            {
+                EntityName: 'Committees: Terms',
+                ExtraFilter: `ParentID = '${committeeID}'`,
+                Fields: ['ID', 'ParentID', 'Name', 'StartedAt', 'PlannedCloseAt', 'ClosedAt'],
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Committees',
+                ExtraFilter: `ID = '${committeeID}'`,
+                Fields: ['ID', 'Name'],
+                ResultType: 'simple',
+            },
+        ], contextUser);
+        const committeeResults = committeeR?.Success ? (committeeR.Results as Array<{ Name: string }>) : [];
+        const committeeName = committeeResults[0]?.Name ?? '';
+        const rawTerms: RawTermRenewalRow[] = termsR.Success ? (termsR.Results as RawTermRenewalRow[]) : [];
+        const terms: TermRow[] = rawTerms.map(t => {
+            const start = t.StartedAt ?? now;
+            const end = t.ClosedAt ?? t.PlannedCloseAt ?? null;
+            const status = t.ClosedAt ? 'Completed' : (new Date(start) > now ? 'Upcoming' : 'Active');
+            return {
+                ID: t.ID,
+                CommitteeID: t.ParentID,
+                Committee: t.Parent ?? committeeName,
+                Name: t.Name,
+                StartDate: start,
+                EndDate: end,
+                Status: status,
+            };
+        });
         // Roles come from the process-wide lookup engine — no per-call query.
         const roles: RoleRow[] = [...CommitteesLookupEngine.Instance.Roles]
             .sort((a, b) => (a.Sequence ?? 0) - (b.Sequence ?? 0))
@@ -76,7 +110,7 @@ export class TermRenewalService {
 
         return {
             CommitteeID: committeeID,
-            CommitteeName: terms[0]?.Committee ?? '',
+            CommitteeName: committeeName || (terms[0]?.Committee ?? ''),
             PreviousTerm: previous,
             ExistingTermNames: terms.map(t => t.Name),
             PreviousTermStillActive: previous != null && TermRenewalService.spansNow(previous, now),
@@ -88,14 +122,14 @@ export class TermRenewalService {
 
     private async loadCarryRows(termID: string, contextUser?: UserInfo): Promise<MembershipRow[]> {
         const rv = new RunView();
-        const result = await rv.RunView({
+        const result = await rv.RunView<MembershipRow>({
             EntityName: 'Committees: Memberships',
             ExtraFilter: `TermID = '${termID}' AND Status IN ('Active', 'Ended', 'Suspended')`,
             Fields: ['ID', 'TermID', 'PersonID', 'Person', 'RoleID', 'Role', 'Status', 'RenewalIntent'],
             OrderBy: 'Person ASC',
             ResultType: 'simple',
         }, contextUser);
-        return (result.Success ? result.Results : []) as unknown as MembershipRow[];
+        return result.Success ? result.Results : [];
     }
 
     // ── Pure planning math ──────────────────────────────────────

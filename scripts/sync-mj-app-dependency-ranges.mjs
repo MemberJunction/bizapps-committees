@@ -21,6 +21,7 @@ const TARGET = 'mj-app.json';
 const UPSTREAMS = [
   { app: 'mj-bizapps-tasks', source: 'packages/Angular/package.json', dep: '@mj-biz-apps/tasks-entities' },
   { app: 'mj-bizapps-common', source: 'packages/Core/package.json', dep: '@mj-biz-apps/common-entities' },
+  { app: 'mj-bizapps-collaboration', source: 'packages/Entities/package.json', dep: '@mj-biz-apps/collaboration-entities' },
 ];
 
 const escape = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,24 +43,28 @@ for (const { app, source, dep } of UPSTREAMS) {
   }
   const next = `>=${min} <${major + 1}.0.0`;
 
-  // Array-form dependencies: select the entry by name, never by object key.
-  const entry = manifest.dependencies?.find((d) => d.name === app);
+  const entry = Array.isArray(manifest.dependencies)
+    ? manifest.dependencies.find((d) => d.name === app)
+    : manifest.dependencies?.[app];
   if (!entry) {
     console.error(`✗ ${TARGET} has no dependency named "${app}"`);
     process.exit(1);
   }
-  if (entry.versionRange === next) {
+  const currentRange = typeof entry === 'string' ? entry : (entry.version ?? entry.versionRange);
+  if (currentRange === next) {
     console.log(`✓ ${TARGET} ${app} already "${next}"`);
     continue;
   }
-  // Targeted rewrite inside that entry, so formatting and key order survive.
-  const pattern = new RegExp(`("name"\\s*:\\s*"${escape(app)}"[^}]*?"versionRange"\\s*:\\s*)"${escape(entry.versionRange)}"`);
+  const rangeKey = entry.version !== undefined ? 'version' : 'versionRange';
+  const pattern = Array.isArray(manifest.dependencies)
+    ? new RegExp(`("name"\\s*:\\s*"${escape(app)}"[^}]*?"${rangeKey}"\\s*:\\s*)"${escape(currentRange)}"`)
+    : new RegExp(`("${escape(app)}"\\s*:\\s*\\{[^}]*?"${rangeKey}"\\s*:\\s*)"${escape(currentRange)}"`);
   if (!pattern.test(raw)) {
-    console.error(`✗ could not locate ${app}'s "versionRange": "${entry.versionRange}" in ${TARGET}`);
+    console.error(`✗ could not locate ${app}'s "${rangeKey}": "${currentRange}" in ${TARGET}`);
     process.exit(1);
   }
   raw = raw.replace(pattern, `$1"${next}"`);
-  console.log(`✓ ${TARGET} ${app} "${entry.versionRange}" -> "${next}"`);
+  console.log(`✓ ${TARGET} ${app} "${currentRange}" -> "${next}"`);
 }
 
 writeFileSync(TARGET, raw);

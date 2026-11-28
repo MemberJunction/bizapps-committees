@@ -13,18 +13,24 @@
   },
   "repository": "https://github.com/MemberJunction/bizapps-committees",
   "mjVersionRange": ">=6.3.0-edge.1 <7.0.0",
-  "dependencies": [
-    {
-      "name": "mj-bizapps-common",
-      "repository": "https://github.com/MemberJunction/bizapps-common",
-      "versionRange": ">=5.34.0 <7.0.0"
+  "dependencies": {
+    "mj-bizapps-common": {
+      "version": ">=6.3.0-edge.1 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-common"
     },
-    {
-      "name": "mj-bizapps-tasks",
-      "repository": "https://github.com/MemberJunction/bizapps-tasks",
-      "versionRange": ">=1.2.3 <7.0.0"
+    "mj-bizapps-tasks": {
+      "version": ">=6.3.0-edge.1 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-tasks"
+    },
+    "mj-bizapps-collaboration": {
+      "version": ">=6.3.0-edge.1 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-collaboration"
+    },
+    "mj-bizapps-voting": {
+      "version": ">=6.3.0-edge.1 <7.0.0",
+      "repository": "https://github.com/MemberJunction/bizapps-voting"
     }
-  ],
+  },
   "schema": {
     "name": "__mj_BizAppsCommittees",
     "createIfNotExists": true

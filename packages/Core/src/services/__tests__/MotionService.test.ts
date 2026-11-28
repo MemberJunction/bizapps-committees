@@ -221,7 +221,7 @@ describe('MotionService.LaunchMotionVote & SyncMotionResultsFromVoting', () => {
         } = {
             CurrentUser: { ID: 'user-1' } as UserInfo,
             EntityByName: () => ({ GetUserPermisions: () => ({ CanRead: true }) }) as ReturnType<IMetadataProvider['EntityByName']>,
-            GetEntityObject: async <T>() => motionEntity as unknown as T,
+            GetEntityObject: (async () => motionEntity) as NonNullable<IMetadataProvider['GetEntityObject']>,
             RunView: async (p: { EntityName: string }) => {
                 if (p.EntityName === 'Committees: Terms') {
                     return { Success: true, Results: [{ ID: TERM_ID, StartedAt: '2026-01-01' }] };

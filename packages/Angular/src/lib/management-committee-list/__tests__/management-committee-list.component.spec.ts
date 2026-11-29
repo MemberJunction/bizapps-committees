@@ -156,11 +156,23 @@ describe('ManagementCommitteeList UI Primitives Adoption', () => {
         expect(ComputeCardProps({ Interactive: true, Selected: false }).AriaRole).toBe('button');
         expect(ComputeBadgeProps({ Tone: component.StatusTone('Active'), Dot: true, Pill: true }).HasDot).toBe(true);
 
-        // Navigation interactions
+        // Navigation & inline expand interactions
         component.OnCreateCommittee();
         expect(mockNav.OpenNewEntityRecord).toHaveBeenCalledWith('Committees: Committees');
         component.OnEditCommittee('c-1');
+        expect(mockNav.OpenEntityRecord).toHaveBeenCalledTimes(1);
+
+        expect(component.ExpandedCommitteeID).toBeNull();
+        const markForCheckCallsBefore = mockCdr.markForCheck.mock.calls.length;
         component.OnToggleExpand('c-1');
-        expect(mockNav.OpenEntityRecord).toHaveBeenCalledTimes(2);
+        expect(component.ExpandedCommitteeID).toBe('c-1');
+        expect(mockNav.OpenEntityRecord).toHaveBeenCalledTimes(1);
+        expect(mockCdr.markForCheck.mock.calls.length).toBeGreaterThan(markForCheckCallsBefore);
+
+        component.OnToggleExpand('c-2');
+        expect(component.ExpandedCommitteeID).toBe('c-2');
+
+        component.OnToggleExpand('c-2');
+        expect(component.ExpandedCommitteeID).toBeNull();
     });
 });

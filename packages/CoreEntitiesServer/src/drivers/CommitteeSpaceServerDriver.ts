@@ -78,6 +78,9 @@ interface MeetingGovernanceRow {
     HasExecutiveSession: boolean;
 }
 
+/** Per-committee serialization tail so concurrent SyncCommitteeSeats callers never collide on UQ_SpaceMember_Space_User. */
+const activeSyncByCommittee = new Map<string, Promise<SyncSeatsResult>>();
+
 /** Rank for deduplicating multiple active memberships per person: Owner (3) > Admin (2) > Member (1). */
 function rolePrivilegeRank(roleTypeName: string): number {
     const normalized = roleTypeName.toLowerCase();
@@ -431,6 +434,25 @@ export class CommitteeSpaceServerDriver extends BaseSpaceTypeServerDriver {
             return { added: 0, updated: 0, removed: 0, invited: 0, errors: ['Invalid committee ID'] };
         }
 
+        const lockKey = committeeId.toLowerCase();
+        const prior = activeSyncByCommittee.get(lockKey) ?? Promise.resolve(undefined);
+        const run = prior
+            .catch(() => undefined)
+            .then(() => this.syncCommitteeSeatsSerialized(committeeId, actingUser, provider));
+        const tracked = run.finally(() => {
+            if (activeSyncByCommittee.get(lockKey) === tracked) {
+                activeSyncByCommittee.delete(lockKey);
+            }
+        });
+        activeSyncByCommittee.set(lockKey, tracked);
+        return tracked;
+    }
+
+    private async syncCommitteeSeatsSerialized(
+        committeeId: string,
+        actingUser: UserInfo,
+        provider: IMetadataProvider
+    ): Promise<SyncSeatsResult> {
         const space = await provider.GetEntityObject<mjBizAppsCollaborationSpaceEntity>(
             'MJ_BizApps_Collaboration: Spaces',
             actingUser

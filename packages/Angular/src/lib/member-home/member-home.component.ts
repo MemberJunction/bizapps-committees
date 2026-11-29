@@ -176,7 +176,7 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
     private async loadEverything(personID: string): Promise<void> {
         await CommitteesLookupEngine.Instance.Config();
         const rv = new RunView();
-        const [membershipsR, termsR] = await rv.RunViews([
+        const [membershipsR, termsR, committeesR] = await rv.RunViews([
             {
                 EntityName: 'Committees: Memberships',
                 ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`,
@@ -188,13 +188,22 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
                 Fields: ['ID', 'ParentID', 'Parent', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status'],
                 ResultType: 'simple',
             },
+            {
+                EntityName: 'Committees: Committees',
+                Fields: ['ID', 'Name'],
+                ResultType: 'simple',
+            },
         ]);
         const memberships: MembershipRow[] = membershipsR.Success ? (membershipsR.Results as MembershipRow[]) : [];
         const terms: TermRow[] = termsR.Success ? (termsR.Results as TermRow[]) : [];
+        const committeeRows: Array<{ ID: string; Name: string }> = committeesR.Success
+            ? (committeesR.Results as Array<{ ID: string; Name: string }>)
+            : [];
+        const rawCommitteeNames = new Map(committeeRows.map(c => [c.ID.toLowerCase(), c.Name]));
         const roles: RoleRow[] = CommitteesLookupEngine.Instance.Roles.map(r => ({ ID: r.ID, IsVotingRole: r.IsVotingRole }));
 
         const now = new Date();
-        this.Committees = this.buildCommitteeCards(memberships, terms, roles, now);
+        this.Committees = this.buildCommitteeCards(memberships, terms, roles, rawCommitteeNames, now);
 
         const committeeIDs = [...new Set(this.Committees.map(c => `'${c.CommitteeID}'`))];
         if (committeeIDs.length === 0) return;
@@ -305,7 +314,13 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
         }));
     }
 
-    private buildCommitteeCards(memberships: MembershipRow[], terms: TermRow[], roles: RoleRow[], now: Date): MyCommittee[] {
+    private buildCommitteeCards(
+        memberships: MembershipRow[],
+        terms: TermRow[],
+        roles: RoleRow[],
+        committeeNameById: Map<string, string>,
+        now: Date,
+    ): MyCommittee[] {
         const termsByID = new Map(terms.map(t => [t.ID.toLowerCase(), t]));
         const votingRoles = new Set(roles.filter(r => r.IsVotingRole).map(r => r.ID.toLowerCase()));
         return memberships
@@ -315,10 +330,11 @@ export class MemberHomeComponent extends BaseResourceComponent implements OnInit
                 const endRaw = term.ClosedAt ?? term.PlannedCloseAt;
                 const end = endRaw ? new Date(endRaw) : null;
                 const daysLeft = end ? Math.ceil((end.getTime() - now.getTime()) / 86_400_000) : null;
+                const resolvedName = committeeNameById.get(term.ParentID.toLowerCase()) || term.Parent || 'Committee';
                 return {
                     MembershipID: m.ID,
                     CommitteeID: term.ParentID,
-                    CommitteeName: term.Parent,
+                    CommitteeName: resolvedName,
                     RoleName: m.Role,
                     IsVoting: votingRoles.has(m.RoleID.toLowerCase()),
                     TermEnd: end,

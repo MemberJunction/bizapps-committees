@@ -11,6 +11,7 @@
 import {
     BaseEntity,
     BaseEntityEvent,
+    DatabaseProviderBase,
     type IMetadataProvider,
     LogError,
     LogStatus,
@@ -86,35 +87,62 @@ export function InitCommitteeNotificationHandler(): void {
     LogStatus('[Committees] Notification & governance handler initialized');
 }
 
+/** Per-committee serialization tail so burst Membership/Term saves never race on SpaceMember inserts. */
+const committeeSeatSyncQueue = new Map<string, Promise<void>>();
+
+function enqueueCommitteeSeatSync(committeeId: string, fn: () => Promise<void>): Promise<void> {
+    const key = committeeId.toLowerCase();
+    const prev = committeeSeatSyncQueue.get(key) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    const tracked = next.finally(() => {
+        if (committeeSeatSyncQueue.get(key) === tracked) {
+            committeeSeatSyncQueue.delete(key);
+        }
+    });
+    committeeSeatSyncQueue.set(key, tracked);
+    return tracked;
+}
+
+function schedulePostCommit(entity: BaseEntity, label: string, task: () => Promise<void>): void {
+    const md = resolveMetadataProvider(entity);
+    const wrapped = (): Promise<void> => task().catch(logHandlerError(label));
+    if (md instanceof DatabaseProviderBase && typeof md.RunAfterCommit === 'function') {
+        md.RunAfterCommit(wrapped, `Committees:${label}`);
+        return;
+    }
+    void wrapped();
+}
+
 function handleEntityEvent(event: BaseEntityEvent): void {
     if (!event.baseEntity) {
         return;
     }
-    const entityName = event.baseEntity.EntityInfo.Name;
+    const entity = event.baseEntity;
+    const entityName = entity.EntityInfo.Name;
 
     if (event.type === 'save') {
         switch (entityName) {
             case MEETING_LINKS_ENTITY:
-                handleMeetingLinkSave(event).catch(logHandlerError('MeetingLinkSave'));
+                schedulePostCommit(entity, 'MeetingLinkSave', () => handleMeetingLinkSave(event));
                 break;
             case COMMENTS_ENTITY:
-                handleCommentSave(event).catch(logHandlerError('CommentSave'));
+                schedulePostCommit(entity, 'CommentSave', () => handleCommentSave(event));
                 break;
             case MEMBERSHIPS_ENTITY:
-                handleMembershipChanged(event).catch(logHandlerError('MembershipSeatSync'));
+                schedulePostCommit(entity, 'MembershipSeatSync', () => handleMembershipChanged(event));
                 break;
             case TERMS_ENTITY:
-                handleTermSave(event).catch(logHandlerError('TermSeatSync'));
+                schedulePostCommit(entity, 'TermSeatSync', () => handleTermSave(event));
                 break;
             case ELECTIONS_ENTITY:
-                handleVotingElectionSave(event).catch(logHandlerError('VotingElectionSync'));
+                schedulePostCommit(entity, 'VotingElectionSync', () => handleVotingElectionSave(event));
                 break;
         }
         return;
     }
 
     if (event.type === 'delete' && entityName === MEMBERSHIPS_ENTITY) {
-        handleMembershipChanged(event).catch(logHandlerError('MembershipDeleteSeatSync'));
+        schedulePostCommit(entity, 'MembershipDeleteSeatSync', () => handleMembershipChanged(event));
     }
 }
 
@@ -212,10 +240,12 @@ async function handleMembershipChanged(event: BaseEntityEvent): Promise<void> {
     }
 
     const driver = resolveCommitteeDriver();
-    const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
-    if (syncRes.errors.length > 0) {
-        LogError(`[Committees] Seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
-    }
+    await enqueueCommitteeSeatSync(committeeId, async () => {
+        const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
+        if (syncRes.errors.length > 0) {
+            LogError(`[Committees] Seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
+        }
+    });
 }
 
 async function handleTermSave(event: BaseEntityEvent): Promise<void> {
@@ -228,10 +258,12 @@ async function handleTermSave(event: BaseEntityEvent): Promise<void> {
 
     const md = resolveMetadataProvider(term);
     const driver = resolveCommitteeDriver();
-    const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
-    if (syncRes.errors.length > 0) {
-        LogError(`[Committees] Term-save seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
-    }
+    await enqueueCommitteeSeatSync(committeeId, async () => {
+        const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
+        if (syncRes.errors.length > 0) {
+            LogError(`[Committees] Term-save seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
+        }
+    });
 }
 
 function resolveCommitteeDriver(): CommitteeSpaceServerDriver {

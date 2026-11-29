@@ -12,8 +12,8 @@
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import sql from 'mssql';
 import { loadEnvFrom } from './load-env.mjs';
 
 if (!process.env.DB_DATABASE && !process.env.PG_DATABASE) {
@@ -81,6 +81,8 @@ async function bootstrapProvider() {
         };
     }
 
+    const rootReq = createRequire(import.meta.url);
+    const sql = createRequire(rootReq.resolve('@memberjunction/sqlserver-dataprovider'))('mssql');
     const { DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD } = process.env;
     const pool = await new sql.ConnectionPool({
         server: DB_HOST ?? 'localhost',

@@ -377,6 +377,17 @@ Use this three-category rubric when modeling textual content in `bizapps-committ
 
 ---
 
+## Showcase Seeding, Live Integration Tests & README Screenshots
+
+- **More Cheese (ICF) Showcase Seed**: `pnpm run seed:showcase` (`scripts/seed-more-cheese-committees.mjs`) — idempotently populates the International Cheese Federation governance world (8 committees, nested subcommittee, 11 terms, 10 meetings + `MeetingGovernance`, 8 motions + 3 live `mj-bizapps-voting` elections, 7 dual-band `MJ Docs`, 20 ICF personas including 3 multi-persona RLS accounts).
+- **Live Full-Stack Integration Suite**: `pnpm run test:integration:live` (`test-harnesses/integration-live.mjs`) — executes live DB + live GraphQL wire RLS + live-LLM Chief of Staff skill verification against an isolated `MJAPI` instance.
+- **Automated README Screenshot Refresh**: `pnpm run screenshots:refresh` (`scripts/capture-readme-screenshots.mjs`) — drives `playwright-cli` at `1440×900` (`@2x` HiDPI), asserts `0` console errors, optimizes PNGs under `500 KB`, and refreshes `docs/images/readme/01..08.png`.
+- **Reusable Skill & Playbook**:
+  - Skill: [`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md) (also mirrored in [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md))
+  - Playbook: [`docs/README_SCREENSHOTS_PLAYBOOK.md`](docs/README_SCREENSHOTS_PLAYBOOK.md)
+
+---
+
 ## GitHub Repository
 - Repository: https://github.com/MemberJunction/bizapps-committees
 - Default branch: `next`

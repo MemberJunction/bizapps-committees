@@ -5,6 +5,7 @@ The **BizApps Committees** Open App (v6.3 C4 architecture) is installed in this 
 ## 1. Access Control, Ballot Secrecy & Data Reading Rules
 
 - **Always query through `RunView` (or typed entity reads) under the caller's `contextUser`. Never execute raw SQL.**
+- **Fast read path for Chief of Staff briefings:** Invoke the **`Get Records`** tool (bound to this skill) directly with `EntityName`, `ExtraFilter`, and `OrderBy` against `Committees: Committees`, `Committees: Motions`, `Committees: Meeting Governances`, `Committees: Terms`, `Committees: Memberships`, `MJ_BizApps_Tasks: Meetings`, and `MJ_BizApps_Voting: Elections` to answer governance questions immediately without delegating to SQL query builders or pausing for confirmation.
 - **Collaboration Space & Data Reach RLS:**
   - `Committees: Committees` and `Committees: Terms` are IsA subtypes of `MJ_BizApps_Collaboration: Spaces` and inherit `Collaboration: Visible Spaces` row-level security.
   - `Committees: Memberships`, `Committees: Motions`, `Committees: Minutes`, `Committees: Artifacts`, `Committees: Comments`, and `Committees: Meeting Governances` enforce `Collaboration: Data Reach - Committees: *` RLS filters backed by `[__mj_BizAppsCollaboration].[fnCollaborationAccess]` and `[__mj_BizAppsCollaboration].[fnCollaborationMeetingAccess]`.

@@ -209,7 +209,7 @@ type MotionFilterKey = 'all' | 'open-ballots' | 'adopted' | 'failed';
                                                 <span>Roll Call</span>
                                             </button>
                                         }
-                                        @if (CanManage && !m.VotingElectionID) {
+                                        @if (CanManage && !m.VotingElectionID && (m.Result === 'Pending' || m.Result === 'Tabled')) {
                                             <button
                                                 type="button"
                                                 class="cc-btn cc-btn-primary"
@@ -832,27 +832,42 @@ export class CommitteeMotionsBallotsTabComponent extends BaseSpaceTab implements
         return Boolean(this.Bundle?.canManageGovernance || this.CanSeeTeamSide || this.ViewerBand === 'Team');
     }
 
+    private isAdoptedResult(result: string | null | undefined): boolean {
+        const normalized = (result ?? '').trim().toLowerCase();
+        return normalized === 'passed' || normalized === 'adopted';
+    }
+
     public get adoptedCount(): number {
-        return (this.Bundle?.motions ?? []).filter((m) => m.Result === 'Adopted').length;
+        return (this.Bundle?.motions ?? []).filter((m) => this.isAdoptedResult(m.Result)).length;
     }
 
     public get failedOrPendingCount(): number {
-        return (this.Bundle?.motions ?? []).filter((m) => m.Result !== 'Adopted').length;
+        return (this.Bundle?.motions ?? []).filter((m) => !this.isAdoptedResult(m.Result)).length;
     }
 
     public get FilteredMotions(): readonly CommitteeMotionSummary[] {
         const motions = this.Bundle?.motions ?? [];
         const needle = this.SearchText.trim().toLowerCase();
-        return motions.filter((m) => {
-            if (this.Filter === 'open-ballots' && m.Election?.Status !== 'Open') return false;
-            if (this.Filter === 'adopted' && m.Result !== 'Adopted') return false;
-            if (this.Filter === 'failed' && m.Result === 'Adopted') return false;
-            if (needle) {
-                const hay = `${m.Name} ${m.Description ?? ''} ${m.Result}`.toLowerCase();
-                if (!hay.includes(needle)) return false;
-            }
-            return true;
-        });
+        return [...motions]
+            .filter((m) => {
+                if (this.Filter === 'open-ballots' && m.Election?.Status !== 'Open') return false;
+                if (this.Filter === 'adopted' && !this.isAdoptedResult(m.Result)) return false;
+                if (this.Filter === 'failed' && this.isAdoptedResult(m.Result)) return false;
+                if (needle) {
+                    const hay = `${m.Name} ${m.Description ?? ''} ${m.Result}`.toLowerCase();
+                    if (!hay.includes(needle)) return false;
+                }
+                return true;
+            })
+            .sort((a, b) => {
+                const rank = (x: CommitteeMotionSummary): number => {
+                    if (x.Election?.Status === 'Open') return 0;
+                    if (x.Result === 'Pending') return 1;
+                    if (this.isAdoptedResult(x.Result)) return 2;
+                    return 3;
+                };
+                return rank(a) - rank(b);
+            });
     }
 
     public SetFilter(key: MotionFilterKey): void {

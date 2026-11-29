@@ -215,21 +215,6 @@ function buildCommitteeHeaderActions(
         );
     }
 
-    if (spaceId) {
-        actions.push({
-            key: 'refresh-governance-bundle',
-            label: 'Refresh Governance',
-            icon: 'fa-solid fa-rotate',
-            sortKey: 25,
-            action: async () => {
-                const svc = getActiveCommitteeSpaceDataService();
-                if (svc) {
-                    await svc.LoadSpaceBundle(spaceId, spaceType, true);
-                }
-            },
-        });
-    }
-
     if (IsInternalCommandCenterRole(ctx.viewer)) {
         actions.push({
             key: 'open-command-center',

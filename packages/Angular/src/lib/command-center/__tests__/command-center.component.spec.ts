@@ -329,7 +329,9 @@ describe('CommandCenter UI Primitives Adoption', () => {
         expect(mockNav.OpenEntityRecord).toHaveBeenCalledTimes(1);
 
         // Search filter matches ChairName
-        component.OnSearchInput({ target: { value: 'brie' } } as unknown as Event);
+        const searchEvent = new Event('input');
+        Object.defineProperty(searchEvent, 'target', { value: { value: 'brie' } });
+        component.OnSearchInput(searchEvent);
         expect(component.FilteredRows).toHaveLength(1);
         expect(component.FilteredRows[0].Name).toBe('Standards Board');
 

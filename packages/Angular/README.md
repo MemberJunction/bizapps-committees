@@ -6,8 +6,19 @@ Angular UI components, entity forms, custom form panels, Collaboration Space UI 
 
 Following the BizApps bounded peer-dependency standard:
 
-- `peerDependencies`: `"^6.3.0-edge.1"` for MemberJunction libraries (`@memberjunction/ng-artifacts`, `@memberjunction/ng-ui-components`, `@memberjunction/ng-base-types`, etc.) and sibling OpenApp UI/entity packages (`@mj-biz-apps/collaboration-core`, `collaboration-engine-base`, `collaboration-entities`, `collaboration-ng`, `collaboration-ng-widgets`, `tasks-ng`, `tasks-ng-widgets`, `voting-engine-base`, `voting-entities`, `voting-ng`, `voting-ng-widgets`).
+- `peerDependencies`: `"^6.3.0-edge.1"` for MemberJunction libraries (`@memberjunction/ng-artifacts`, `@memberjunction/ng-dashboard-viewer`, `@memberjunction/ng-ui-components`, `@memberjunction/ng-base-types`, `@memberjunction/ui-primitives-core`, etc.) and sibling OpenApp UI/entity packages (`@mj-biz-apps/collaboration-core`, `collaboration-engine-base`, `collaboration-entities`, `collaboration-ng`, `collaboration-ng-widgets`, `tasks-ng`, `tasks-ng-widgets`, `voting-engine-base`, `voting-entities`, `voting-ng`, `voting-ng-widgets`).
 - `devDependencies`: pinned `"6.3.0-edge.1"` to anchor local `ngc` builds and Vitest runs; never shipped in `dependencies`.
+
+## MJ UI Primitives Adoption (`@memberjunction/ui-primitives-core/angular`)
+
+Governance workspaces compose standalone One Contract UI primitives directly inside `CommitteesModule` (zero proxy wrappers, semantic `--mj-*` tokens only):
+
+- **Command Center (`CommandCenterComponent`, `CommandCenterStatsComponent`, `HealthGridComponent`, `WeekRailComponent`, `AttentionRailComponent`)**:
+  - Uses `<mj-stat-tile>` for the 4 portfolio KPI tiles, `<mj-surface>` (`[mjSurfaceHeader]`/`[mjSurfaceBody]`/`[mjSurfaceFooter]`) for the governance health table surface, `<mj-card>` (`[mjCardHeader]`/`[mjCardBody]`) for rail and status cards, `<mj-row>` (`[mjRowLeading]`/`[mjRowContent]`/`[mjRowTrailing]`) for interactive week/attention items, and `<mj-badge>` for header/quorum/term/minutes/actions status indicators.
+- **Management Committee List (`ManagementCommitteeListComponent`)**:
+  - Uses strongly-typed `ManagementCommitteeRow` / `CommitteeStatus` models (`mjBizAppsCommitteesCommitteeEntity['Status']`), `<mj-stat-tile>` summary metrics, `<mj-surface>` sunken toolbar container, interactive `<mj-card>` committee cards, and `<mj-badge>` type/status badges.
+- **Motions & Ballots (`MotionsBallotsComponent`)**:
+  - Uses `<mj-stat-tile>` ballot register KPIs, `<mj-card>` open ballot hero & immutable audit trail cards, `<mj-metric>` participation/threshold metrics, `<mj-row>` voter roll & audit rows, `<mj-surface>` motion register container, and `<mj-badge>` status/voter badges.
 
 ## Collaboration Space UI Drivers & Band-Aware Architecture
 

@@ -4,7 +4,46 @@ import { RegisterClass } from '@memberjunction/global';
 import { CompositeKey, RunView } from '@memberjunction/core';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
+import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
 import { CommitteeDialogResult } from '../committee-list/committee-edit-dialog.component';
+import { StatusBadgeTone } from '../command-center/status-badge';
+
+/** Lifecycle status union derived from the generated Committees entity. */
+export type CommitteeStatus = mjBizAppsCommitteesCommitteeEntity['Status'];
+
+/** Simple RunView projection for `Committees: Committees`. */
+export interface RawCommitteeQueryRow {
+    ID: string;
+    Name: string;
+    Description: string | null;
+    Type: string | null;
+    Status: CommitteeStatus;
+    Parent: string | null;
+    Organization: string | null;
+}
+
+/** Enriched committee card model displayed by `ManagementCommitteeListComponent`. */
+export interface ManagementCommitteeRow extends RawCommitteeQueryRow {
+    ParentCommittee: string | null;
+    MemberCount: number;
+}
+
+interface TermParentRow {
+    ID: string;
+    ParentID: string;
+}
+
+interface MembershipTermRow {
+    TermID: string;
+}
+
+/** Summary metrics rendered as `<mj-stat-tile>` cards above the committee directory. */
+export interface ManagementCommitteeSummary {
+    TotalCount: number;
+    ActiveCount: number;
+    InactiveOrDissolvedCount: number;
+    TotalMemberCount: number;
+}
 
 @RegisterClass(BaseResourceComponent, 'ManagementCommitteeListComponent')
 @Component({
@@ -15,8 +54,8 @@ import { CommitteeDialogResult } from '../committee-list/committee-edit-dialog.c
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ManagementCommitteeListComponent extends BaseResourceComponent implements OnInit {
-    Committees: Record<string, unknown>[] = [];
-    FilteredCommittees: Record<string, unknown>[] = [];
+    Committees: ManagementCommitteeRow[] = [];
+    FilteredCommittees: ManagementCommitteeRow[] = [];
     IsLoading = true;
     SearchText = '';
     StatusFilter: 'All' | 'Active' | 'Inactive' | 'Dissolved' = 'Active';
@@ -39,7 +78,7 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
     private navigation = inject(NavigationService);
 
     async ngOnInit(): Promise<void> {
-        this.NotifyLoadStarted();
+        queueMicrotask(() => this.NotifyLoadStarted());
         this.route.queryParamMap.subscribe(params => {
             this.WorkspaceCommitteeID = params.get('committeeId');
             this.cdr.markForCheck();
@@ -61,6 +100,32 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
 
     async GetResourceIconClass(_data: ResourceData): Promise<string> {
         return 'fa-solid fa-users-rectangle';
+    }
+
+    get Summary(): ManagementCommitteeSummary {
+        let activeCount = 0;
+        let totalMemberCount = 0;
+        for (const c of this.Committees) {
+            if (c.Status === 'Active') activeCount++;
+            totalMemberCount += c.MemberCount;
+        }
+        return {
+            TotalCount: this.Committees.length,
+            ActiveCount: activeCount,
+            InactiveOrDissolvedCount: Math.max(0, this.Committees.length - activeCount),
+            TotalMemberCount: totalMemberCount,
+        };
+    }
+
+    StatusTone(status: CommitteeStatus | string | null | undefined): StatusBadgeTone {
+        switch (status) {
+            case 'Active': return 'success';
+            case 'Pending': return 'info';
+            case 'Dissolved': return 'error';
+            case 'Inactive':
+            default:
+                return 'neutral';
+        }
     }
 
     OnSearchChanged(text: string): void {
@@ -115,13 +180,13 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
     private applyFilters(): void {
         let result = this.Committees;
         if (this.StatusFilter !== 'All') {
-            result = result.filter(c => c['Status'] === this.StatusFilter);
+            result = result.filter(c => c.Status === this.StatusFilter);
         }
         if (this.SearchText.trim()) {
             const term = this.SearchText.toLowerCase();
             result = result.filter(c =>
-                (c['Name'] as string || '').toLowerCase().includes(term) ||
-                (c['Description'] as string || '').toLowerCase().includes(term)
+                (c.Name || '').toLowerCase().includes(term) ||
+                (c.Description ?? '').toLowerCase().includes(term)
             );
         }
         this.FilteredCommittees = result;
@@ -154,27 +219,28 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
         if (committeesResult.Success) {
             const termToCommittee = new Map<string, string>();
             if (termsResult.Success) {
-                for (const t of termsResult.Results as { ID: string; ParentID: string }[]) {
+                for (const t of termsResult.Results as TermParentRow[]) {
                     termToCommittee.set(t.ID, t.ParentID);
                 }
             }
 
             const memberCounts = new Map<string, number>();
             if (membershipsResult.Success) {
-                for (const m of membershipsResult.Results as { TermID: string }[]) {
+                for (const m of membershipsResult.Results as MembershipTermRow[]) {
                     const cid = termToCommittee.get(m.TermID);
                     if (cid) memberCounts.set(cid, (memberCounts.get(cid) ?? 0) + 1);
                 }
             }
 
-            this.Committees = committeesResult.Results.map((c: Record<string, unknown>) => ({
+            const rows = committeesResult.Results as RawCommitteeQueryRow[];
+            this.Committees = rows.map(c => ({
                 ...c,
-                ParentCommittee: c['Parent'] ?? null,
-                MemberCount: memberCounts.get(c['ID'] as string) ?? 0
+                ParentCommittee: c.Parent ?? null,
+                MemberCount: memberCounts.get(c.ID) ?? 0
             }));
             this.applyFilters();
         }
     }
 }
 
-export function LoadManagementCommitteeList() { }
+export function LoadManagementCommitteeList(): void { }

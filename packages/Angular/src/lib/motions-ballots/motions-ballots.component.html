@@ -1,3 +1,4 @@
+<mj-page-layout>
 <div class="mb-page">
   <!-- ── Page header ─────────────────────────────────────────── -->
   <header class="mb-header">
@@ -7,9 +8,13 @@
       <div class="sub">Cross-committee motion register and between-meeting e-ballots</div>
       <div class="ph-meta">
         @if (OpenBallots.length > 0) {
-          <span class="badge info"><i class="fa-solid fa-gavel"></i> {{ OpenBallots.length }} ballot{{ OpenBallots.length === 1 ? '' : 's' }} open</span>
+          <mj-badge Tone="info" Variant="subtle" Size="sm" Pill Icon="activity">
+            {{ OpenBallots.length }} ballot{{ OpenBallots.length === 1 ? '' : 's' }} open
+          </mj-badge>
         }
-        <span class="badge neutral">{{ DecidedThisQuarter }} motions decided this quarter</span>
+        <mj-badge Tone="neutral" Variant="subtle" Size="sm" Pill>
+          {{ DecidedThisQuarter }} motions decided this quarter
+        </mj-badge>
       </div>
     </div>
     <div class="ph-actions">
@@ -37,15 +42,33 @@
       <div class="skel" style="height:180px;margin-bottom:14px"></div>
       <div class="skel" style="height:280px"></div>
     } @else {
+      <!-- ── KPI summary tiles ─────────────────────────────── -->
+      <div class="mb-stats">
+        @for (tile of BallotSummaryTiles; track tile.Key) {
+          <mj-stat-tile
+            Size="sm"
+            Level="elevated"
+            Elevation="sm"
+            Tone="neutral"
+            [Label]="tile.Label"
+            [Value]="tile.Value"
+            [FormattedDelta]="tile.FormattedDelta"
+            [IconName]="tile.IconName"
+            [IconTone]="tile.IconTone"
+            [BadgeText]="tile.BadgeText"
+            [BadgeTone]="tile.BadgeTone" />
+        }
+      </div>
 
       <!-- ── Open ballot heroes + audit ─────────────────────── -->
       @for (view of OpenBallots; track view.Ballot.ID) {
         <div class="mb-grid">
-          <section class="card ballot-hero" [attr.aria-label]="'Open ballot: ' + view.MotionTitle">
-            <div class="bh">
+          <mj-card class="ballot-hero" Level="elevated" Elevation="sm" Padding="none" Gap="none"
+                   [attr.aria-label]="'Open ballot: ' + view.MotionTitle">
+            <div mjCardHeader class="bh">
               <div class="bh-badges">
-                <span class="badge info"><i class="fa-solid fa-gavel"></i> E-Ballot · Open</span>
-                <span class="badge neutral">{{ view.Ballot.Committee }}</span>
+                <mj-badge Tone="info" Variant="subtle" Size="xs" Pill Icon="activity">E-Ballot &middot; Open</mj-badge>
+                <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ view.Ballot.Committee }}</mj-badge>
                 <span class="countdown">
                   <i class="fa-solid fa-clock"></i>
                   @if (view.Countdown.IsOverdue) { Past scheduled close — close it below }
@@ -58,19 +81,36 @@
                 @if (view.MotionText) { · Motion text: “{{ view.MotionText }}” }
               </p>
             </div>
-            <div class="card-b">
-              <div class="participation">
-                <b>Participation — {{ view.Tally.Cast }} of {{ view.VotingMemberCount }} voted</b>
-                <span class="badge warning">Needs {{ view.Forecast.RequiredYes }} Yes ({{ ThresholdLabel(view.Ballot.ThresholdType) }}) to pass</span>
-                @if (view.Sealed) {
-                  <span class="badge neutral seal"><i class="fa-solid fa-lock"></i> Choices sealed until close</span>
-                }
+            <div mjCardBody class="card-b">
+              <div class="participation-metrics">
+                <mj-metric
+                  Label="Ballot participation"
+                  [Value]="view.Tally.Cast + ' / ' + view.VotingMemberCount"
+                  [Unit]="ParticipationPercent(view) + '%'"
+                  Size="sm"
+                  Density="xs" />
+                <mj-metric
+                  Label="Pass threshold"
+                  [Value]="view.Forecast.RequiredYes"
+                  [Unit]="'Yes (' + ThresholdLabel(view.Ballot.ThresholdType) + ')'"
+                  Size="sm"
+                  Density="xs" />
+                <div class="participation-badges">
+                  <mj-badge Tone="warning" Variant="subtle" Size="xs" Pill>
+                    Needs {{ view.Forecast.RequiredYes }} Yes ({{ ThresholdLabel(view.Ballot.ThresholdType) }}) to pass
+                  </mj-badge>
+                  @if (view.Sealed) {
+                    <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill class="seal">
+                      Choices sealed until close
+                    </mj-badge>
+                  }
+                </div>
               </div>
               <div class="meter" role="progressbar"
-                   [attr.aria-valuenow]="view.VotingMemberCount ? (view.Tally.Cast / view.VotingMemberCount * 100) : 0"
+                   [attr.aria-valuenow]="ParticipationPercent(view)"
                    aria-valuemin="0" aria-valuemax="100"
                    [attr.aria-label]="view.Tally.Cast + ' of ' + view.VotingMemberCount + ' votes cast'">
-                <span [style.width.%]="view.VotingMemberCount ? (view.Tally.Cast / view.VotingMemberCount * 100) : 0"></span>
+                <span [style.width.%]="ParticipationPercent(view)"></span>
               </div>
 
               @if (view.MyElectionID) {
@@ -78,29 +118,28 @@
                   <button type="button" class="btn sm primary" [disabled]="IsActing" (click)="OpenMyBallot(view)">
                     <i class="fa-solid fa-check-to-slot"></i> Cast my ballot
                   </button>
-                  @if (view.Sealed) { <small class="muted">Your choice is protected under {{ view.Sealed ? 'confidential/secret' : 'open' }} rules.</small> }
+                  @if (view.Sealed) { <small class="muted">Your choice is protected under confidential/secret rules.</small> }
                 </div>
               }
 
               <div class="voters">
                 @for (voter of view.Voters; track voter.MembershipID) {
-                  <div class="voterchip" [class.observer]="!voter.IsVoting">
-                    <div class="who">
+                  @let vBadge = VoterStatusBadge(voter);
+                  <mj-row class="voterchip" Density="sm" [Disabled]="!voter.IsVoting">
+                    <div mjRowContent class="who">
                       <b>{{ voter.PersonName }}</b>
                       <small class="muted">{{ voter.RoleName }} · {{ voter.IsVoting ? 'voting' : 'non-voting' }}</small>
                     </div>
-                    @if (!voter.IsVoting) {
-                      <span class="badge neutral">Observer</span>
-                    } @else if (voter.HasVoted) {
-                      <span class="badge success"><i class="fa-solid fa-check"></i> Voted{{ voter.VotedAt ? ' ' + (voter.VotedAt | date:'MMM d') : '' }}</span>
-                    } @else {
-                      <span class="badge warning">Not yet voted</span>
-                    }
-                  </div>
+                    <div mjRowTrailing>
+                      <mj-badge [Tone]="vBadge.Tone" Variant="subtle" Size="xs" Pill [Icon]="vBadge.Icon">
+                        {{ vBadge.Label }}@if (voter.HasVoted && voter.VotedAt) { {{ voter.VotedAt | date:'MMM d' }}}
+                      </mj-badge>
+                    </div>
+                  </mj-row>
                 }
               </div>
             </div>
-            <div class="card-f">
+            <div mjCardFooter class="card-f">
               <i class="fa-solid fa-shield-halved"></i>
               <span>Votes are Vote records against this motion@if (view.Sealed) { — a secret ballot: individual choices stay sealed permanently, only the tally is revealed at close}.</span>
               <span class="spacer"></span>
@@ -115,24 +154,24 @@
             @if (RemindResults.get(view.Ballot.ID); as remindText) {
               <div class="card-f remind-note"><i class="fa-solid fa-bell"></i> <span>{{ remindText }}</span></div>
             }
-          </section>
+          </mj-card>
 
-          <section class="card" aria-label="Ballot audit trail">
-            <div class="card-h">
+          <mj-card class="audit-card" Level="elevated" Elevation="sm" Padding="none" Gap="none" aria-label="Ballot audit trail">
+            <div mjCardHeader class="card-h">
               <i class="fa-solid fa-clock-rotate-left"></i><h2>Ballot audit trail</h2>
               <span class="spacer"></span>
-              <span class="badge neutral"><i class="fa-solid fa-shield-halved"></i> immutable</span>
+              <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>immutable</mj-badge>
             </div>
-            <div class="card-b audit">
+            <div mjCardBody class="card-b audit">
               @for (ev of view.Audit; track $index) {
-                <div class="audit-i" [class.vote]="ev.Kind === 'vote'" [class.scheduled]="ev.IsScheduled">
-                  <span class="txt">{{ ev.Text }}</span>
-                  <span class="when">{{ ev.When | date:'MMM d · h:mm a' }}{{ ev.IsScheduled ? ' (scheduled)' : '' }}</span>
-                </div>
+                <mj-row class="audit-i" Density="xs" [class.vote]="ev.Kind === 'vote'" [class.scheduled]="ev.IsScheduled">
+                  <span mjRowContent class="txt">{{ ev.Text }}</span>
+                  <span mjRowTrailing class="when">{{ ev.When | date:'MMM d · h:mm a' }}{{ ev.IsScheduled ? ' (scheduled)' : '' }}</span>
+                </mj-row>
               }
             </div>
-            <div class="card-f">Every write is captured in MJ Record Changes — exportable for counsel or accreditation review.</div>
-          </section>
+            <div mjCardFooter class="card-f">Every write is captured in MJ Record Changes — exportable for counsel or accreditation review.</div>
+          </mj-card>
         </div>
 
         @if (ExtendTarget === view) {
@@ -146,12 +185,13 @@
       }
 
       <!-- ── Motion register ────────────────────────────────── -->
-      <section class="card register" aria-label="Motion register">
-        <div class="card-h">
+      <mj-surface class="register" Level="elevated" Elevation="sm" Padding="none" Radius="lg" aria-label="Motion register">
+        <div mjSurfaceHeader class="card-h">
           <i class="fa-solid fa-gavel"></i><h2>Motion register</h2>
           <span class="spacer"></span>
           <span class="small muted">click a motion for its roll call</span>
         </div>
+        <div mjSurfaceBody class="register-body">
         @if (FilteredRows.length === 0) {
           <div class="empty">
             <div class="eicon"><i class="fa-solid fa-gavel"></i></div>
@@ -185,10 +225,9 @@
                     <td class="small">
                       {{ row.MovedByName ?? '—' }}@if (row.SecondedByName) { / {{ row.SecondedByName }}}
                     </td>
-                    <td><span class="badge" [class.success]="ResultTone(row.Result) === 'success'"
-                              [class.error]="ResultTone(row.Result) === 'error'"
-                              [class.warning]="ResultTone(row.Result) === 'warning'"
-                              [class.neutral]="ResultTone(row.Result) === 'neutral'">{{ row.Result }}</span></td>
+                    <td>
+                      <mj-badge [Tone]="ResultTone(row.Result)" Variant="subtle" Size="xs" Pill>{{ row.Result }}</mj-badge>
+                    </td>
                     <td class="mono">
                       @if (IsSealedRow(row) && row.Result === 'Pending') { <span class="small muted">sealed</span> }
                       @else { {{ TallyLabel(row.Tally) }} }
@@ -229,12 +268,15 @@
               </tbody>
             </table>
           </div>
-          <div class="card-f">
+        }
+        </div>
+        @if (FilteredRows.length > 0) {
+          <div mjSurfaceFooter class="card-f">
             {{ Register.Rows.length }} motions
             <span class="spacer"></span>
           </div>
         }
-      </section>
+      </mj-surface>
     }
   </div>
 </div>
@@ -249,14 +291,15 @@
 }
 
 @if (ActiveBallotElectionID) {
-  <section class="card" aria-label="Embedded voting ballot">
-    <div class="card-h">
+  <mj-card class="embedded-ballot-card" Level="elevated" Elevation="sm" Padding="none" Gap="none" aria-label="Embedded voting ballot">
+    <div mjCardHeader class="card-h">
       <i class="fa-solid fa-check-to-slot"></i><h2>Cast Ballot</h2>
       <span class="spacer"></span>
       <button type="button" class="btn sm ghost" (click)="ActiveBallotElectionID = null">Close</button>
     </div>
-    <div class="card-b">
+    <div mjCardBody class="card-b">
       <mj-voting-explorer-ballot [electionId]="ActiveBallotElectionID" (BallotCast)="OnBallotCast()"></mj-voting-explorer-ballot>
     </div>
-  </section>
+  </mj-card>
 }
+</mj-page-layout>

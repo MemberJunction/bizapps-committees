@@ -12,6 +12,26 @@ import {
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 import { VotingUpdateElectionOperation } from '@mj-biz-apps/voting-entities';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
+import { StatusBadgeTone } from '../command-center/status-badge';
+
+/** Strongly-typed KPI summary tile descriptor for `MotionsBallotsComponent`. */
+export interface MotionsBallotsStatTile {
+    Key: 'open' | 'decided' | 'closed' | 'total';
+    Label: string;
+    Value: number;
+    FormattedDelta: string;
+    IconName: string;
+    IconTone: StatusBadgeTone;
+    BadgeText: string | null;
+    BadgeTone: StatusBadgeTone | null;
+}
+
+/** Strongly-typed voter status badge descriptor for `<mj-badge>`. */
+export interface VoterBadgeDescriptor {
+    Tone: StatusBadgeTone;
+    Label: string;
+    Icon: string | null;
+}
 
 interface ElectionRow {
     ID: string;
@@ -413,13 +433,74 @@ export class MotionsBallotsComponent extends BaseResourceComponent implements On
         return t ? `${t.Yes}-${t.No}-${t.Abstain}` : '—';
     }
 
-    ResultTone(result: string): string {
+    ResultTone(result: string): StatusBadgeTone {
         switch (result) {
             case 'Passed': return 'success';
             case 'Failed': return 'error';
             case 'Pending': return 'warning';
             default: return 'neutral';
         }
+    }
+
+    get BallotSummaryTiles(): MotionsBallotsStatTile[] {
+        return [
+            {
+                Key: 'open',
+                Label: 'Open e-ballots',
+                Value: this.OpenBallots.length,
+                FormattedDelta: this.OpenBallots.length > 0 ? 'voting active' : 'none open',
+                IconName: 'activity',
+                IconTone: this.OpenBallots.length > 0 ? 'info' : 'neutral',
+                BadgeText: this.OpenBallots.length > 0 ? 'Active' : null,
+                BadgeTone: this.OpenBallots.length > 0 ? 'info' : null,
+            },
+            {
+                Key: 'decided',
+                Label: 'Decided this quarter',
+                Value: this.DecidedThisQuarter,
+                FormattedDelta: 'motions resolved',
+                IconName: 'check',
+                IconTone: 'success',
+                BadgeText: null,
+                BadgeTone: null,
+            },
+            {
+                Key: 'closed',
+                Label: 'Closed ballots',
+                Value: this.ClosedBallotCount,
+                FormattedDelta: 'certified or closed',
+                IconName: 'circle',
+                IconTone: 'neutral',
+                BadgeText: null,
+                BadgeTone: null,
+            },
+            {
+                Key: 'total',
+                Label: 'Motion register',
+                Value: this.Register.Rows.length,
+                FormattedDelta: 'recorded motions',
+                IconName: 'chart-line',
+                IconTone: 'neutral',
+                BadgeText: null,
+                BadgeTone: null,
+            },
+        ];
+    }
+
+    ParticipationPercent(view: BallotView): number {
+        return view.VotingMemberCount > 0
+            ? Math.round((view.Tally.Cast / view.VotingMemberCount) * 100)
+            : 0;
+    }
+
+    VoterStatusBadge(voter: BallotVoterChip): VoterBadgeDescriptor {
+        if (!voter.IsVoting) {
+            return { Tone: 'neutral', Label: 'Observer', Icon: null };
+        }
+        if (voter.HasVoted) {
+            return { Tone: 'success', Label: 'Voted', Icon: 'check' };
+        }
+        return { Tone: 'warning', Label: 'Not yet voted', Icon: null };
     }
 
     ThresholdLabel(t: 'SimpleMajority' | 'TwoThirds' | 'Unanimous'): string {

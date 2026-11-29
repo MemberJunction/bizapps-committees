@@ -59,6 +59,13 @@
 
 .mb-body { flex: 1; padding: 20px 24px 32px; }
 
+.mb-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
 /* ── Ballot hero + audit grid ──────────────────────────────── */
 .mb-grid {
     display: grid;
@@ -68,7 +75,13 @@
 }
 @media (max-width: 1100px) { .mb-grid { grid-template-columns: 1fr; } }
 
-.ballot-hero .bh { padding: 14px 16px; border-bottom: 1px solid var(--mj-border-subtle); }
+.ballot-hero .bh {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--mj-border-subtle);
+}
 .bh-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bh-badges .countdown {
     margin-left: auto;
@@ -76,11 +89,22 @@
     font-size: 12px; font-weight: var(--mj-font-semibold, 600);
     color: var(--mj-status-warning-text);
 }
-.ballot-hero h2 { font-size: 16px; font-weight: var(--mj-font-semibold, 600); margin: 10px 0 0; }
-.ballot-hero .card-b { padding: 14px 16px; }
+.ballot-hero h2 { font-size: 16px; font-weight: var(--mj-font-semibold, 600); margin: 4px 0 0; }
+.ballot-hero .card-b { padding: 14px 16px; gap: 10px; }
 
-.participation { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; font-size: 13px; }
-.participation .seal { margin-left: auto; }
+.participation-metrics {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.participation-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-left: auto;
+}
 
 .meter {
     height: 9px; border-radius: 999px;
@@ -116,8 +140,9 @@
 
 .voters { margin-top: 12px; }
 .voterchip {
-    display: flex; align-items: center; gap: 10px;
-    padding: 7px 0;
+    --mj-row-padding-inline: 0;
+    --mj-row-padding-block: 7px;
+    --mj-row-radius: 0px;
     border-bottom: 1px solid var(--mj-border-subtle);
     font-size: 13px;
 }
@@ -125,7 +150,7 @@
 .voterchip .who { flex: 1; min-width: 0; }
 .voterchip .who b { display: block; font-weight: var(--mj-font-medium, 500); }
 .voterchip .who small { display: block; font-size: 11px; }
-.voterchip.observer { opacity: .55; }
+.voterchip.mj-row-disabled { opacity: .65; }
 
 .card-f {
     display: flex; align-items: center; gap: 8px;
@@ -136,10 +161,11 @@
 .card-f .spacer, .card-h .spacer { flex: 1; }
 
 /* ── Audit trail ───────────────────────────────────────────── */
-.audit { padding: 6px 16px 10px; }
+.audit { padding: 6px 16px 10px; gap: 0; }
 .audit-i {
-    display: flex; justify-content: space-between; gap: 12px;
-    padding: 7px 0;
+    --mj-row-padding-inline: 0;
+    --mj-row-padding-block: 7px;
+    --mj-row-radius: 0px;
     border-bottom: 1px solid var(--mj-border-subtle);
     font-size: 12px;
 }
@@ -148,6 +174,14 @@
 .audit-i .txt { color: var(--mj-text-secondary); }
 .audit-i .when { color: var(--mj-text-muted); white-space: nowrap; flex: none; }
 .audit-i.scheduled { opacity: .55; }
+
+.register,
+.register-body {
+    gap: 0;
+}
+.embedded-ballot-card {
+    margin: 0 24px 24px;
+}
 
 /* ── Inline extend row ─────────────────────────────────────── */
 .extend-row {

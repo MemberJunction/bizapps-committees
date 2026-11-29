@@ -208,7 +208,8 @@ interface RawMeetingQueryRow {
     TimeZone: string | null;
     LocationType: string | null;
     Location: string | null;
-    JoinURL: string | null;
+    VideoJoinURL?: string | null;
+    JoinURL?: string | null;
     Status: string;
 }
 
@@ -566,7 +567,7 @@ export class CommitteeSpaceDataService {
         const meetingsIdx = meetingIds.length > 0 ? stage2Queries.push({
             EntityName: 'MJ_BizApps_Tasks: Meetings',
             ExtraFilter: `ID IN (${meetingIds.map((id) => `'${id}'`).join(',')})`,
-            Fields: ['ID', 'Name', 'Description', 'StartsAt', 'EndsAt', 'TimeZone', 'LocationType', 'Location', 'JoinURL', 'Status'],
+            Fields: ['ID', 'Name', 'Description', 'StartsAt', 'EndsAt', 'TimeZone', 'LocationType', 'Location', 'VideoJoinURL', 'Status'],
             OrderBy: 'StartsAt DESC',
             ResultType: 'simple',
         }) - 1 : -1;
@@ -738,6 +739,7 @@ export class CommitteeSpaceDataService {
                 const min = minuteByMeeting.get(m.ID.toLowerCase());
                 return {
                     ...m,
+                    JoinURL: m.VideoJoinURL ?? m.JoinURL ?? null,
                     Governance: gov,
                     MinuteID: min?.MinuteID ?? null,
                     MinuteMJArtifactID: min?.MJArtifactID ?? null,
@@ -777,6 +779,9 @@ export class CommitteeSpaceDataService {
         if (spaceItemsRes.Success) {
             for (const row of spaceItemsRes.Results as RawSpaceItemQueryRow[]) {
                 taskBands[row.RecordID] = row.Band;
+                const normalizedId = row.RecordID.replace(/^ID\|/i, '');
+                taskBands[normalizedId] = row.Band;
+                taskBands[normalizedId.toLowerCase()] = row.Band;
             }
         }
         const scopedTasks = allTasks.filter((t) =>

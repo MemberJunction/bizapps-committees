@@ -154,7 +154,7 @@ import {
         }
 
         .cc-lib-layout.has-viewer {
-            grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
+            grid-template-columns: minmax(280px, 0.9fr) minmax(460px, 1.45fr);
         }
 
         .cc-lib-main,
@@ -269,9 +269,15 @@ export class CommitteeMinutesDocsTabComponent extends BaseSpaceTab implements On
     }
 
     private get accessibleArtifacts(): readonly (ResolvedCommitteeArtifact & { Band: SpaceBand })[] {
+        const bands = this.Bundle?.taskBands ?? {};
         return (this.Bundle?.artifacts ?? [])
             .map((a) => {
-                const band: SpaceBand = this.Bundle?.taskBands?.[a.CommitteeArtifactID] ?? 'Shared';
+                const mjId = a.MJArtifactID ?? '';
+                const band: SpaceBand =
+                    bands[a.CommitteeArtifactID]
+                    ?? bands[a.CommitteeArtifactID.toLowerCase()]
+                    ?? (mjId ? (bands[mjId] ?? bands[mjId.toLowerCase()] ?? bands[`ID|${mjId}`]) : undefined)
+                    ?? 'Shared';
                 return { ...a, Band: band };
             })
             .filter((a) => this.CanSeeTeam || a.Band === 'Shared');

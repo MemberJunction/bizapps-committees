@@ -29,7 +29,10 @@
     "test:harness:metadata": "tsx test-harnesses/server/metadata-integrity.mts",
     "test:harness:governance": "tsx test-harnesses/server/governance-loop-runtime.mts",
     "test:harness:ballot": "tsx test-harnesses/server/ballot-runtime.mts",
-    "test:integration": "pnpm exec node test-harnesses/integration.mjs"
+    "test:integration": "pnpm exec node test-harnesses/integration.mjs",
+    "test:integration:live": "pnpm exec node test-harnesses/integration-live.mjs",
+    "seed:showcase": "node scripts/seed-more-cheese-committees.mjs",
+    "screenshots:refresh": "node scripts/capture-readme-screenshots.mjs"
   },
   "repository": {
     "type": "git",

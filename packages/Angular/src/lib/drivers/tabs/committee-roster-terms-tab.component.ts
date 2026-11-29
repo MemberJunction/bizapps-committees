@@ -66,7 +66,7 @@ type RenewalIntentChoice = '' | 'Yes' | 'No' | 'Undecided';
                                 <p>Active and staged service periods</p>
                             </div>
                             <div class="cc-head-actions">
-                                <span class="cc-pill cc-pill-info">{{ Bundle.termHygiene.Kind }}</span>
+                                <span class="cc-pill cc-pill-info">{{ FormatTermHygiene(Bundle.termHygiene.Kind) }}</span>
                                 @if (CanManage) {
                                     <button
                                         type="button"
@@ -519,6 +519,19 @@ export class CommitteeRosterTermsTabComponent extends BaseSpaceTab implements On
         } finally {
             this.SavingMembershipId = null;
             this.cdr.markForCheck();
+        }
+    }
+
+    public FormatTermHygiene(kind: string): string {
+        switch (kind) {
+            case 'EndingSoon':
+                return 'Ending Soon';
+            case 'NoActiveTerm':
+                return 'No Active Term';
+            case 'NotStarted':
+                return 'Not Started';
+            default:
+                return kind;
         }
     }
 

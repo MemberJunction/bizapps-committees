@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql source-sha256=e09a24d750e8164c17681dff321bfe5d25e7f29dfce6887dbeaf9d3612aef032 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql source-sha256=34483625644418ebf0e569f058cd5dcf7cb7b1cb3037ae161066b6836ff2cdf1 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration — V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql
 -- Split-and-regenerate with INLINE NATIVE CodeGen baking: hand-written DDL transpiled

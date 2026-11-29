@@ -6,6 +6,24 @@ import { FormsModule } from '@angular/forms';
 import { ArtifactsModule } from '@memberjunction/ng-artifacts';
 import { SharedGenericModule } from '@memberjunction/ng-shared-generic';
 import { MJPageLayoutComponent } from '@memberjunction/ng-ui-components';
+import {
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardFooterDirective,
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJMetricComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJStatTileComponent,
+    MJSurfaceBodyDirective,
+    MJSurfaceComponent,
+    MJSurfaceFooterDirective,
+    MJSurfaceHeaderDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 
 // BizAppsCommon reusable components
 import { AddressEditorComponent, ContactMethodListComponent, RelationshipListComponent } from '@mj-biz-apps/common-ng';
@@ -149,6 +167,22 @@ const GENERATED_FORM_COMPONENTS = [
         ArtifactsModule,
         SharedGenericModule,
         MJPageLayoutComponent,
+        MJSurfaceComponent,
+        MJSurfaceHeaderDirective,
+        MJSurfaceBodyDirective,
+        MJSurfaceFooterDirective,
+        MJCardComponent,
+        MJCardHeaderDirective,
+        MJCardBodyDirective,
+        MJCardFooterDirective,
+        MJStatTileComponent,
+        MJMetricComponent,
+        MJBadgeComponent,
+        MJRowComponent,
+        MJRowLeadingDirective,
+        MJRowContentDirective,
+        MJRowTrailingDirective,
+        MJIconComponent,
         AddressEditorComponent,
         ContactMethodListComponent,
         RelationshipListComponent,

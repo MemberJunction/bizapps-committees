@@ -252,10 +252,12 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         expect(summary.DistinctCommitteeCount).toBe(2);
         expect(summary.TotalVotesRecorded).toBe(5);
         expect(summary.VisibleMotions[0]?.ID).toBe('m-2');
+        expect(summary.VisibleMotions[0]?.SummaryPreview).toBe('Between-meeting e-ballot');
         expect(summary.VisibleMotions[0]?.BadgeLabel).toBe('Ballot Open');
         expect(summary.VisibleMotions[0]?.BadgeTone).toBe('success');
         expect(summary.VisibleMotions[0]?.ContextLabel).toBe('Between meetings');
         expect(summary.VisibleMotions[1]?.Name).toBe('Approve Aged Cheddar Charter');
+        expect(summary.VisibleMotions[1]?.SummaryPreview).toBe('Draft resolution');
         expect(summary.VisibleMotions[1]?.BadgeLabel).toBe('Pending');
         expect(summary.VisibleMotions[1]?.BadgeTone).toBe('warning');
     });
@@ -443,6 +445,82 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
 
         expect(LogError).toHaveBeenCalledTimes(1);
         expect(vi.mocked(LogError).mock.calls[0]?.[0]).toBe('CommitteesOpenMotionsWidget: load motions');
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-testid="empty-state"]')).not.toBeNull();
+        expect(host.querySelectorAll('mj-row').length).toBe(0);
+    });
+
+    it('scopes Motions RunView ExtraFilter by quoted CommitteeID before MaxRows when committeeId or CommitteeID is set', async () => {
+        const targetCommitteeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+        const provider = makeMockProvider();
+        const mockRv = new RunView(null);
+
+        const runViewSpy = vi.spyOn(mockRv, 'RunView').mockResolvedValue(makeResult<OpenMotionRow>([]));
+        const runViewsSpy = vi.spyOn(mockRv, 'RunViews');
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
+
+        const fixture = TestBed.createComponent(CommitteesOpenMotionsWidgetComponent);
+        const component = fixture.componentInstance;
+        component.Provider = provider;
+        component.WidgetHostProps = makeHostProps({
+            surface: 'dashboard',
+            userSettings: { committeeId: targetCommitteeId, maxItems: 3 },
+        });
+
+        await component.loadContent();
+        fixture.detectChanges();
+
+        expect(runViewSpy).toHaveBeenCalledTimes(1);
+        const query = runViewSpy.mock.calls[0]?.[0];
+        expect(query?.EntityName).toBe(COMMITTEES_ENTITY_MOTIONS);
+        expect(query?.ExtraFilter).toBe(`Result = 'Pending' AND CommitteeID = '${targetCommitteeId}'`);
+        expect(query?.MaxRows).toBe(9);
+        expect(runViewsSpy).not.toHaveBeenCalled();
+
+        fixture.destroy();
+    });
+
+    it('AC-4: logs via LogError and renders empty state when RunViews secondary lookup rejects', async () => {
+        const provider = makeMockProvider();
+        const mockRv = new RunView(null);
+        const secondaryError = new Error('Simulated elections RunViews failure');
+        vi.spyOn(mockRv, 'RunView').mockResolvedValue(
+            makeResult<OpenMotionRow>([
+                {
+                    ID: 'motion-9999-9999-4999-8999-999999999999',
+                    Name: 'Emergency Quorum Rule Amendment',
+                    Description: null,
+                    CommitteeID: 'comm-9999-9999-4999-8999-999999999999',
+                    Committee: 'Executive Committee',
+                    MeetingID: null,
+                    Meeting: null,
+                    Result: 'Pending',
+                    ResultSummary: null,
+                    YesCount: 0,
+                    NoCount: 0,
+                    AbstainCount: 0,
+                    VotingElectionID: '44444444-4444-4444-8444-444444444444',
+                    VotingElection: 'Amendment Ballot',
+                    Sequence: 1,
+                    __mj_CreatedAt: '2026-11-30T00:00:00Z',
+                },
+            ]),
+        );
+        vi.spyOn(mockRv, 'RunViews').mockRejectedValue(secondaryError);
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
+
+        const fixture = TestBed.createComponent(CommitteesOpenMotionsWidgetComponent);
+        fixture.componentInstance.Provider = provider;
+        fixture.componentInstance.WidgetHostProps = makeHostProps();
+
+        await fixture.componentInstance.loadContent();
+        fixture.detectChanges();
+
+        expect(LogError).toHaveBeenCalledWith(
+            'CommitteesOpenMotionsWidget: load motions',
+            null,
+            secondaryError,
+        );
         const host = fixture.nativeElement as HTMLElement;
         expect(host.querySelector('[data-testid="empty-state"]')).not.toBeNull();
         expect(host.querySelectorAll('mj-row').length).toBe(0);

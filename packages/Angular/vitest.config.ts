@@ -11,10 +11,12 @@ const require = createRequire(import.meta.url);
 // to throw NG0203.
 const SINGLETON_ANGULAR_PACKAGES = [
   '@angular/core',
+  '@angular/core/testing',
   '@angular/common',
   '@angular/compiler',
   '@angular/forms',
   '@angular/platform-browser',
+  '@angular/platform-browser/testing',
   '@angular/router',
 ] as const;
 
@@ -35,7 +37,14 @@ export default defineConfig({
     include: ['src/**/__tests__/**/*.{test,spec}.ts'],
     server: {
       deps: {
-        inline: [/@memberjunction\/ng-/, /\/MJ\/packages\/Angular\//],
+        inline: [
+          /@memberjunction\/ng-/,
+          /@memberjunction\/ui-primitives-core/,
+          /@memberjunction\/interactive-component-types/,
+          /\/MJ\/packages\/Angular\//,
+          /\/MJ\/packages\/UI\//,
+          /\/MJ\/packages\/InteractiveComponents\//,
+        ],
       },
     },
   },

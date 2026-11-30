@@ -13,7 +13,7 @@
       <mj-stat-tile
         class="cuw-stat-tile"
         Label="Upcoming Meetings"
-        [Value]="Summary.Next30DaysCount"
+        [Value]="Summary.UpcomingCount"
         IconName="activity"
         [IconTone]="Summary.StatTone"
         [Tone]="Summary.StatTone"
@@ -23,7 +23,7 @@
         [Size]="IsCompactSurface ? 'xs' : 'sm'"
         Level="elevated"
         Elevation="sm"
-        [AriaLabel]="'Upcoming committee meetings in the next 30 days: ' + Summary.Next30DaysCount" />
+        [AriaLabel]="'Upcoming committee meetings count: ' + Summary.UpcomingCount" />
       @if (!IsCompactSurface) {
         <mj-card class="cuw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="none">
           <span mjCardBody class="cuw-metric-body">

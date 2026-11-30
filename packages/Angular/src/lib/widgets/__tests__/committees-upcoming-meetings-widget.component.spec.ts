@@ -251,6 +251,7 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
 
         expect(runViewSpy).toHaveBeenCalledTimes(1);
         expect(component.ErrorMessage).toBeNull();
+        expect(component.Summary.UpcomingCount).toBe(2);
         expect(component.Summary.Next30DaysCount).toBe(2);
         expect(component.Summary.Next7DaysCount).toBe(1);
         expect(component.Summary.VisibleMeetings).toHaveLength(2);
@@ -259,6 +260,7 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         const surface = el.querySelector('mj-surface');
         expect(surface).not.toBeNull();
         expect(el.querySelector('mj-stat-tile')).not.toBeNull();
+        expect(el.querySelector('[aria-label="Upcoming committee meetings count: 2"]')).not.toBeNull();
         expect(el.querySelector('mj-metric')).not.toBeNull();
         expect(el.querySelectorAll('mj-card').length).toBeGreaterThanOrEqual(2);
         expect(el.querySelectorAll('mj-row').length).toBe(2);
@@ -419,7 +421,8 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         expect(fixture.componentInstance.IsCompactSurface).toBe(true);
         const el = fixture.nativeElement as HTMLElement;
         expect(el.querySelectorAll('mj-row')).toHaveLength(3);
-        expect(el.textContent).toContain('6');
+        expect(el.textContent).toContain('12');
+        expect(el.querySelector('[aria-label="Upcoming committee meetings count: 12"]')).not.toBeNull();
     });
 
     it('skips querying when caller lacks CanRead permission', async () => {

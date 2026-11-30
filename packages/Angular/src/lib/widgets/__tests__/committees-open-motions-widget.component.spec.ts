@@ -7,8 +7,9 @@
  */
 import '@angular/compiler';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TestBed, getTestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -23,7 +24,6 @@ import {
     type UserInfo,
 } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
-import { WIDGET_SURFACES } from '@memberjunction/interactive-component-types';
 import { BaseDashboardPart, DiscoverCompiledWidgets } from '@memberjunction/ng-dashboard-viewer';
 import {
     COMMITTEES_ENTITY_ELECTIONS,
@@ -50,6 +50,22 @@ vi.mock('@memberjunction/core', async () => {
         LogError: vi.fn(actual.LogError),
     };
 });
+
+const require = createRequire(import.meta.url);
+
+interface InteractiveComponentTypesModule {
+    readonly WIDGET_SURFACES: readonly string[];
+}
+
+async function loadAllowedWidgetSurfaces(): Promise<readonly string[]> {
+    const dashboardViewerEntry = require.resolve('@memberjunction/ng-dashboard-viewer');
+    const dashboardViewerRequire = createRequire(dashboardViewerEntry);
+    const interactiveTypesEntry = dashboardViewerRequire.resolve('@memberjunction/interactive-component-types');
+    const mod = (await import(
+        /* @vite-ignore */ pathToFileURL(interactiveTypesEntry).href
+    )) as InteractiveComponentTypesModule;
+    return mod.WIDGET_SURFACES;
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WIDGETS_DIR = resolve(here, '..');
@@ -153,7 +169,7 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         expect(found?.Kind).toBe('compiled-angular');
     });
 
-    it('AC-2: declares exact WidgetDiscoveryMetadata with WIDGET_SURFACES members and no mobile surface', () => {
+    it('AC-2: declares exact WidgetDiscoveryMetadata with WIDGET_SURFACES members and no mobile surface', async () => {
         const meta = CommitteesOpenMotionsWidgetComponent.WidgetDiscoveryMetadata;
         expect(meta).toEqual(COMMITTEES_OPEN_MOTIONS_WIDGET_METADATA);
         expect(meta.id).toBe('CommitteesOpenMotionsWidget');
@@ -171,7 +187,7 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         expect(meta.defaultSpan).toEqual({ colSpan: 6, rowSpan: 2 });
         expect(meta.sourceApp).toBe(COMMITTEES_SOURCE_APP);
 
-        const allowedSurfaces: readonly string[] = WIDGET_SURFACES;
+        const allowedSurfaces = await loadAllowedWidgetSurfaces();
         for (const surface of meta.supportedSurfaces) {
             expect(allowedSurfaces).toContain(surface);
         }

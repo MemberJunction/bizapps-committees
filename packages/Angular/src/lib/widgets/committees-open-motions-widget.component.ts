@@ -7,7 +7,12 @@ import {
     Output,
     inject,
 } from '@angular/core';
-import { CompositeKey, RunView } from '@memberjunction/core';
+import {
+    type AggregateExpression,
+    type AggregateResult,
+    CompositeKey,
+    RunView,
+} from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import {
     BaseDashboardPart,
@@ -205,6 +210,31 @@ export const OPEN_MOTION_FIELDS: string[] = [
     '__mj_CreatedAt',
 ];
 
+/** Canonical aggregate aliases requested alongside open motions row projections. */
+export const OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS = 'PendingCount';
+export const OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS = 'TabledCount';
+export const OPEN_MOTIONS_AGGREGATE_BALLOTS_ALIAS = 'ActiveBallotCount';
+
+/**
+ * Server-side aggregate expressions evaluated in parallel inside the single `RunView` query so
+ * status badges, active e-ballots, and total open counts remain exact when matches exceed
+ * `OPEN_MOTIONS_AGGREGATE_MAX_ROWS`.
+ */
+export const OPEN_MOTIONS_AGGREGATES: AggregateExpression[] = [
+    {
+        expression: "SUM(CASE WHEN Result = 'Pending' THEN 1 ELSE 0 END)",
+        alias: OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS,
+    },
+    {
+        expression: "SUM(CASE WHEN Result = 'Tabled' THEN 1 ELSE 0 END)",
+        alias: OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS,
+    },
+    {
+        expression: 'SUM(CASE WHEN VotingElectionID IS NOT NULL THEN 1 ELSE 0 END)',
+        alias: OPEN_MOTIONS_AGGREGATE_BALLOTS_ALIAS,
+    },
+];
+
 /** Builds the `ExtraFilter` matching open motions (`Pending` or `Tabled`). */
 export function BuildOpenMotionsFilter(): string {
     return "Result IN ('Pending', 'Tabled')";
@@ -241,15 +271,36 @@ function formatTallySummary(row: OpenMotionRow): string | null {
     return `${yes}Y · ${no}N · ${abstain}A`;
 }
 
+function parseAggregateCount(
+    results: readonly AggregateResult[] | undefined,
+    alias: string,
+): number | undefined {
+    const match = results?.find((entry) => entry.alias === alias && !entry.error);
+    if (!match || match.value == null) {
+        return undefined;
+    }
+    const numeric =
+        typeof match.value === 'number'
+            ? match.value
+            : typeof match.value === 'string' && match.value.trim() !== ''
+              ? Number(match.value)
+              : Number.NaN;
+    if (!Number.isFinite(numeric) || numeric < 0) {
+        return undefined;
+    }
+    return Math.floor(numeric);
+}
+
 /**
  * Pure deterministic builder computing open motion counts, status badges, and capped rows from
- * simple `RunView` row projections.
+ * simple `RunView` row projections and optional server `AggregateResults`.
  */
 export function BuildOpenMotionsSummary(params: {
     readonly motions: readonly OpenMotionRow[];
     readonly maxRows?: number;
     readonly hasLoadedOnce?: boolean;
     readonly totalMatchingCount?: number;
+    readonly aggregateResults?: readonly AggregateResult[];
 }): OpenMotionsSummary {
     const maxRows = ResolveWidgetMaxRows({
         explicitMaxRows: params.maxRows,
@@ -259,19 +310,19 @@ export function BuildOpenMotionsSummary(params: {
     });
 
     const openRows = params.motions.filter((row) => isOpenMotionResult(row.Result));
-    let pendingCount = 0;
-    let tabledCount = 0;
-    let activeBallotCount = 0;
+    let rowPendingCount = 0;
+    let rowTabledCount = 0;
+    let rowActiveBallotCount = 0;
 
     const items: OpenMotionItem[] = openRows.map((row) => {
         const hasBallot = Boolean(row.VotingElectionID?.trim());
         if (row.Result === 'Pending') {
-            pendingCount += 1;
+            rowPendingCount += 1;
         } else if (row.Result === 'Tabled') {
-            tabledCount += 1;
+            rowTabledCount += 1;
         }
         if (hasBallot) {
-            activeBallotCount += 1;
+            rowActiveBallotCount += 1;
         }
 
         const display = resolveMotionStatusDisplay(row.Result, hasBallot);
@@ -288,6 +339,26 @@ export function BuildOpenMotionsSummary(params: {
             TallySummary: formatTallySummary(row),
         };
     });
+
+    const aggPending = parseAggregateCount(
+        params.aggregateResults,
+        OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS,
+    );
+    const aggTabled = parseAggregateCount(
+        params.aggregateResults,
+        OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS,
+    );
+    const aggBallots = parseAggregateCount(
+        params.aggregateResults,
+        OPEN_MOTIONS_AGGREGATE_BALLOTS_ALIAS,
+    );
+
+    const pendingCount =
+        aggPending !== undefined ? Math.max(aggPending, rowPendingCount) : rowPendingCount;
+    const tabledCount =
+        aggTabled !== undefined ? Math.max(aggTabled, rowTabledCount) : rowTabledCount;
+    const activeBallotCount =
+        aggBallots !== undefined ? Math.max(aggBallots, rowActiveBallotCount) : rowActiveBallotCount;
 
     const statusBadges: OpenMotionStatusBadge[] = [];
     if (pendingCount > 0) {
@@ -307,12 +378,13 @@ export function BuildOpenMotionsSummary(params: {
         });
     }
 
-    const totalOpen =
+    const matchingCount =
         typeof params.totalMatchingCount === 'number' &&
         Number.isFinite(params.totalMatchingCount) &&
-        params.totalMatchingCount > items.length
+        params.totalMatchingCount > 0
             ? Math.floor(params.totalMatchingCount)
-            : items.length;
+            : 0;
+    const totalOpen = Math.max(items.length, matchingCount, pendingCount + tabledCount);
     const statTone: PrimitiveTone =
         pendingCount > 0 ? 'warning' : totalOpen > 0 ? 'info' : 'neutral';
     const statBadgeText =
@@ -527,8 +599,9 @@ export class CommitteesOpenMotionsWidgetComponent
 
     /**
      * Loads open motions (`Pending` / `Tabled`) via a single `RunView` (`ResultType: 'simple'`).
-     * Fetches up to `OPEN_MOTIONS_AGGREGATE_MAX_ROWS` so aggregate counts and status badges reflect
-     * true totals independent of the display `MaxRows` slice.
+     * Requests server-side `OPEN_MOTIONS_AGGREGATES` in parallel alongside the capped row
+     * projection (`OPEN_MOTIONS_AGGREGATE_MAX_ROWS`) so total count, per-status badges, and active
+     * e-ballot metrics remain exact even when open motions exceed the 500-row safety ceiling.
      */
     public async loadContent(): Promise<void> {
         const requestId = ++this.activeRequestId;
@@ -557,6 +630,7 @@ export class CommitteesOpenMotionsWidgetComponent
                     OrderBy: '__mj_CreatedAt DESC',
                     MaxRows: queryMaxRows,
                     ResultType: 'simple',
+                    Aggregates: OPEN_MOTIONS_AGGREGATES,
                 },
                 provider.CurrentUser,
             );
@@ -581,6 +655,7 @@ export class CommitteesOpenMotionsWidgetComponent
                 maxRows,
                 hasLoadedOnce: true,
                 totalMatchingCount,
+                aggregateResults: result.AggregateResults,
             });
         } catch (err) {
             if (requestId !== this.activeRequestId) {

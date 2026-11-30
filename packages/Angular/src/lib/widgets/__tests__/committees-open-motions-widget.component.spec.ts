@@ -32,7 +32,11 @@ import {
     LoadCommitteesWidgets,
     MAX_OPEN_MOTIONS_MAX_ROWS,
     MIN_OPEN_MOTIONS_MAX_ROWS,
+    OPEN_MOTIONS_AGGREGATES,
+    OPEN_MOTIONS_AGGREGATE_BALLOTS_ALIAS,
     OPEN_MOTIONS_AGGREGATE_MAX_ROWS,
+    OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS,
+    OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS,
     OPEN_MOTIONS_SUPPORTED_SURFACES,
     type CommitteesWidgetHostProps,
     type OpenMotionRow,
@@ -240,6 +244,7 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
                 expect(params.OrderBy).toBe('__mj_CreatedAt DESC');
                 expect(params.MaxRows).toBe(OPEN_MOTIONS_AGGREGATE_MAX_ROWS);
                 expect(params.ExtraFilter).toBe("Result IN ('Pending', 'Tabled')");
+                expect(params.Aggregates).toEqual(OPEN_MOTIONS_AGGREGATES);
                 return makeOkResult(rows);
             });
 
@@ -424,6 +429,91 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         expect(el.textContent).toContain('6 Pending');
         expect(el.textContent).toContain('3 Tabled');
         expect(el.textContent).toContain('15');
+    });
+
+    it('uses server AggregateResults so StatusBadges and ActiveBallotCount stay consistent with TotalOpenCount above the batch cap', async () => {
+        const nullAggSummary = BuildOpenMotionsSummary({
+            motions: [],
+            aggregateResults: [
+                {
+                    expression: OPEN_MOTIONS_AGGREGATES[0].expression,
+                    alias: OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS,
+                    value: null,
+                },
+                {
+                    expression: OPEN_MOTIONS_AGGREGATES[1].expression,
+                    alias: OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS,
+                    value: null,
+                    error: 'aggregate skipped',
+                },
+            ],
+        });
+        expect(nullAggSummary.TotalOpenCount).toBe(0);
+        expect(nullAggSummary.PendingCount).toBe(0);
+        expect(nullAggSummary.TabledCount).toBe(0);
+        expect(nullAggSummary.StatusBadges).toEqual([]);
+
+        const sampleBatch: OpenMotionRow[] = Array.from({ length: 6 }, (_, idx) => ({
+            ID: `33333333-3333-4333-8333-33333333332${idx}`,
+            Name: `Batch Motion ${idx + 1}`,
+            CommitteeID: COMMITTEE_1,
+            MeetingID: null,
+            VotingElectionID: idx === 0 ? ELECTION_1 : null,
+            Result: idx < 4 ? 'Pending' : 'Tabled',
+            YesCount: 0,
+            NoCount: 0,
+            AbstainCount: 0,
+        }));
+
+        const runViewSpy = vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue({
+            ...makeOkResult<OpenMotionRow>(sampleBatch),
+            TotalRowCount: 620,
+            AggregateResults: [
+                {
+                    expression: OPEN_MOTIONS_AGGREGATES[0].expression,
+                    alias: OPEN_MOTIONS_AGGREGATE_PENDING_ALIAS,
+                    value: '420',
+                },
+                {
+                    expression: OPEN_MOTIONS_AGGREGATES[1].expression,
+                    alias: OPEN_MOTIONS_AGGREGATE_TABLED_ALIAS,
+                    value: 200,
+                },
+                {
+                    expression: OPEN_MOTIONS_AGGREGATES[2].expression,
+                    alias: OPEN_MOTIONS_AGGREGATE_BALLOTS_ALIAS,
+                    value: 18,
+                },
+            ],
+        });
+
+        const fixture = await createCompiledWidgetFixture();
+        fixture.componentInstance.Provider = createStubProvider(true);
+        fixture.componentInstance.WidgetHostProps = createHostProps({
+            surface: 'dashboard',
+            userSettings: { maxRows: 2 },
+        });
+        fixture.detectChanges();
+
+        await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
+        fixture.detectChanges();
+
+        expect(runViewSpy).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.Summary.TotalOpenCount).toBe(620);
+        expect(fixture.componentInstance.Summary.PendingCount).toBe(420);
+        expect(fixture.componentInstance.Summary.TabledCount).toBe(200);
+        expect(fixture.componentInstance.Summary.ActiveBallotCount).toBe(18);
+        expect(fixture.componentInstance.Summary.VisibleMotions).toHaveLength(2);
+        expect(fixture.componentInstance.Summary.StatusBadges).toEqual([
+            { Status: 'Pending', Label: '420 Pending', Count: 420, Tone: 'warning' },
+            { Status: 'Tabled', Label: '200 Tabled', Count: 200, Tone: 'neutral' },
+        ]);
+
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.textContent).toContain('620');
+        expect(el.textContent).toContain('420 Pending');
+        expect(el.textContent).toContain('200 Tabled');
+        expect(el.textContent).toContain('18 e-ballots');
     });
 
     it('skips querying when caller lacks CanRead permission', async () => {

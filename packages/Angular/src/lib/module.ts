@@ -102,10 +102,7 @@ import { BallotCloseDialogComponent } from './motions-ballots/ballot-close-dialo
 import { AgendaBuilderComponent } from './meeting-detail/agenda-builder.component';
 import { PersonCreateDialogComponent } from './shared/person-create-dialog.component';
 import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.component';
-import {
-    CommitteesUpcomingMeetingsWidgetComponent,
-    LoadCommitteesWidgets,
-} from './widgets/index';
+import { LoadCommitteesWidgets } from './widgets/index';
 
 const GENERATED_FORM_COMPONENTS = [
     mjBizAppsCommitteesArtifactFormComponent,
@@ -200,7 +197,6 @@ const GENERATED_FORM_COMPONENTS = [
         CommitteeMinutesDocsTabComponent,
         CommitteeWorkTabComponent,
         CommitteeRosterTermsTabComponent,
-        CommitteesUpcomingMeetingsWidgetComponent,
     ],
     exports: [
         CommitteeDashboardComponent,
@@ -243,7 +239,6 @@ const GENERATED_FORM_COMPONENTS = [
         CommitteeMinutesDocsTabComponent,
         CommitteeWorkTabComponent,
         CommitteeRosterTermsTabComponent,
-        CommitteesUpcomingMeetingsWidgetComponent,
     ]
 })
 export class CommitteesModule { }

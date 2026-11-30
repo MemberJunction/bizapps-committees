@@ -138,6 +138,13 @@ describe('Widgets & Package Hygiene Gate (S1-AC-4)', () => {
         const publicApi = readFileSync(join(ANGULAR_PKG_DIR, 'src/public-api.ts'), 'utf8');
         expect(publicApi).toContain("export * from './lib/widgets/index'");
 
+        const moduleSrc = readFileSync(join(ANGULAR_PKG_DIR, 'src/lib/module.ts'), 'utf8');
+        expect(moduleSrc).not.toContain('CommitteesUpcomingMeetingsWidgetComponent');
+        expect(moduleSrc).toMatch(
+            /import\s*\{[^}]*\bLoadCommitteesWidgets\b[^}]*\}\s*from\s*['"]\.\/widgets\/index['"]/,
+        );
+        expect(moduleSrc).toContain('LoadCommitteesWidgets();');
+
         // Verify repo root pnpm-lock.yaml exists
         const lockContent = readFileSync(join(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8');
         expect(lockContent.length).toBeGreaterThan(0);

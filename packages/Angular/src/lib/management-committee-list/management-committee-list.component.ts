@@ -150,10 +150,8 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
     }
 
     OnToggleExpand(committeeID: string): void {
-        this.navigation.OpenEntityRecord(
-            'Committees: Committees',
-            CompositeKey.FromID(committeeID),
-        );
+        this.ExpandedCommitteeID = this.ExpandedCommitteeID === committeeID ? null : committeeID;
+        this.cdr.markForCheck();
     }
 
     async OnDialogClosed(result: CommitteeDialogResult): Promise<void> {

@@ -11,36 +11,18 @@ const require = createRequire(import.meta.url);
 // to throw NG0203.
 const SINGLETON_ANGULAR_PACKAGES = [
   '@angular/core',
-  '@angular/core/testing',
   '@angular/common',
   '@angular/compiler',
   '@angular/forms',
   '@angular/platform-browser',
-  '@angular/platform-browser/testing',
   '@angular/router',
 ] as const;
 
-function resolveInteractiveComponentTypesEntry(): string {
-  try {
-    const dashboardViewerRequire = createRequire(
-      require.resolve('@memberjunction/ng-dashboard-viewer/package.json'),
-    );
-    return dashboardViewerRequire.resolve('@memberjunction/interactive-component-types');
-  } catch {
-    return require.resolve('@memberjunction/interactive-component-types');
-  }
-}
-
 function buildExactAliases(packages: readonly string[]): Array<{ find: RegExp; replacement: string }> {
-  const aliases = packages.map((pkg) => ({
+  return packages.map((pkg) => ({
     find: new RegExp(`^${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
     replacement: require.resolve(pkg),
   }));
-  aliases.push({
-    find: /^@memberjunction\/interactive-component-types$/,
-    replacement: resolveInteractiveComponentTypesEntry(),
-  });
-  return aliases;
 }
 
 export default defineConfig({
@@ -53,14 +35,7 @@ export default defineConfig({
     include: ['src/**/__tests__/**/*.{test,spec}.ts'],
     server: {
       deps: {
-        inline: [
-          /@memberjunction\/ng-/,
-          /@memberjunction\/ui-primitives-core/,
-          /@memberjunction\/interactive-component-types/,
-          /\/MJ\/packages\/Angular\//,
-          /\/MJ\/packages\/UI\//,
-          /\/MJ\/packages\/InteractiveComponents\//,
-        ],
+        inline: [/@memberjunction\/ng-/, /\/MJ\/packages\/Angular\//],
       },
     },
   },

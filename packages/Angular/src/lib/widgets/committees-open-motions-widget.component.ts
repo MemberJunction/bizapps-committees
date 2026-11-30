@@ -36,6 +36,7 @@ import {
     buildIdInFilter,
     chunkIds,
     isValidUuid,
+    quoteUuidLiteral,
     stripMarkdownPreview,
     type CommitteesPrimitiveIconName,
     type CommitteesPrimitiveTone,
@@ -610,7 +611,7 @@ export class CommitteesOpenMotionsWidgetComponent extends BaseCommitteesWidgetCo
             const fetchMaxRows = Math.min(maxItems * 3, 60);
             const committeeId = this.EffectiveCommitteeFilterId;
             const extraFilter = committeeId
-                ? `Result = 'Pending' AND CommitteeID = '${committeeId}'`
+                ? `Result = 'Pending' AND CommitteeID = ${quoteUuidLiteral(committeeId)}`
                 : "Result = 'Pending'";
 
             const motionsRes = await rv.RunView<OpenMotionRow>(

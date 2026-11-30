@@ -148,7 +148,8 @@ export function stripMarkdownPreview(raw: string | null | undefined): string {
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
         .replace(/^#{1,6}\s+/gm, '')
-        .replace(/[*_~>-]{1,3}/g, ' ')
+        .replace(/^\s*(?:[-*+>]{1,3})\s+/gm, '')
+        .replace(/[*_~]{1,3}/g, '')
         .replace(/\s+/g, ' ')
         .trim();
 }

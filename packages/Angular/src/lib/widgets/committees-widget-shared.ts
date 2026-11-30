@@ -229,15 +229,17 @@ export function StripWidgetMarkdown(raw: string | null | undefined, maxLength: n
     return `${cleaned.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 }
 
-/** Checks entity read permission on `provider` via `EntityByName(...).GetUserPermisions(CurrentUser)`. */
+/**
+ * Checks entity read permission on `provider` via `EntityByName(...).GetUserPermisions(CurrentUser)`.
+ * Fails closed when `provider`, `CurrentUser`, entity metadata, or `GetUserPermisions` is missing.
+ */
 export function CanReadWidgetEntity(provider: IMetadataProvider | null | undefined, entityName: string): boolean {
     if (!provider || typeof provider.EntityByName !== 'function') return false;
-    const info = provider.EntityByName(entityName);
-    if (!info) return false;
-    if (provider.CurrentUser && typeof info.GetUserPermisions === 'function') {
-        return info.GetUserPermisions(provider.CurrentUser)?.CanRead === true;
-    }
-    return true;
+    const user = provider.CurrentUser;
+    if (!user) return false;
+    const entity = provider.EntityByName(entityName);
+    if (!entity || typeof entity.GetUserPermisions !== 'function') return false;
+    return entity.GetUserPermisions(user)?.CanRead === true;
 }
 
 function readDefinedObjectProp(
@@ -724,9 +726,10 @@ export abstract class BaseCommitteesWidgetComponent
     }
 
     private readUserInfoEngineSettings(): Readonly<CommitteesWidgetJsonObject> {
-        if (!this.UserStateScope) return {};
+        const scopeKey = this.UserStateScope;
+        if (!scopeKey) return {};
         try {
-            const raw = UserInfoEngine.Instance.GetSetting(this.UserStateScope);
+            const raw = UserInfoEngine.Instance.GetSetting(scopeKey);
             if (!raw) return {};
             const parsed = JSON.parse(raw) as
                 | CommitteesWidgetJsonObject
@@ -738,8 +741,13 @@ export abstract class BaseCommitteesWidgetComponent
             if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
                 return parsed;
             }
-        } catch {
-            // Ignore malformed persisted settings payload
+        } catch (err) {
+            LogError(
+                `readUserInfoEngineSettings: failed to parse persisted settings for UserStateScope key '${scopeKey}'`,
+                undefined,
+                err,
+            );
+            return {};
         }
         return {};
     }

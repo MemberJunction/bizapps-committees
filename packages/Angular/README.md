@@ -20,6 +20,15 @@ Governance workspaces compose standalone One Contract UI primitives directly ins
 - **Motions & Ballots (`MotionsBallotsComponent`)**:
   - Uses `<mj-stat-tile>` ballot register KPIs, `<mj-card>` open ballot hero & immutable audit trail cards, `<mj-metric>` participation/threshold metrics, `<mj-row>` voter roll & audit rows, `<mj-surface>` motion register container, and `<mj-badge>` status/voter badges.
 
+## Pluggable Dashboard Widgets (`BaseDashboardPart` / `LoadCommitteesWidgets`)
+
+Standalone compiled Angular widgets exported from `@mj-biz-apps/committees-ng` (`src/lib/widgets/`, retained via `LoadCommitteesWidgets()`), composed strictly from `@memberjunction/ui-primitives-core/angular` (`<mj-surface>`, `<mj-card>`, `<mj-stat-tile>`, `<mj-metric>`, `<mj-badge>`, `<mj-row>`, `<mj-icon>`) with semantic `--mj-*` tokens and fail-closed `CurrentUser` / scope guards (neither widget is declared or exported by `CommitteesModule`):
+
+| Widget Class | Registration Key (`BaseDashboardPart`) | Icon | Kind | Supported Surfaces | Default Span | Source App |
+|---|---|---|---|---|---|---|
+| `CommitteesUpcomingMeetingsWidgetComponent` | `CommitteesUpcomingMeetingsWidget` | `fa-solid fa-calendar-days` | `compiled-angular` | `['home', 'dashboard', 'tray', 'companion']` | `{ colSpan: 6, rowSpan: 2 }` | `Committees` |
+| `CommitteesOpenMotionsWidgetComponent` | `CommitteesOpenMotionsWidget` | `fa-solid fa-gavel` | `compiled-angular` | `['home', 'dashboard', 'desktop-widget']` | `{ colSpan: 6, rowSpan: 2 }` | `Committees` |
+
 ## Collaboration Space UI Drivers & Band-Aware Architecture
 
 Committees mounts directly inside Collaboration Spaces via `LoadCommitteeSpaceUIDrivers()`:

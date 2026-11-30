@@ -32,6 +32,7 @@ import {
     LoadCommitteesWidgets,
     MAX_UPCOMING_MEETINGS_MAX_ROWS,
     MIN_UPCOMING_MEETINGS_MAX_ROWS,
+    UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS,
     UPCOMING_MEETINGS_SUPPORTED_SURFACES,
     type CommitteesWidgetHostProps,
     type UpcomingMeetingRow,
@@ -232,7 +233,7 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
                 expect(params.EntityName).toBe(COMMITTEES_MEETINGS_ENTITY);
                 expect(params.ResultType).toBe('simple');
                 expect(params.OrderBy).toBe('StartsAt ASC');
-                expect(params.MaxRows).toBe(DEFAULT_UPCOMING_MEETINGS_MAX_ROWS);
+                expect(params.MaxRows).toBe(UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS);
                 expect(params.ExtraFilter).toContain('StartsAt >=');
                 expect(params.ExtraFilter).toContain("Status NOT IN ('Cancelled', 'Completed')");
                 return makeOkResult(rows);
@@ -377,10 +378,26 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         });
         expect(clampedHigh.MaxRowsApplied).toBe(MAX_UPCOMING_MEETINGS_MAX_ROWS);
 
-        // Verify userSettings.maxRows drives RunView MaxRows
+        // Verify userSettings.maxRows caps visible rows while aggregate counts reflect all matching meetings
+        const liveNowMs = Date.now();
+        const totalRows: UpcomingMeetingRow[] = Array.from({ length: 8 }, (_, idx) => ({
+            ID: `11111111-1111-4111-8111-11111111111${idx}`,
+            Name: `Meeting ${idx + 1}`,
+            StartsAt: new Date(
+                liveNowMs + (idx < 4 ? idx + 1 : idx < 6 ? 14 + idx : 40 + idx) * 86_400_000,
+            ).toISOString(),
+            EndsAt: null,
+            Status: 'Scheduled',
+            LocationType: 'Virtual',
+            Location: null,
+            VideoJoinURL: null,
+        }));
         const runViewSpy = vi
             .spyOn(RunView.prototype, 'RunView')
-            .mockResolvedValue(makeOkResult<UpcomingMeetingRow>([]));
+            .mockResolvedValue({
+                ...makeOkResult<UpcomingMeetingRow>(totalRows),
+                TotalRowCount: 12,
+            });
 
         const fixture = await createCompiledWidgetFixture();
         fixture.componentInstance.Provider = createStubProvider(true);
@@ -391,9 +408,18 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         fixture.detectChanges();
 
         await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
+        fixture.detectChanges();
         expect(runViewSpy).toHaveBeenCalledTimes(1);
-        expect(runViewSpy.mock.calls[0][0].MaxRows).toBe(3);
+        expect(runViewSpy.mock.calls[0][0].MaxRows).toBe(UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS);
+        expect(fixture.componentInstance.Summary.MaxRowsApplied).toBe(3);
+        expect(fixture.componentInstance.Summary.VisibleMeetings).toHaveLength(3);
+        expect(fixture.componentInstance.Summary.Next7DaysCount).toBe(4);
+        expect(fixture.componentInstance.Summary.Next30DaysCount).toBe(6);
+        expect(fixture.componentInstance.Summary.UpcomingCount).toBe(12);
         expect(fixture.componentInstance.IsCompactSurface).toBe(true);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelectorAll('mj-row')).toHaveLength(3);
+        expect(el.textContent).toContain('6');
     });
 
     it('skips querying when caller lacks CanRead permission', async () => {

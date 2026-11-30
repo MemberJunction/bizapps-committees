@@ -60,6 +60,7 @@ export const COMMITTEES_UPCOMING_MEETINGS_WIDGET_CLASS = 'CommitteesUpcomingMeet
 export const DEFAULT_UPCOMING_MEETINGS_MAX_ROWS = 6;
 export const MIN_UPCOMING_MEETINGS_MAX_ROWS = 1;
 export const MAX_UPCOMING_MEETINGS_MAX_ROWS = 20;
+export const UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS = 500;
 export const UPCOMING_MEETINGS_WINDOW_DAYS = 30;
 export const UPCOMING_MEETINGS_WEEK_DAYS = 7;
 
@@ -152,7 +153,7 @@ const BASE_UPCOMING_MEETINGS_DISCOVERY = BuildWidgetDiscoveryFromCompiledClass(
                 type: 'number',
                 required: false,
                 defaultValue: DEFAULT_UPCOMING_MEETINGS_MAX_ROWS,
-                description: 'Maximum number of upcoming meetings fetched and displayed.',
+                description: 'Maximum number of upcoming meetings displayed.',
             },
         ],
         SettingsSchema: UPCOMING_MEETINGS_SETTINGS_SCHEMA,
@@ -267,6 +268,7 @@ export function BuildUpcomingMeetingsSummary(params: {
     readonly maxRows?: number;
     readonly referenceDate?: Date;
     readonly hasLoadedOnce?: boolean;
+    readonly totalMatchingCount?: number;
 }): UpcomingMeetingsSummary {
     const now = params.referenceDate ?? new Date();
     const nowMs = now.getTime();
@@ -319,24 +321,30 @@ export function BuildUpcomingMeetingsSummary(params: {
     const next7DaysCount = ordered.filter((item) => item.IsWithin7Days).length;
     const next30DaysCount = ordered.filter((item) => item.IsWithin30Days).length;
     const visibleMeetings = ordered.slice(0, maxRows);
+    const upcomingCount =
+        typeof params.totalMatchingCount === 'number' &&
+        Number.isFinite(params.totalMatchingCount) &&
+        params.totalMatchingCount > ordered.length
+            ? Math.floor(params.totalMatchingCount)
+            : ordered.length;
 
     const hasLiveMeeting = ordered.some((item) => item.Status === 'InProgress');
     const statTone: PrimitiveTone = hasLiveMeeting
         ? 'success'
-        : ordered.length > 0
+        : upcomingCount > 0
           ? 'info'
           : 'neutral';
     const statBadgeText = hasLiveMeeting
         ? 'In Progress'
         : next7DaysCount > 0
           ? `${next7DaysCount} this week`
-          : ordered.length > 0
+          : upcomingCount > 0
             ? 'Scheduled'
             : 'Clear';
 
     return {
         HasLoadedOnce: params.hasLoadedOnce ?? true,
-        UpcomingCount: ordered.length,
+        UpcomingCount: upcomingCount,
         Next7DaysCount: next7DaysCount,
         Next30DaysCount: next30DaysCount,
         MaxRowsApplied: maxRows,
@@ -534,7 +542,9 @@ export class CommitteesUpcomingMeetingsWidgetComponent
 
     /**
      * Loads upcoming meetings via a single `RunView` (`ResultType: 'simple'`) sorted ascending
-     * by `StartsAt` and bounded by `MaxRows`.
+     * by `StartsAt`. Fetches up to `UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS` so aggregate counts
+     * (`UpcomingCount`, `Next7DaysCount`, `Next30DaysCount`) reflect true totals independent of
+     * the display `MaxRows` slice.
      */
     public async loadContent(): Promise<void> {
         const requestId = ++this.activeRequestId;
@@ -554,6 +564,7 @@ export class CommitteesUpcomingMeetingsWidgetComponent
 
         try {
             const referenceDate = new Date();
+            const queryMaxRows = Math.max(maxRows, UPCOMING_MEETINGS_AGGREGATE_MAX_ROWS);
             const rv = RunView.FromMetadataProvider(provider);
             const result = await rv.RunView<UpcomingMeetingRow>(
                 {
@@ -561,7 +572,7 @@ export class CommitteesUpcomingMeetingsWidgetComponent
                     ExtraFilter: BuildUpcomingMeetingsFilter(referenceDate),
                     Fields: UPCOMING_MEETING_FIELDS,
                     OrderBy: 'StartsAt ASC',
-                    MaxRows: maxRows,
+                    MaxRows: queryMaxRows,
                     ResultType: 'simple',
                 },
                 provider.CurrentUser,
@@ -578,11 +589,16 @@ export class CommitteesUpcomingMeetingsWidgetComponent
             }
 
             const rows: UpcomingMeetingRow[] = Array.isArray(result.Results) ? result.Results : [];
+            const totalMatchingCount =
+                typeof result.TotalRowCount === 'number' && result.TotalRowCount > rows.length
+                    ? result.TotalRowCount
+                    : undefined;
             this.Summary = BuildUpcomingMeetingsSummary({
                 meetings: rows,
                 maxRows,
                 referenceDate,
                 hasLoadedOnce: true,
+                totalMatchingCount,
             });
         } catch (err) {
             if (requestId !== this.activeRequestId) {

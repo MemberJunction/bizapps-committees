@@ -1,0 +1,141 @@
+<mj-surface
+  class="comw-surface"
+  [class.comw-compact]="IsCompactSurface"
+  Level="bare"
+  [Frameless]="true"
+  Padding="none"
+  Radius="none"
+  [attr.data-surface]="surface"
+  [attr.data-size]="sizeClass"
+  aria-label="Open Motions">
+  <span mjSurfaceBody class="comw-body">
+    <span class="comw-summary-strip">
+      <mj-stat-tile
+        class="comw-stat-tile"
+        Label="Open Motions"
+        [Value]="Summary.TotalOpenCount"
+        IconName="activity"
+        [IconTone]="Summary.StatTone"
+        [Tone]="Summary.StatTone"
+        [BadgeText]="IsCompactSurface ? null : Summary.StatBadgeText"
+        [BadgeTone]="Summary.StatTone"
+        BadgeVariant="subtle"
+        [Size]="IsCompactSurface ? 'xs' : 'sm'"
+        Level="elevated"
+        Elevation="sm"
+        [AriaLabel]="'Open committee motions count: ' + Summary.TotalOpenCount" />
+      @if (!IsCompactSurface) {
+        <mj-card class="comw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="none">
+          <span mjCardBody class="comw-metric-body">
+            <mj-metric
+              Label="Active E-Ballots"
+              [Value]="Summary.ActiveBallotCount"
+              [Tone]="Summary.ActiveBallotCount > 0 ? 'info' : 'neutral'"
+              Size="sm"
+              Density="sm" />
+          </span>
+        </mj-card>
+      }
+    </span>
+
+    @if (Summary.StatusBadges.length > 0) {
+      <span class="comw-status-badges" aria-label="Open motion counts by status">
+        @for (badge of Summary.StatusBadges; track badge.Status) {
+          <mj-badge [Tone]="badge.Tone" Variant="subtle" Size="xs" [Pill]="true">
+            {{ badge.Label }}
+          </mj-badge>
+        }
+      </span>
+    }
+
+    <mj-card
+      class="comw-list-card"
+      Level="elevated"
+      Elevation="sm"
+      [Padding]="IsCompactSurface ? 'sm' : 'md'"
+      [Gap]="IsCompactSurface ? 'xs' : 'sm'"
+      AriaLabel="Open committee motions list">
+      <span mjCardHeader class="comw-card-header">
+        <span class="comw-card-title-group">
+          <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+          <span class="comw-card-title">Pending &amp; Tabled Motions</span>
+        </span>
+        <mj-badge
+          Tone="neutral"
+          Variant="subtle"
+          Size="xs"
+          [Pill]="true"
+          [Interactive]="!IsLoading"
+          AriaLabel="Refresh open motions"
+          (Activated)="loadContent()">
+          {{ IsLoading ? 'Refreshing…' : 'Refresh' }}
+        </mj-badge>
+      </span>
+
+      <span mjCardBody class="comw-card-body">
+        @if (IsLoading && !Summary.HasLoadedOnce) {
+          <mj-row Density="sm" role="status" aria-label="Loading open motions">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="activity" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="comw-state-text">Loading open motions…</span>
+          </mj-row>
+        } @else if (ErrorMessage) {
+          <mj-row Density="sm" Tone="error">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="comw-state-text" role="alert">{{ ErrorMessage }}</span>
+            <span mjRowTrailing>
+              <mj-badge
+                Tone="error"
+                Variant="subtle"
+                Size="xs"
+                [Pill]="true"
+                [Interactive]="true"
+                AriaLabel="Retry loading open motions"
+                (Activated)="loadContent()">
+                Retry
+              </mj-badge>
+            </span>
+          </mj-row>
+        } @else if (Summary.VisibleMotions.length === 0) {
+          <mj-row Density="sm" data-state="empty">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="comw-state-text">No open motions awaiting action.</span>
+          </mj-row>
+        } @else {
+          @for (item of Summary.VisibleMotions; track item.ID) {
+            <mj-row
+              class="comw-motion-row"
+              Density="sm"
+              [Interactive]="true"
+              [Tone]="item.StatusTone"
+              (AfterSelect)="OnOpenMotion(item)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon [Name]="item.IconName" Size="sm" [Tone]="item.StatusTone" [Decorative]="true" />
+              </span>
+              <span mjRowContent class="comw-row-content">
+                <span class="comw-row-title">{{ item.Name }}</span>
+                @if (item.CommitteeLabel || item.MeetingLabel || item.TallySummary) {
+                  <span class="comw-row-meta">
+                    @if (item.CommitteeLabel) { {{ item.CommitteeLabel }} }
+                    @if (item.MeetingLabel) { @if (item.CommitteeLabel) { · }{{ item.MeetingLabel }} }
+                    @if (!IsCompactSurface && item.TallySummary) { @if (item.CommitteeLabel || item.MeetingLabel) { · }{{ item.TallySummary }} }
+                  </span>
+                }
+              </span>
+              <span mjRowTrailing class="comw-row-trailing">
+                <mj-badge [Tone]="item.StatusTone" Variant="subtle" Size="xs" [Pill]="true">
+                  {{ item.StatusLabel }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        }
+      </span>
+    </mj-card>
+  </span>
+</mj-surface>

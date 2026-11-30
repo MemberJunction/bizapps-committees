@@ -1,0 +1,125 @@
+:host {
+    display: block;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.comw-surface {
+    display: block;
+    height: 100%;
+    width: 100%;
+    color: var(--mj-text-primary);
+}
+
+.comw-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-3);
+    height: 100%;
+    min-height: 0;
+}
+
+.comw-compact .comw-body {
+    gap: var(--mj-space-2);
+}
+
+.comw-summary-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: var(--mj-space-2);
+}
+
+.comw-compact .comw-summary-strip {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.comw-stat-tile,
+.comw-metric-card {
+    min-width: 0;
+}
+
+.comw-metric-body {
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+.comw-status-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mj-space-1-5);
+}
+
+.comw-list-card {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.comw-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mj-space-2);
+}
+
+.comw-card-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mj-space-2);
+    min-width: 0;
+}
+
+.comw-card-title {
+    font-size: var(--mj-text-sm);
+    font-weight: var(--mj-font-semibold);
+    color: var(--mj-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.comw-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mj-space-1);
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.comw-state-text {
+    font-size: var(--mj-text-sm);
+    color: var(--mj-text-secondary);
+}
+
+.comw-row-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--mj-space-0-5);
+}
+
+.comw-row-title {
+    font-size: var(--mj-text-sm);
+    font-weight: var(--mj-font-medium);
+    color: var(--mj-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.comw-row-meta {
+    font-size: var(--mj-text-xs);
+    color: var(--mj-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.comw-row-trailing {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mj-space-1);
+    flex-shrink: 0;
+}

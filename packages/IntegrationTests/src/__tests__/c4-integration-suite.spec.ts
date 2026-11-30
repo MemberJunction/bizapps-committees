@@ -33,6 +33,7 @@ import {
     CommitteesWorldChecks,
     MinuteArtifactDualReadChecks,
     PgParityAndBoundaryChecks,
+    PluggableWidgetsChecks,
     SetWorld,
     VotingMotionBallotsChecks,
 } from '../index.js';
@@ -136,6 +137,7 @@ describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
             'voting-motion-ballots',
             'minute-artifact-dual-read',
             'pg-parity-and-boundary',
+            'pluggable-widgets',
         ];
         for (const bundle of expectedBundles) {
             expect(registry.GetBundle(bundle).length, `Bundle '${bundle}' must have checks`).toBeGreaterThan(0);
@@ -146,6 +148,7 @@ describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
         expect(VotingMotionBallotsChecks.length).toBe(5);
         expect(MinuteArtifactDualReadChecks.length).toBe(7);
         expect(PgParityAndBoundaryChecks.length).toBe(9);
+        expect(PluggableWidgetsChecks.length).toBe(3);
     });
 
     it('registers C4 custom entities, actions, and Space server drivers in ClassFactory', () => {

@@ -32,6 +32,7 @@ import {
     LoadCommitteesWidgets,
     MAX_OPEN_MOTIONS_MAX_ROWS,
     MIN_OPEN_MOTIONS_MAX_ROWS,
+    OPEN_MOTIONS_AGGREGATE_MAX_ROWS,
     OPEN_MOTIONS_SUPPORTED_SURFACES,
     type CommitteesWidgetHostProps,
     type OpenMotionRow,
@@ -237,7 +238,7 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
                 expect(params.EntityName).toBe(COMMITTEES_MOTIONS_ENTITY);
                 expect(params.ResultType).toBe('simple');
                 expect(params.OrderBy).toBe('__mj_CreatedAt DESC');
-                expect(params.MaxRows).toBe(DEFAULT_OPEN_MOTIONS_MAX_ROWS);
+                expect(params.MaxRows).toBe(OPEN_MOTIONS_AGGREGATE_MAX_ROWS);
                 expect(params.ExtraFilter).toBe("Result IN ('Pending', 'Tabled')");
                 return makeOkResult(rows);
             });
@@ -381,9 +382,23 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         });
         expect(clampedHigh.MaxRowsApplied).toBe(MAX_OPEN_MOTIONS_MAX_ROWS);
 
+        const manyOpenRows: OpenMotionRow[] = Array.from({ length: 9 }, (_, idx) => ({
+            ID: `33333333-3333-4333-8333-33333333331${idx}`,
+            Name: `Motion ${idx + 1}`,
+            CommitteeID: COMMITTEE_1,
+            MeetingID: null,
+            VotingElectionID: idx < 2 ? ELECTION_1 : null,
+            Result: idx < 6 ? 'Pending' : 'Tabled',
+            YesCount: 0,
+            NoCount: 0,
+            AbstainCount: 0,
+        }));
         const runViewSpy = vi
             .spyOn(RunView.prototype, 'RunView')
-            .mockResolvedValue(makeOkResult<OpenMotionRow>([]));
+            .mockResolvedValue({
+                ...makeOkResult<OpenMotionRow>(manyOpenRows),
+                TotalRowCount: 15,
+            });
 
         const fixture = await createCompiledWidgetFixture();
         fixture.componentInstance.Provider = createStubProvider(true);
@@ -394,9 +409,21 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         fixture.detectChanges();
 
         await vi.waitFor(() => expect(fixture.componentInstance.IsLoading).toBe(false));
+        fixture.detectChanges();
         expect(runViewSpy).toHaveBeenCalledTimes(1);
-        expect(runViewSpy.mock.calls[0][0].MaxRows).toBe(4);
+        expect(runViewSpy.mock.calls[0][0].MaxRows).toBe(OPEN_MOTIONS_AGGREGATE_MAX_ROWS);
+        expect(fixture.componentInstance.Summary.MaxRowsApplied).toBe(4);
+        expect(fixture.componentInstance.Summary.VisibleMotions).toHaveLength(4);
+        expect(fixture.componentInstance.Summary.TotalOpenCount).toBe(15);
+        expect(fixture.componentInstance.Summary.PendingCount).toBe(6);
+        expect(fixture.componentInstance.Summary.TabledCount).toBe(3);
+        expect(fixture.componentInstance.Summary.ActiveBallotCount).toBe(2);
         expect(fixture.componentInstance.IsCompactSurface).toBe(true);
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelectorAll('mj-row')).toHaveLength(4);
+        expect(el.textContent).toContain('6 Pending');
+        expect(el.textContent).toContain('3 Tabled');
+        expect(el.textContent).toContain('15');
     });
 
     it('skips querying when caller lacks CanRead permission', async () => {

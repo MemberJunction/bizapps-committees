@@ -60,6 +60,7 @@ export const COMMITTEES_OPEN_MOTIONS_WIDGET_CLASS = 'CommitteesOpenMotionsWidget
 export const DEFAULT_OPEN_MOTIONS_MAX_ROWS = 6;
 export const MIN_OPEN_MOTIONS_MAX_ROWS = 1;
 export const MAX_OPEN_MOTIONS_MAX_ROWS = 20;
+export const OPEN_MOTIONS_AGGREGATE_MAX_ROWS = 500;
 
 /** Canonical host surfaces supported by {@link CommitteesOpenMotionsWidgetComponent}. */
 export const OPEN_MOTIONS_SUPPORTED_SURFACES: readonly CommitteesWidgetSurface[] = [
@@ -162,7 +163,7 @@ const BASE_OPEN_MOTIONS_DISCOVERY = BuildWidgetDiscoveryFromCompiledClass(
                 type: 'number',
                 required: false,
                 defaultValue: DEFAULT_OPEN_MOTIONS_MAX_ROWS,
-                description: 'Maximum number of open motions fetched and displayed.',
+                description: 'Maximum number of open motions displayed.',
             },
         ],
         SettingsSchema: OPEN_MOTIONS_SETTINGS_SCHEMA,
@@ -248,6 +249,7 @@ export function BuildOpenMotionsSummary(params: {
     readonly motions: readonly OpenMotionRow[];
     readonly maxRows?: number;
     readonly hasLoadedOnce?: boolean;
+    readonly totalMatchingCount?: number;
 }): OpenMotionsSummary {
     const maxRows = ResolveWidgetMaxRows({
         explicitMaxRows: params.maxRows,
@@ -305,7 +307,12 @@ export function BuildOpenMotionsSummary(params: {
         });
     }
 
-    const totalOpen = items.length;
+    const totalOpen =
+        typeof params.totalMatchingCount === 'number' &&
+        Number.isFinite(params.totalMatchingCount) &&
+        params.totalMatchingCount > items.length
+            ? Math.floor(params.totalMatchingCount)
+            : items.length;
     const statTone: PrimitiveTone =
         pendingCount > 0 ? 'warning' : totalOpen > 0 ? 'info' : 'neutral';
     const statBadgeText =
@@ -519,8 +526,9 @@ export class CommitteesOpenMotionsWidgetComponent
     }
 
     /**
-     * Loads open motions (`Pending` / `Tabled`) via a single `RunView` (`ResultType: 'simple'`)
-     * bounded by `MaxRows`.
+     * Loads open motions (`Pending` / `Tabled`) via a single `RunView` (`ResultType: 'simple'`).
+     * Fetches up to `OPEN_MOTIONS_AGGREGATE_MAX_ROWS` so aggregate counts and status badges reflect
+     * true totals independent of the display `MaxRows` slice.
      */
     public async loadContent(): Promise<void> {
         const requestId = ++this.activeRequestId;
@@ -539,6 +547,7 @@ export class CommitteesOpenMotionsWidgetComponent
         this.cdr.markForCheck();
 
         try {
+            const queryMaxRows = Math.max(maxRows, OPEN_MOTIONS_AGGREGATE_MAX_ROWS);
             const rv = RunView.FromMetadataProvider(provider);
             const result = await rv.RunView<OpenMotionRow>(
                 {
@@ -546,7 +555,7 @@ export class CommitteesOpenMotionsWidgetComponent
                     ExtraFilter: BuildOpenMotionsFilter(),
                     Fields: OPEN_MOTION_FIELDS,
                     OrderBy: '__mj_CreatedAt DESC',
-                    MaxRows: maxRows,
+                    MaxRows: queryMaxRows,
                     ResultType: 'simple',
                 },
                 provider.CurrentUser,
@@ -563,10 +572,15 @@ export class CommitteesOpenMotionsWidgetComponent
             }
 
             const rows: OpenMotionRow[] = Array.isArray(result.Results) ? result.Results : [];
+            const totalMatchingCount =
+                typeof result.TotalRowCount === 'number' && result.TotalRowCount > rows.length
+                    ? result.TotalRowCount
+                    : undefined;
             this.Summary = BuildOpenMotionsSummary({
                 motions: rows,
                 maxRows,
                 hasLoadedOnce: true,
+                totalMatchingCount,
             });
         } catch (err) {
             if (requestId !== this.activeRequestId) {

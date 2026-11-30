@@ -39,11 +39,15 @@
 - **Collaboration Space UI Drivers (`CommitteeSpaceUIDriver`, `TermSpaceUIDriver`) & 6 `BaseSpaceTab` Components**:
   - `committee:overview` (`CommitteeOverviewTabComponent`), `committee:meetings` (`CommitteeMeetingsTabComponent`), `committee:motions-ballots` (`CommitteeMotionsBallotsTabComponent` embedding `<mj-voting-explorer-ballot>`), `committee:library` (`CommitteeMinutesDocsTabComponent` embedding `<mj-artifact-viewer-panel>` with Shared-band Approved-only filter), `committee:work` (`CommitteeWorkTabComponent` embedding `<mj-collab-space-work>`), `committee:roster` (`CommitteeRosterTermsTabComponent`).
 - **Bounded Space Bundle Cache**: `CommitteeSpaceDataService` implements `ConversationEngine`-style bounded LRU caching (`MAX_CACHED_BUNDLES = 32`), in-flight deduplication, user-switch clearing, and `BaseEntity` mutation invalidation.
+- **Pluggable Dashboard Widgets (`BaseDashboardPart` + `WidgetHostProps`)**:
+  - `CommitteesUpcomingMeetingsWidgetComponent` (`CommitteesUpcomingMeetingsWidget`, `fa-solid fa-calendar-days`, `supportedSurfaces: ['home', 'dashboard', 'tray', 'companion']`, `defaultSpan: { colSpan: 4, rowSpan: 2 }`, source entity `MJ_BizApps_Tasks: Meetings` filtered to future non-cancelled/non-completed rows).
+  - `CommitteesOpenMotionsWidgetComponent` (`CommitteesOpenMotionsWidget`, `fa-solid fa-gavel`, `supportedSurfaces: ['home', 'dashboard', 'desktop-widget']`, `defaultSpan: { colSpan: 4, rowSpan: 2 }`, source entity `Committees: Motions` filtered to `Result IN ('Pending', 'Tabled')` with `OPEN_MOTIONS_AGGREGATES`).
+  - Both widgets are retained by `LoadCommitteesWidgets()` inside `LoadCommitteesClient()`, compose `@memberjunction/ui-primitives-core/angular` inside `<mj-surface Level="bare" [Frameless]="true" Padding="none">` with `--mj-*` tokens, and rely on responsive layout for mobile viewports.
 
 ## 5. RLS, Chief of Staff & Verification
 
 - **Row-Level Security**: 8 `Collaboration: Data Reach` filters (`C0300001-*`) backed by `fnCollaborationAccess` and `fnCollaborationMeetingAccess` across `Committees`, `Terms`, `Memberships`, `Motions`, `Minutes`, `Artifacts`, `Comments`, and `Meeting Governances`.
 - **Chief of Staff Skill (`Committees & Governance`)**: Updated in `metadata/chief-of-staff-skills/` to query C4 entities via `RunView` with zero legacy table references.
 - **Verification**:
-  - Unit tests (`pnpm run test`) across all packages + `@mj-biz-apps/committees-integration-tests` static/registration tests.
-  - Dual-DBMS integration suite (`test-harnesses/integration.mjs` + `packages/IntegrationTests`: `committees-world`, `c4-collaboration-meetings`, `voting-motion-ballots`, `minute-artifact-dual-read`, `pg-parity-and-boundary`) verified across SQL Server and PostgreSQL.
+  - Unit tests (`pnpm run test`) across all packages + `@mj-biz-apps/committees-integration-tests` static/registration/catalog-sync tests.
+  - Dual-DBMS integration suite (`test-harnesses/integration.mjs` + `packages/IntegrationTests`: `committees-world`, `c4-collaboration-meetings`, `voting-motion-ballots`, `minute-artifact-dual-read`, `pg-parity-and-boundary`, `pluggable-widgets`) verified across SQL Server and PostgreSQL.

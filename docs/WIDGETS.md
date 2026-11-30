@@ -4,10 +4,12 @@
 
 ## Registered Widgets
 
-| Widget | ClassFactory Key | Icon | Supported Surfaces (`WIDGET_SURFACES`) | Source Entity (`ResultType: 'simple'`) |
-|---|---|---|---|---|
-| `CommitteesUpcomingMeetingsWidgetComponent` | `CommitteesUpcomingMeetingsWidget` | `fa-solid fa-calendar-days` | `home`, `dashboard`, `tray`, `companion` | `MJ_BizApps_Tasks: Meetings` (`StartsAt >= <now>` and `Status NOT IN ('Cancelled', 'Completed')`, `OrderBy: 'StartsAt ASC'`) |
-| `CommitteesOpenMotionsWidgetComponent` | `CommitteesOpenMotionsWidget` | `fa-solid fa-gavel` | `home`, `dashboard`, `desktop-widget` | `Committees: Motions` (`Result IN ('Pending', 'Tabled')`, `OrderBy: '__mj_CreatedAt DESC'`) |
+| Widget | ClassFactory Key | Icon | `supportedSurfaces` (`WIDGET_SURFACES`) | `defaultSpan` | Source Entity (`ResultType: 'simple'`) |
+|---|---|---|---|---|---|
+| `CommitteesUpcomingMeetingsWidgetComponent` | `CommitteesUpcomingMeetingsWidget` | `fa-solid fa-calendar-days` | `['home', 'dashboard', 'tray', 'companion']` | `{ colSpan: 4, rowSpan: 2 }` (`md`) | `MJ_BizApps_Tasks: Meetings` (`StartsAt >= <now>` and `Status NOT IN ('Cancelled', 'Completed')`, `OrderBy: 'StartsAt ASC'`) |
+| `CommitteesOpenMotionsWidgetComponent` | `CommitteesOpenMotionsWidget` | `fa-solid fa-gavel` | `['home', 'dashboard', 'desktop-widget']` | `{ colSpan: 4, rowSpan: 2 }` (`md`) | `Committees: Motions` (`Result IN ('Pending', 'Tabled')`, `OrderBy: '__mj_CreatedAt DESC'`) |
+
+> **Responsive Mobile Layout**: Neither widget registers a `'mobile'` surface (which is absent from `WIDGET_SURFACES`). Mobile rendering comes from responsive layout via CSS grid/flex wrapping and compact density at narrow viewports.
 
 ## Discovery & Tree-Shaking Retention
 

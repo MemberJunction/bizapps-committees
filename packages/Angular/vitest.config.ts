@@ -20,11 +20,27 @@ const SINGLETON_ANGULAR_PACKAGES = [
   '@angular/router',
 ] as const;
 
+function resolveInteractiveComponentTypesEntry(): string {
+  try {
+    const dashboardViewerRequire = createRequire(
+      require.resolve('@memberjunction/ng-dashboard-viewer/package.json'),
+    );
+    return dashboardViewerRequire.resolve('@memberjunction/interactive-component-types');
+  } catch {
+    return require.resolve('@memberjunction/interactive-component-types');
+  }
+}
+
 function buildExactAliases(packages: readonly string[]): Array<{ find: RegExp; replacement: string }> {
-  return packages.map((pkg) => ({
+  const aliases = packages.map((pkg) => ({
     find: new RegExp(`^${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
     replacement: require.resolve(pkg),
   }));
+  aliases.push({
+    find: /^@memberjunction\/interactive-component-types$/,
+    replacement: resolveInteractiveComponentTypesEntry(),
+  });
+  return aliases;
 }
 
 export default defineConfig({

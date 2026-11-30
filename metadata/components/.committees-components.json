@@ -1,0 +1,75 @@
+[
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesUpcomingMeetingsWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "Upcoming Meetings",
+      "Description": "Upcoming committee meetings with schedule, location/video format, agenda count, and quorum risk.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesUpcomingMeetingsWidget",
+      "Icon": "fa-solid fa-calendar-days",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard,tray,companion",
+      "Specification": {
+        "name": "CommitteesUpcomingMeetingsWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "Upcoming Meetings",
+        "description": "Upcoming committee meetings with schedule, location/video format, agenda count, and quorum risk.",
+        "type": "widget",
+        "driverClass": "CommitteesUpcomingMeetingsWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard",
+          "tray",
+          "companion"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "52387046-E8BC-49AE-B3A4-5EE7E89AEAAA"
+    }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesOpenMotionsWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "Open Motions",
+      "Description": "Pending committee motions and active electronic ballots with vote tallies and closing status.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesOpenMotionsWidget",
+      "Icon": "fa-solid fa-gavel",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard,desktop-widget",
+      "Specification": {
+        "name": "CommitteesOpenMotionsWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "Open Motions",
+        "description": "Pending committee motions and active electronic ballots with vote tallies and closing status.",
+        "type": "widget",
+        "driverClass": "CommitteesOpenMotionsWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard",
+          "desktop-widget"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "8899CD0D-4D34-4366-9D25-797CAA4441B4"
+    }
+  }
+]

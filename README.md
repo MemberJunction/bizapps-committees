@@ -119,11 +119,12 @@ MemberJunction/bizapps-committees (@mj-biz-apps/committees-*)
 │   ├── CoreEntitiesServer/    → @mj-biz-apps/committees-core-entities-server (Space server drivers, seat sync, notifications, AI services)
 │   ├── Actions/               → @mj-biz-apps/committees-actions             (CreateMotionVote, SyncMotionResults, HandoffMeetingNoteToMinute)
 │   ├── Server/                → @mj-biz-apps/committees-server              (Bootstrap, CommitteeAuthorization, GraphQL resolvers)
-│   ├── Angular/               → @mj-biz-apps/committees-ng                  (Command Center, Member Home, Space UI driver & 6 tabs)
+│   ├── Angular/               → @mj-biz-apps/committees-ng                  (Command Center, Member Home, Space UI driver & 6 tabs, Pluggable Widgets)
 │   └── IntegrationTests/      → @mj-biz-apps/committees-integration-tests   (COM-WORLD + 5 dual-DBMS integration bundles)
 ├── migrations/                → SQL Server migrations (__mj_BizAppsCommittees)
 ├── migrations-pg/             → Deterministic split-bake v1 PostgreSQL migrations
 ├── metadata/                  → 14 mj-sync metadata folders (Types, Roles, SpaceTypes, RLS, Chief of Staff skill)
+├── docs/                      → Architecture & feature guides (including `docs/WIDGETS.md`)
 ├── scripts/                   → Showcase seeder (More Cheese ICF) & Playwright README screenshot capture
 └── test-harnesses/            → Dual-DBMS integration runner & live full-stack CRUD/RLS/LLM suite
 ```

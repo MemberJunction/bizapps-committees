@@ -59,6 +59,17 @@ Wired into `MinutesReviewComponent`, `MeetingDetailViewComponent`, `CommitteeMin
 - **Navigation & Resource Parity**: Every `BaseResourceComponent` is wired in application `DefaultNavItems` or mounted in a wired parent template, using `<mj-page-layout>`, `queueMicrotask(() => this.NotifyLoadStarted())`, and `NotifyLoadComplete()`.
 - **Tokens & Preferences**: Uses semantic `--mj-*` CSS custom properties exclusively (zero hardcoded `#hex`/`rgb()`/`rgba()`/`hsl()` color literals, zero `window.print()`, zero `localStorage`), `ChangeDetectionStrategy.OnPush`, and `UserInfoEngine.Instance`.
 
+## Pluggable Dashboard Widgets (`BaseDashboardPart`)
+
+Standalone compiled Angular widgets registered in `MJGlobal.Instance.ClassFactory` under `BaseDashboardPart` and retained via `LoadCommitteesWidgets()` (called from `LoadCommitteesClient()`, never added to `CommitteesModule` `declarations` or `exports`):
+
+| Widget Class | Registration Key | Icon | Supported Surfaces | Entity & Query Contract |
+|---|---|---|---|---|
+| `CommitteesUpcomingMeetingsWidgetComponent` | `CommitteesUpcomingMeetingsWidget` | `fa-solid fa-calendar-days` | `home`, `dashboard`, `tray`, `companion` | Single `RunView` (`ResultType: 'simple'`) over `MJ_BizApps_Tasks: Meetings` filtered to future non-cancelled/non-completed sessions, `OrderBy: 'StartsAt ASC'`, capped by `MaxRows` |
+| `CommitteesOpenMotionsWidgetComponent` | `CommitteesOpenMotionsWidget` | `fa-solid fa-gavel` | `home`, `dashboard`, `desktop-widget` | Single `RunView` (`ResultType: 'simple'`) over `Committees: Motions` filtered to `Result IN ('Pending', 'Tabled')`, `OrderBy: '__mj_CreatedAt DESC'`, capped by `MaxRows` |
+
+Both widgets implement `CompiledWidgetComponentInstance` + `WidgetHostProps`, expose `WidgetDiscoveryMetadata` (`Kind: 'compiled-angular'`, `kind: 'compiled-angular'`, `sourceApp: 'Committees'`, `SupportedSurfaces` strict subset of `WIDGET_SURFACES`), root their templates in `<mj-surface Level="bare" [Frameless]="true" Padding="none">`, compose `@memberjunction/ui-primitives-core/angular` (`mj-card`, `mj-stat-tile`, `mj-metric`, `mj-badge`, `mj-row`, `mj-icon`), handle loading/empty/error states explicitly, and use semantic `--mj-*` CSS tokens exclusively. See [docs/WIDGETS.md](../../docs/WIDGETS.md) for full integration and testing details.
+
 ## Build & Test
 
 ```bash

@@ -59,6 +59,7 @@ const BASE_PATH = resolve(WIDGETS_DIR, 'committees-widget-base.ts');
 const WIDGET_PATH = resolve(WIDGETS_DIR, 'committees-upcoming-meetings-widget.component.ts');
 const MODULE_PATH = resolve(WIDGETS_DIR, '../module.ts');
 const PUBLIC_API_PATH = resolve(WIDGETS_DIR, '../../public-api.ts');
+const README_PATH = resolve(WIDGETS_DIR, '../../../README.md');
 const RAW_COLOR_PATTERN = new RegExp('#[0-9a-fA-F]{3,8}\\b|\\b(?:rg' + 'ba?|hs' + 'la?)\\(', 'g');
 
 function makeResult<T>(results: T[], success = true, errorMessage = ''): RunViewResult<T> {
@@ -620,5 +621,12 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
 
         const publicApiSrc = readFileSync(PUBLIC_API_PATH, 'utf8');
         expect(publicApiSrc).toContain('./lib/widgets/index');
+
+        const readmeSrc = readFileSync(README_PATH, 'utf8');
+        const expectedSurfacesLiteral = `[${CommitteesUpcomingMeetingsWidgetComponent.WidgetDiscoveryMetadata.supportedSurfaces
+            .map((s) => `'${s}'`)
+            .join(', ')}]`;
+        expect(readmeSrc).toContain(CommitteesUpcomingMeetingsWidgetComponent.WidgetDiscoveryMetadata.classRegistrationKey);
+        expect(readmeSrc).toContain(expectedSurfacesLiteral);
     });
 });

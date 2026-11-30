@@ -56,6 +56,7 @@ const WIDGETS_DIR = resolve(here, '..');
 const WIDGET_PATH = resolve(WIDGETS_DIR, 'committees-open-motions-widget.component.ts');
 const MODULE_PATH = resolve(WIDGETS_DIR, '../module.ts');
 const PUBLIC_API_PATH = resolve(WIDGETS_DIR, '../../public-api.ts');
+const README_PATH = resolve(WIDGETS_DIR, '../../../README.md');
 const RAW_COLOR_PATTERN = new RegExp('#[0-9a-fA-F]{3,8}\\b|\\b(?:rg' + 'ba?|hs' + 'la?)\\(', 'g');
 
 function makeResult<T>(results: T[], success = true, errorMessage = ''): RunViewResult<T> {
@@ -549,5 +550,12 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
 
         const publicApiSrc = readFileSync(PUBLIC_API_PATH, 'utf8');
         expect(publicApiSrc).toContain('./lib/widgets/index');
+
+        const readmeSrc = readFileSync(README_PATH, 'utf8');
+        const expectedSurfacesLiteral = `[${CommitteesOpenMotionsWidgetComponent.WidgetDiscoveryMetadata.supportedSurfaces
+            .map((s) => `'${s}'`)
+            .join(', ')}]`;
+        expect(readmeSrc).toContain(CommitteesOpenMotionsWidgetComponent.WidgetDiscoveryMetadata.classRegistrationKey);
+        expect(readmeSrc).toContain(expectedSurfacesLiteral);
     });
 });

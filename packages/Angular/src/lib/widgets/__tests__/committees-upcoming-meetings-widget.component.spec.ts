@@ -325,7 +325,9 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         component.WidgetHostProps = hostProps;
 
         fixture.detectChanges();
-        await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -380,7 +382,8 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
             openMode: 'default',
         });
 
-        // Verify compact surface adaptation ('tray' / 'companion')
+        // Destroy fixture before testing setter transitions so no unawaited loadContent() races with afterEach().
+        fixture.destroy();
         component.WidgetHostProps = makeHostProps({ surface: 'tray' });
         expect(component.IsCompactSurface).toBe(true);
         component.WidgetHostProps = makeHostProps({ surface: 'companion' });

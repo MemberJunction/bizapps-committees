@@ -314,7 +314,9 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         component.WidgetHostProps = hostProps;
 
         fixture.detectChanges();
-        await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -366,7 +368,8 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
             openMode: 'default',
         });
 
-        // Verify compact surface adaptation ('desktop-widget')
+        // Destroy fixture before testing setter transitions so no unawaited loadContent() races with afterEach().
+        fixture.destroy();
         component.WidgetHostProps = makeHostProps({ surface: 'desktop-widget' });
         expect(component.IsCompactSurface).toBe(true);
         component.WidgetHostProps = makeHostProps({ surface: 'dashboard' });

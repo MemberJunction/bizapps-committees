@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { LogError, RunView, type RunViewParams } from '@memberjunction/core';
+import { LogError, RunView, type RunViewParams, type UserInfo } from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { BaseDashboardPart, BuildWidgetDiscoveryFromCompiledClass } from '@memberjunction/ng-dashboard-viewer';
 import {
@@ -43,6 +43,7 @@ import {
     formatMeetingDateTime,
     formatUpcomingCountdown,
     isValidUuid,
+    quoteUuidLiteral,
     stripMarkdownPreview,
     type CommitteesPrimitiveIconName,
     type CommitteesPrimitiveTone,
@@ -640,6 +641,120 @@ export class CommitteesUpcomingMeetingsWidgetComponent extends BaseCommitteesWid
         this.setLoading(false);
     }
 
+    private async loadMeetingsByFilter(
+        rv: RunView,
+        currentUser: UserInfo,
+        extraFilter: string,
+        maxRows: number,
+    ): Promise<UpcomingMeetingRow[]> {
+        const meetingsRes = await rv.RunView<UpcomingMeetingRow>(
+            {
+                EntityName: COMMITTEES_ENTITY_MEETINGS,
+                Fields: UPCOMING_MEETING_FIELDS,
+                ExtraFilter: extraFilter,
+                OrderBy: 'StartsAt ASC',
+                MaxRows: maxRows,
+                ResultType: 'simple',
+            },
+            currentUser,
+        );
+        if (!meetingsRes.Success) {
+            throw new Error(meetingsRes.ErrorMessage || 'Failed to load upcoming meetings.');
+        }
+        return Array.isArray(meetingsRes.Results) ? meetingsRes.Results : [];
+    }
+
+    private async loadCommitteeScopedMeetings(
+        rv: RunView,
+        currentUser: UserInfo,
+        committeeFilterId: string,
+        fetchMaxRows: number,
+        canReadGov: boolean,
+        canReadLinks: boolean,
+    ): Promise<{
+        meetings: UpcomingMeetingRow[];
+        governances: UpcomingMeetingGovernanceRow[];
+        links: UpcomingMeetingLinkRow[];
+    }> {
+        const quotedCommitteeId = quoteUuidLiteral(committeeFilterId);
+        const scopeQueries: RunViewParams[] = [];
+        const scopeKinds: Array<'governances' | 'links'> = [];
+
+        if (canReadGov) {
+            scopeQueries.push({
+                EntityName: COMMITTEES_ENTITY_MEETING_GOVERNANCES,
+                Fields: MEETING_GOVERNANCE_FIELDS,
+                ExtraFilter: `CommitteeID = ${quotedCommitteeId}`,
+                ResultType: 'simple',
+            });
+            scopeKinds.push('governances');
+        }
+        if (canReadLinks) {
+            scopeQueries.push({
+                EntityName: COMMITTEES_ENTITY_MEETING_LINKS,
+                Fields: MEETING_LINK_FIELDS,
+                ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID = ${quotedCommitteeId}`,
+                ResultType: 'simple',
+            });
+            scopeKinds.push('links');
+        }
+
+        if (scopeQueries.length === 0) {
+            return { meetings: [], governances: [], links: [] };
+        }
+
+        const governances: UpcomingMeetingGovernanceRow[] = [];
+        const links: UpcomingMeetingLinkRow[] = [];
+        const scopeResponses = await rv.RunViews(scopeQueries, currentUser);
+        for (let i = 0; i < scopeResponses.length; i++) {
+            const res = scopeResponses[i];
+            if (!res.Success) {
+                throw new Error(res.ErrorMessage || 'Failed to load meeting governance details.');
+            }
+            const kind = scopeKinds[i];
+            const rows = Array.isArray(res.Results) ? res.Results : [];
+            if (kind === 'governances') {
+                governances.push(...(rows as UpcomingMeetingGovernanceRow[]));
+            } else if (kind === 'links') {
+                links.push(...(rows as UpcomingMeetingLinkRow[]));
+            }
+        }
+
+        const scopedMeetingIds = [
+            ...governances.map((g) => g.MeetingID),
+            ...links.map((l) => l.MeetingID),
+        ].filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+
+        const scopedChunks = chunkIds(scopedMeetingIds, COMMITTEES_IN_FILTER_CHUNK_SIZE);
+        if (scopedChunks.length === 0) {
+            return { meetings: [], governances, links };
+        }
+
+        const meetings: UpcomingMeetingRow[] = [];
+        if (scopedChunks.length === 1) {
+            const extraFilter = `Status IN ('Scheduled', 'InProgress') AND ${buildIdInFilter('ID', scopedChunks[0])}`;
+            meetings.push(...(await this.loadMeetingsByFilter(rv, currentUser, extraFilter, fetchMaxRows)));
+        } else {
+            const meetingQueries: RunViewParams[] = scopedChunks.map((chunk) => ({
+                EntityName: COMMITTEES_ENTITY_MEETINGS,
+                Fields: UPCOMING_MEETING_FIELDS,
+                ExtraFilter: `Status IN ('Scheduled', 'InProgress') AND ${buildIdInFilter('ID', chunk)}`,
+                OrderBy: 'StartsAt ASC',
+                MaxRows: fetchMaxRows,
+                ResultType: 'simple',
+            }));
+            const meetingResponses = await rv.RunViews<UpcomingMeetingRow>(meetingQueries, currentUser);
+            for (const res of meetingResponses) {
+                if (!res.Success) {
+                    throw new Error(res.ErrorMessage || 'Failed to load upcoming meetings.');
+                }
+                meetings.push(...(Array.isArray(res.Results) ? res.Results : []));
+            }
+        }
+
+        return { meetings, governances, links };
+    }
+
     public async loadContent(): Promise<void> {
         const provider = this.resolveProvider();
         const currentUser = this.resolveCurrentUser(provider);
@@ -661,42 +776,49 @@ export class CommitteesUpcomingMeetingsWidgetComponent extends BaseCommitteesWid
             const rv = RunView.FromMetadataProvider(provider);
             const maxItems = this.EffectiveMaxItems;
             const fetchMaxRows = Math.min(maxItems * 3, 60);
+            const committeeFilterId = this.EffectiveCommitteeFilterId;
 
-            const meetingsRes = await rv.RunView<UpcomingMeetingRow>(
-                {
-                    EntityName: COMMITTEES_ENTITY_MEETINGS,
-                    Fields: UPCOMING_MEETING_FIELDS,
-                    ExtraFilter: "Status IN ('Scheduled', 'InProgress')",
-                    OrderBy: 'StartsAt ASC',
-                    MaxRows: fetchMaxRows,
-                    ResultType: 'simple',
-                },
-                currentUser,
-            );
+            const canReadGov = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_GOVERNANCES, currentUser);
+            const canReadLinks = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_LINKS, currentUser);
+            const canReadAgenda = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_AGENDA_ITEMS, currentUser);
 
-            if (!meetingsRes.Success) {
-                throw new Error(meetingsRes.ErrorMessage || 'Failed to load upcoming meetings.');
-            }
-
-            const meetings = Array.isArray(meetingsRes.Results) ? meetingsRes.Results : [];
-            const meetingIds = meetings.map((m) => m.ID).filter((id) => typeof id === 'string' && id.trim().length > 0);
-
+            let meetings: UpcomingMeetingRow[] = [];
             const governances: UpcomingMeetingGovernanceRow[] = [];
             const links: UpcomingMeetingLinkRow[] = [];
             const agendaItems: UpcomingMeetingAgendaRow[] = [];
+
+            if (committeeFilterId) {
+                const scoped = await this.loadCommitteeScopedMeetings(
+                    rv,
+                    currentUser,
+                    committeeFilterId,
+                    fetchMaxRows,
+                    canReadGov,
+                    canReadLinks,
+                );
+                meetings = scoped.meetings;
+                governances.push(...scoped.governances);
+                links.push(...scoped.links);
+            } else {
+                meetings = await this.loadMeetingsByFilter(
+                    rv,
+                    currentUser,
+                    "Status IN ('Scheduled', 'InProgress')",
+                    fetchMaxRows,
+                );
+            }
+
+            const meetingIds = meetings.map((m) => m.ID).filter((id) => typeof id === 'string' && id.trim().length > 0);
+            const returnedMeetingIdSet = new Set(meetingIds.map((id) => id.trim().toLowerCase()));
 
             if (meetingIds.length > 0) {
                 const chunks = chunkIds(meetingIds, COMMITTEES_IN_FILTER_CHUNK_SIZE);
                 const batchQueries: RunViewParams[] = [];
                 const batchKinds: Array<'governances' | 'links' | 'agenda'> = [];
 
-                const canReadGov = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_GOVERNANCES, currentUser);
-                const canReadLinks = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_LINKS, currentUser);
-                const canReadAgenda = this.canReadEntity(provider, COMMITTEES_ENTITY_MEETING_AGENDA_ITEMS, currentUser);
-
                 for (const chunk of chunks) {
                     const meetingInFilter = buildIdInFilter('MeetingID', chunk);
-                    if (canReadGov) {
+                    if (!committeeFilterId && canReadGov) {
                         batchQueries.push({
                             EntityName: COMMITTEES_ENTITY_MEETING_GOVERNANCES,
                             Fields: MEETING_GOVERNANCE_FIELDS,
@@ -705,7 +827,7 @@ export class CommitteesUpcomingMeetingsWidgetComponent extends BaseCommitteesWid
                         });
                         batchKinds.push('governances');
                     }
-                    if (canReadLinks) {
+                    if (!committeeFilterId && canReadLinks) {
                         batchQueries.push({
                             EntityName: COMMITTEES_ENTITY_MEETING_LINKS,
                             Fields: MEETING_LINK_FIELDS,
@@ -752,9 +874,17 @@ export class CommitteesUpcomingMeetingsWidgetComponent extends BaseCommitteesWid
                 }
             }
 
-            const missingCommitteeIds = links
-                .map((l) => l.RecordID)
-                .filter((id) => isValidUuid(id) && !committeeNamesById.has(id.trim().toLowerCase()));
+            const missingCommitteeIds =
+                meetingIds.length === 0
+                    ? []
+                    : links
+                          .filter(
+                              (l) =>
+                                  typeof l.MeetingID === 'string' &&
+                                  returnedMeetingIdSet.has(l.MeetingID.trim().toLowerCase()),
+                          )
+                          .map((l) => l.RecordID)
+                          .filter((id) => isValidUuid(id) && !committeeNamesById.has(id.trim().toLowerCase()));
 
             if (
                 missingCommitteeIds.length > 0 &&

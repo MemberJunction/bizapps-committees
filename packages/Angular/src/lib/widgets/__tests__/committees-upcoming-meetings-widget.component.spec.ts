@@ -392,6 +392,135 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         expect(component.IsCompactSurface).toBe(false);
     });
 
+    it('CR-1: scopes Meetings RunView ExtraFilter by committee-linked meeting IDs before MaxRows when committeeId or CommitteeID is set', async () => {
+        const targetCommitteeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+        const scopedMeetingId = '44444444-4444-4444-8444-444444444444';
+        const linkedOnlyMeetingId = '55555555-5555-4555-8555-555555555555';
+        const provider = makeMockProvider();
+        const mockRv = new RunView(null);
+
+        const runViewsSpy = vi.spyOn(mockRv, 'RunViews').mockImplementation(
+            async (queries: RunViewParams[]) => {
+                return queries.map((q) => {
+                    if (q.EntityName === COMMITTEES_ENTITY_MEETING_GOVERNANCES) {
+                        return makeResult<UpcomingMeetingGovernanceRow>([
+                            {
+                                ID: 'gov-4444-4444-4444-8444-444444444444',
+                                MeetingID: scopedMeetingId,
+                                CommitteeID: targetCommitteeId,
+                                Committee: 'Standards Review Board',
+                                QuorumRequired: 5,
+                                QuorumMet: true,
+                                HasExecutiveSession: false,
+                                PredictedQuorumRiskBand: 'Low',
+                            },
+                        ]);
+                    }
+                    if (q.EntityName === 'MJ_BizApps_Tasks: Meeting Links') {
+                        return makeResult<UpcomingMeetingLinkRow>([
+                            {
+                                MeetingID: linkedOnlyMeetingId,
+                                RecordID: targetCommitteeId,
+                            },
+                        ]);
+                    }
+                    if (q.EntityName === 'Committees: Committees') {
+                        return makeResult([{ ID: targetCommitteeId, Name: 'Standards Review Board' }]);
+                    }
+                    return makeResult<UpcomingMeetingAgendaRow>([
+                        { ID: 'ag-scoped-1', MeetingID: scopedMeetingId },
+                    ]);
+                });
+            },
+        );
+
+        const runViewSpy = vi.spyOn(mockRv, 'RunView').mockResolvedValue(
+            makeResult<UpcomingMeetingRow>([
+                {
+                    ID: scopedMeetingId,
+                    Name: 'Standards Board Q1 Kickoff',
+                    Status: 'Scheduled',
+                    StartsAt: '2026-12-10T14:00:00Z',
+                    EndsAt: '2026-12-10T15:00:00Z',
+                    TimeZone: 'UTC',
+                    LocationType: 'Virtual',
+                    Location: 'Room 101',
+                    VideoJoinURL: null,
+                },
+            ]),
+        );
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
+
+        const fixture = TestBed.createComponent(CommitteesUpcomingMeetingsWidgetComponent);
+        const component = fixture.componentInstance;
+        component.Provider = provider;
+        component.WidgetHostProps = makeHostProps({
+            surface: 'dashboard',
+            userSettings: { committeeId: targetCommitteeId, maxItems: 2 },
+        });
+
+        fixture.detectChanges();
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        // Step 1 pre-filters Meeting Governances and Meeting Links by targetCommitteeId
+        const preFilterQueries = runViewsSpy.mock.calls[0]?.[0] ?? [];
+        const govScopeQuery = preFilterQueries.find((q) => q.EntityName === COMMITTEES_ENTITY_MEETING_GOVERNANCES);
+        const linkScopeQuery = preFilterQueries.find((q) => q.EntityName === 'MJ_BizApps_Tasks: Meeting Links');
+        expect(govScopeQuery?.ExtraFilter).toBe(`CommitteeID = '${targetCommitteeId}'`);
+        expect(linkScopeQuery?.ExtraFilter).toBe(
+            `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID = '${targetCommitteeId}'`,
+        );
+
+        // Step 2 queries Meetings with ID IN (...) in ExtraFilter BEFORE MaxRows
+        expect(runViewSpy).toHaveBeenCalledTimes(1);
+        const meetingsQuery = runViewSpy.mock.calls[0]?.[0];
+        expect(meetingsQuery?.EntityName).toBe(COMMITTEES_ENTITY_MEETINGS);
+        expect(meetingsQuery?.ExtraFilter).toContain("Status IN ('Scheduled', 'InProgress')");
+        expect(meetingsQuery?.ExtraFilter).toContain('ID IN (');
+        expect(meetingsQuery?.ExtraFilter).toContain(scopedMeetingId);
+        expect(meetingsQuery?.ExtraFilter).toContain(linkedOnlyMeetingId);
+        expect(meetingsQuery?.MaxRows).toBe(6);
+
+        expect(component.Summary.TotalCount).toBe(1);
+        expect(component.Summary.VisibleMeetings[0]?.ID).toBe(scopedMeetingId);
+    });
+
+    it('CR-1: honors @Input() CommitteeID and short-circuits before querying Meetings when no meetings are linked', async () => {
+        const targetCommitteeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+        const provider = makeMockProvider();
+        const mockRv = new RunView(null);
+
+        const runViewsSpy = vi.spyOn(mockRv, 'RunViews').mockResolvedValue([makeResult([]), makeResult([])]);
+        const runViewSpy = vi.spyOn(mockRv, 'RunView');
+        vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
+
+        const fixture = TestBed.createComponent(CommitteesUpcomingMeetingsWidgetComponent);
+        const component = fixture.componentInstance;
+        component.Provider = provider;
+        component.CommitteeID = targetCommitteeId;
+
+        fixture.detectChanges();
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const preFilterQueries = runViewsSpy.mock.calls[0]?.[0] ?? [];
+        const govScopeQuery = preFilterQueries.find((q) => q.EntityName === COMMITTEES_ENTITY_MEETING_GOVERNANCES);
+        const linkScopeQuery = preFilterQueries.find((q) => q.EntityName === 'MJ_BizApps_Tasks: Meeting Links');
+        expect(govScopeQuery?.ExtraFilter).toBe(`CommitteeID = '${targetCommitteeId}'`);
+        expect(linkScopeQuery?.ExtraFilter).toBe(
+            `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID = '${targetCommitteeId}'`,
+        );
+        expect(runViewSpy).not.toHaveBeenCalled();
+        expect(component.Summary.TotalCount).toBe(0);
+    });
+
     it('AC-4: fails closed with zero RunView calls and renders empty state when CurrentUser is missing', async () => {
         const provider = makeMockProvider({ omitUser: true });
         const mockRv = new RunView(null);
@@ -425,10 +554,15 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
 
         const fixture = TestBed.createComponent(CommitteesUpcomingMeetingsWidgetComponent);
-        fixture.componentInstance.Provider = provider;
-        fixture.componentInstance.WidgetHostProps = makeHostProps();
+        const component = fixture.componentInstance;
+        component.Provider = provider;
+        component.WidgetHostProps = makeHostProps();
 
-        await fixture.componentInstance.loadContent();
+        fixture.detectChanges();
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        await fixture.whenStable();
         fixture.detectChanges();
 
         expect(LogError).toHaveBeenCalledWith(
@@ -439,7 +573,7 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         const host = fixture.nativeElement as HTMLElement;
         expect(host.querySelector('[data-testid="empty-state"]')).not.toBeNull();
         expect(host.querySelectorAll('mj-row').length).toBe(0);
-        expect(fixture.componentInstance.Summary.TotalCount).toBe(0);
+        expect(component.Summary.TotalCount).toBe(0);
     });
 
     it('AC-4: logs via LogError and renders empty state when RunView returns Success=false', async () => {
@@ -451,10 +585,15 @@ describe('CommitteesUpcomingMeetingsWidgetComponent', () => {
         vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(mockRv);
 
         const fixture = TestBed.createComponent(CommitteesUpcomingMeetingsWidgetComponent);
-        fixture.componentInstance.Provider = provider;
-        fixture.componentInstance.WidgetHostProps = makeHostProps();
+        const component = fixture.componentInstance;
+        component.Provider = provider;
+        component.WidgetHostProps = makeHostProps();
 
-        await fixture.componentInstance.loadContent();
+        fixture.detectChanges();
+        for (let i = 0; i < 50 && (!component.Summary.HasLoadedOnce || component.IsLoading); i++) {
+            await new Promise((r) => setTimeout(r, 10));
+        }
+        await fixture.whenStable();
         fixture.detectChanges();
 
         expect(LogError).toHaveBeenCalledTimes(1);

@@ -19,6 +19,12 @@ Governance workspaces compose standalone One Contract UI primitives directly ins
   - Uses strongly-typed `ManagementCommitteeRow` / `CommitteeStatus` models (`mjBizAppsCommitteesCommitteeEntity['Status']`), `<mj-stat-tile>` summary metrics, `<mj-surface>` sunken toolbar container, interactive `<mj-card>` committee cards, and `<mj-badge>` type/status badges.
 - **Motions & Ballots (`MotionsBallotsComponent`)**:
   - Uses `<mj-stat-tile>` ballot register KPIs, `<mj-card>` open ballot hero & immutable audit trail cards, `<mj-metric>` participation/threshold metrics, `<mj-row>` voter roll & audit rows, `<mj-surface>` motion register container, and `<mj-badge>` status/voter badges.
+- **Pluggable Widgets (`src/lib/widgets/`, exported via `public-api.ts` & retained by `LoadCommitteesWidgets()`)**:
+  - **`CommitteesUpcomingMeetingsWidgetComponent`** (`@RegisterClass(BaseDashboardPart, 'CommitteesUpcomingMeetingsWidget')`):
+    - Discovery metadata: icon `fa-solid fa-calendar-days`, kind `compiled-angular`, surfaces `home`/`dashboard`/`mobile`/`tray`, `sourceApp: 'Committees'`.
+    - Data access: uses at most 2 `ResultType: 'simple'` round trips (`MJ_BizApps_Tasks: Meetings` ordered by `StartsAt ASC` with `MaxRows` driven by widget span, followed by a single batched `MeetingID IN (...)` lookup on `Committees: Meeting Governances`).
+    - UI composition: bare, frameless, padding-none `<mj-surface>` wrapping `<mj-stat-tile>` (next-30-days count), `<mj-card>`, `<mj-row>`, `<mj-icon>`, and `<mj-badge>` with `--mj-*` tokens only.
+    - Enforced by `src/lib/widgets/widgets-hygiene.spec.ts` alongside `@angular/*` `^21.1.3` `devDependencies` hygiene.
 
 ## Collaboration Space UI Drivers & Band-Aware Architecture
 

@@ -17,6 +17,7 @@ Instead of re-inventing spaces, meetings, files, and ballots inside siloed table
 | **Parliamentary Meetings & Quorum** | `MJ_BizApps_Tasks: Meetings` + `MeetingGovernance` | 1:1 parliamentary extension (`QuorumRequired`, `QuorumMet`, gavel timestamps, `HasExecutiveSession`, materialized quorum risk scoring), 9 parliamentary agenda types, attendance tracking, and direct video `Join` links |
 | **Motions & Verifiable E-Voting** | `MJ_BizApps_Voting: Elections` | Formal motions (`CommitteeID`, `VotingElectionID`) launch verifiable `Open`, `Confidential`, or `Secret` elections (`CreateMotionVoteAction`, `SyncMotionResultsAction`), inline ballot casting, roll-call tallies, and open-election close/dissolve guards |
 | **Dual-Band `MJ Docs` & Minutes** | `MJ: Artifacts` + `SpaceItem` Delegation | Versioned governance documents and approved minutes (`MJArtifactID` + immutable `ApprovedArtifactVersionID` pinning) split cleanly between **Officer `Team` Band** drafts and **Committee `Shared` Band** publications — rendered inline with `<mj-artifact-viewer-panel>` |
+| **Pluggable Dashboard Widgets** | `BaseDashboardPart` + `@memberjunction/ui-primitives-core` | Compiled Angular dashboard widgets (`CommitteesUpcomingMeetingsWidget`) discoverable via `DiscoverCompiledWidgets(BaseDashboardPart)` across `home`, `dashboard`, `mobile`, and `tray` surfaces |
 | **Zero-Leak RLS & AI Copilot** | `Collaboration: Data Reach` + `Chief of Staff` | 8 row-level security filters (`C0300001-*`) enforce strict Space & Band boundaries on every GraphQL query and power the **`Committees & Governance` Chief of Staff skill** for grounded executive briefings |
 
 ---
@@ -200,6 +201,7 @@ pnpm run screenshots:refresh -- --url http://localhost:4207 --out docs/images/re
 
 - **Agent Skill**: [`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md) (also in [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md))
 - **Fleet Playbook**: [`docs/README_SCREENSHOTS_PLAYBOOK.md`](docs/README_SCREENSHOTS_PLAYBOOK.md) — step-by-step guide and 7-point visual QA rubric designed for adoption across all MemberJunction BizApps repositories.
+- **Pluggable Widgets Guide**: [`docs/WIDGETS.md`](docs/WIDGETS.md) — architecture, discovery metadata, and hygiene standard for compiled Angular widgets (`CommitteesUpcomingMeetingsWidget`).
 
 ---
 

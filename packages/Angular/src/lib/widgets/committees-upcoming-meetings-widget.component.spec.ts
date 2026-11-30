@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { reflectComponentType } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import type { IMetadataProvider, RunViewParams, RunViewResult, UserInfo } from '@memberjunction/core';
+import type {
+    EntityInfo,
+    EntityUserPermissionInfo,
+    IMetadataProvider,
+    IRunViewProvider,
+    RunViewParams,
+    RunViewResult,
+    UserInfo,
+} from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseDashboardPart, DiscoverCompiledWidgets } from '@memberjunction/ng-dashboard-viewer';
 import { NavigationService } from '@memberjunction/ng-shared';
@@ -41,18 +49,25 @@ const COMMITTEE_AUDIT = '22222222-2222-4222-8222-222222222201';
 const COMMITTEE_FINANCE = '22222222-2222-4222-8222-222222222202';
 const COMMITTEE_STANDARDS = '22222222-2222-4222-8222-222222222203';
 
+type StubRow =
+    | UpcomingMeetingRow
+    | MeetingGovernanceCommitteeRow
+    | Record<string, string | number | boolean | null>;
+
 interface StubProviderOptions {
     canReadMeetings?: boolean;
     canReadGovernances?: boolean;
-    onRunView?: (params: RunViewParams) => RunViewResult | Promise<RunViewResult>;
-    onRunViews?: (params: RunViewParams[]) => RunViewResult[] | Promise<RunViewResult[]>;
+    onRunView?: (params: RunViewParams) => RunViewResult<StubRow> | Promise<RunViewResult<StubRow>>;
+    onRunViews?: (
+        params: RunViewParams[],
+    ) => RunViewResult<StubRow>[] | Promise<RunViewResult<StubRow>[]>;
 }
 
 function makeOkResult<T>(rows: T[]): RunViewResult<T> {
     return {
         Success: true,
         Results: rows,
-        UserViewID: '',
+        UserViewRunID: '',
         RowCount: rows.length,
         TotalRowCount: rows.length,
         ExecutionTime: 1,
@@ -64,7 +79,7 @@ function makeErrorResult<T>(message: string): RunViewResult<T> {
     return {
         Success: false,
         Results: [],
-        UserViewID: '',
+        UserViewRunID: '',
         RowCount: 0,
         TotalRowCount: 0,
         ExecutionTime: 1,
@@ -72,42 +87,51 @@ function makeErrorResult<T>(message: string): RunViewResult<T> {
     };
 }
 
-function createStubProvider(options: StubProviderOptions = {}): {
-    provider: IMetadataProvider;
-    runViewSpy: ReturnType<typeof vi.fn>;
-    runViewsSpy: ReturnType<typeof vi.fn>;
-} {
-    const runViewSpy = vi.fn(async (params: RunViewParams) => {
-        if (options.onRunView) {
-            return options.onRunView(params);
-        }
-        return makeOkResult<Record<string, string | number | boolean | null>>([]);
-    });
-    const runViewsSpy = vi.fn(async (paramsList: RunViewParams[]) => {
-        if (options.onRunViews) {
-            return options.onRunViews(paramsList);
-        }
-        return paramsList.map(() => makeOkResult<Record<string, string | number | boolean | null>>([]));
-    });
+function createStubProvider(options: StubProviderOptions = {}) {
+    const runViewSpy = vi.fn(
+        async (params: RunViewParams): Promise<RunViewResult<StubRow>> => {
+            if (options.onRunView) {
+                return options.onRunView(params);
+            }
+            return makeOkResult<StubRow>([]);
+        },
+    );
+    const runViewsSpy = vi.fn(
+        async (paramsList: RunViewParams[]): Promise<RunViewResult<StubRow>[]> => {
+            if (options.onRunViews) {
+                return options.onRunViews(paramsList);
+            }
+            return paramsList.map(() => makeOkResult<StubRow>([]));
+        },
+    );
 
-    const currentUser = { ID: 'user-1', Name: 'Committee Member', Email: 'member@cheese.org' } as UserInfo;
-    const makeEntityInfo = (name: string, canRead: boolean) => ({
-        Name: name,
-        GetUserPermisions: () => ({ CanRead: canRead }),
-    });
+    const currentUser = {
+        ID: 'user-1',
+        Name: 'Committee Member',
+        Email: 'member@cheese.org',
+    } as Partial<UserInfo> as UserInfo;
+    const makeEntityInfo = (name: string, canRead: boolean): EntityInfo => {
+        const entityPartial: Partial<EntityInfo> = {
+            Name: name,
+            GetUserPermisions: () =>
+                ({ CanRead: canRead }) as Partial<EntityUserPermissionInfo> as EntityUserPermissionInfo,
+        };
+        return entityPartial as EntityInfo;
+    };
 
-    const entities = [
+    const entities: EntityInfo[] = [
         makeEntityInfo(COMMITTEES_MEETINGS_ENTITY, options.canReadMeetings ?? true),
         makeEntityInfo(COMMITTEES_MEETING_GOVERNANCES_ENTITY, options.canReadGovernances ?? true),
     ];
 
-    const provider = {
+    const providerStub: Partial<IMetadataProvider> & Partial<IRunViewProvider> = {
         CurrentUser: currentUser,
         Entities: entities,
         EntityByName: (name: string) => entities.find((e) => e.Name === name),
-        RunView: runViewSpy,
-        RunViews: runViewsSpy,
-    } as IMetadataProvider;
+        RunView: runViewSpy as IRunViewProvider['RunView'],
+        RunViews: runViewsSpy as IRunViewProvider['RunViews'],
+    };
+    const provider = providerStub as IMetadataProvider;
 
     return { provider, runViewSpy, runViewsSpy };
 }

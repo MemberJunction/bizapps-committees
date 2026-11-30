@@ -20,6 +20,15 @@ Governance workspaces compose standalone One Contract UI primitives directly ins
 - **Motions & Ballots (`MotionsBallotsComponent`)**:
   - Uses `<mj-stat-tile>` ballot register KPIs, `<mj-card>` open ballot hero & immutable audit trail cards, `<mj-metric>` participation/threshold metrics, `<mj-row>` voter roll & audit rows, `<mj-surface>` motion register container, and `<mj-badge>` status/voter badges.
 
+## Pluggable Compiled-Angular Dashboard Widgets (`LoadCommitteesWidgets()`)
+
+Both standalone compiled-Angular widgets extend `BaseDashboardPart` (via `BaseCommitteesWidgetComponent`), implement `WidgetHostProps`, expose static `WidgetDiscoveryMetadata` (`kind: 'compiled-angular'`, `sourceApp: 'Committees'`), render with `<mj-surface Level="bare" [Frameless]="true" Padding="none">` and `@memberjunction/ui-primitives-core/angular` (`<mj-card>`, `<mj-stat-tile>`, `<mj-metric>`, `<mj-badge>`, `<mj-row>`, `<mj-icon>`) using `--mj-*` tokens exclusively, fail closed on missing `CurrentUser`, log `RunView` failures via `LogError`, are retained via `LoadCommitteesWidgets()` inside `LoadCommitteesClient()`, and are exported from `src/public-api.ts` (never declared/exported in `CommitteesModule`):
+
+| Widget Class | Registration Key | Icon | Category | Supported Surfaces | Default Span |
+|---|---|---|---|---|---|
+| `CommitteesUpcomingMeetingsWidgetComponent` | `CommitteesUpcomingMeetingsWidget` | `fa-solid fa-calendar-days` | `Governance & Committees` | `['home', 'dashboard', 'tray', 'companion']` | `colSpan: 6, rowSpan: 2` |
+| `CommitteesOpenMotionsWidgetComponent` | `CommitteesOpenMotionsWidget` | `fa-solid fa-gavel` | `Governance & Committees` | `['home', 'dashboard', 'desktop-widget']` | `colSpan: 6, rowSpan: 2` |
+
 ## Collaboration Space UI Drivers & Band-Aware Architecture
 
 Committees mounts directly inside Collaboration Spaces via `LoadCommitteeSpaceUIDrivers()`:

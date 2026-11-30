@@ -29,6 +29,7 @@ import {
     COMMITTEES_ENTITY_ELECTIONS,
     COMMITTEES_ENTITY_MOTIONS,
     COMMITTEES_SOURCE_APP,
+    stripMarkdownPreview,
     type CommitteesWidgetHostProps,
 } from '../committees-widget-base';
 import {
@@ -260,6 +261,13 @@ describe('CommitteesOpenMotionsWidgetComponent', () => {
         expect(summary.VisibleMotions[1]?.SummaryPreview).toBe('Draft resolution');
         expect(summary.VisibleMotions[1]?.BadgeLabel).toBe('Pending');
         expect(summary.VisibleMotions[1]?.BadgeTone).toBe('warning');
+    });
+
+    it('stripMarkdownPreview preserves word boundaries on underscores/emphasis while keeping in-word hyphens', () => {
+        expect(stripMarkdownPreview('committee_bylaws_update')).toBe('committee bylaws update');
+        expect(stripMarkdownPreview('budget_summary_2026')).toBe('budget summary 2026');
+        expect(stripMarkdownPreview('Between-meeting e-ballot')).toBe('Between-meeting e-ballot');
+        expect(stripMarkdownPreview('- **Urgent** _policy_ ~~draft~~')).toBe('Urgent policy draft');
     });
 
     it('AC-3: renders mj-surface root and ui-primitives-core components with populated metrics, badges, and open-record click', async () => {

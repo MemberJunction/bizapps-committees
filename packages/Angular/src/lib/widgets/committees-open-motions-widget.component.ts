@@ -635,11 +635,13 @@ export class CommitteesOpenMotionsWidgetComponent extends BaseCommitteesWidgetCo
                 .map((m) => m.VotingElectionID)
                 .filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
             const missingCommitteeIds = motions
-                .filter((m) => !m.Committee && isValidUuid(m.CommitteeID))
-                .map((m) => m.CommitteeID as string);
+                .filter((m) => !m.Committee)
+                .map((m) => m.CommitteeID)
+                .filter(isValidUuid);
             const missingMeetingIds = motions
-                .filter((m) => !m.Meeting && isValidUuid(m.MeetingID))
-                .map((m) => m.MeetingID as string);
+                .filter((m) => !m.Meeting)
+                .map((m) => m.MeetingID)
+                .filter(isValidUuid);
 
             const batchQueries: RunViewParams[] = [];
             const batchKinds: Array<'elections' | 'committees' | 'meetings'> = [];

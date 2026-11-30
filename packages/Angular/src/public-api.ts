@@ -92,3 +92,6 @@ export * from './lib/motions-ballots/ballot-close-dialog.component';
 export * from './lib/meeting-detail/agenda-builder.component';
 export * from './lib/shared/person-create-dialog.component';
 export * from './lib/member-home/member-home.component';
+
+// Pluggable compiled-Angular dashboard widgets (BaseDashboardPart)
+export * from './lib/widgets';

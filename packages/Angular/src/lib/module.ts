@@ -102,6 +102,7 @@ import { BallotCloseDialogComponent } from './motions-ballots/ballot-close-dialo
 import { AgendaBuilderComponent } from './meeting-detail/agenda-builder.component';
 import { PersonCreateDialogComponent } from './shared/person-create-dialog.component';
 import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.component';
+import { LoadCommitteesWidgets } from './widgets';
 
 const GENERATED_FORM_COMPONENTS = [
     mjBizAppsCommitteesArtifactFormComponent,
@@ -242,7 +243,7 @@ const GENERATED_FORM_COMPONENTS = [
 })
 export class CommitteesModule { }
 
-/** Tree-shaking prevention — retains all resources, generated entity forms, Space UI drivers, and custom form panels. */
+/** Tree-shaking prevention — retains all resources, compiled dashboard widgets, generated entity forms, Space UI drivers, and custom form panels. */
 export function LoadCommitteesModule(): void {
     void GeneratedFormsModule;
     void GENERATED_FORM_COMPONENTS;
@@ -253,6 +254,7 @@ export function LoadCommitteesModule(): void {
     LoadBizAppsTasksClient();
     LoadBizAppsVotingClient();
     LoadCommitteeSpaceUIDrivers();
+    LoadCommitteesWidgets();
     LoadCommitteeDashboard();
     LoadCommitteeList();
     LoadCommitteeEditDialog();

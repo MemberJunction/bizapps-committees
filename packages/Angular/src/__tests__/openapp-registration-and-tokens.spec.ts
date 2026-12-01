@@ -4,6 +4,7 @@ import { extname, join, relative, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseFormComponent, BaseFormPanel } from '@memberjunction/ng-base-forms';
+import { BaseDashboardPart } from '@memberjunction/ng-dashboard-viewer';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 
 // External peer OpenApp packages ship extensionless ESM dist imports incompatible with Node strict ESM resolution
@@ -197,6 +198,25 @@ describe('OpenApp v3 Dual Form Registration & Resource Parity (C4)', () => {
         const artifactPanelReg = MJGlobal.Instance.ClassFactory.GetRegistration(BaseFormPanel, 'form-panel:Artifacts:mj-doc');
         expect(minutePanelReg).toBeDefined();
         expect(artifactPanelReg).toBeDefined();
+    });
+
+    it('retains compiled BaseDashboardPart widgets via LoadCommitteesClient() against tree-shaking', async () => {
+        LoadCommitteesClient();
+        expect(LoadCommitteesModule.toString()).toContain('LoadCommitteesWidgets');
+
+        const expectedWidgetKeys = [
+            'CommitteesUpcomingMeetingsWidget',
+            'CommitteesOpenMotionsWidget',
+        ] as const;
+
+        for (const widgetKey of expectedWidgetKeys) {
+            const syncReg = MJGlobal.Instance.ClassFactory.GetRegistration(BaseDashboardPart, widgetKey);
+            expect(syncReg, `Missing sync BaseDashboardPart registration for '${widgetKey}'`).toBeDefined();
+
+            const asyncReg = await MJGlobal.Instance.ClassFactory.GetRegistrationAsync(BaseDashboardPart, widgetKey);
+            expect(asyncReg, `Missing async BaseDashboardPart registration for '${widgetKey}'`).toBeDefined();
+            expect(asyncReg?.SubClass).toBe(syncReg?.SubClass);
+        }
     });
 
     it('wires every BaseResourceComponent in DefaultNavItems or a parent template (zero architecture drift)', () => {

@@ -1,8 +1,8 @@
 <!-- Backdrop -->
-<div class="dialog-backdrop" (click)="OnClose()"></div>
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
 
 <!-- Dialog -->
-<div class="dialog-panel">
+<div class="dialog-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <h2 class="dialog-title">{{ DialogTitle }}</h2>
         <button class="dialog-close" (click)="OnClose()" [disabled]="IsSaving">

@@ -46,7 +46,7 @@
                         <div class="com-card-head">
                             <div class="com-avatar" [class.officer]="PrimaryRole(card)?.IsOfficer" [class.has-photo]="ShowPhoto(card)">
                                 @if (ShowPhoto(card)) {
-                                    <img [src]="card.PhotoURL!" [alt]="card.PersonName" (error)="OnPhotoError(card.PersonID)">
+                                    <img [src]="card.PhotoURL!" alt="{{ card.PersonName }}" (error)="OnPhotoError(card.PersonID)">
                                 } @else {
                                     {{ Initials(card.PersonName) }}
                                 }

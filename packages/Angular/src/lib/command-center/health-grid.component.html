@@ -1,12 +1,13 @@
-<section class="card" aria-labelledby="hg-title">
-    <div class="card-h">
+<mj-surface class="hg-surface" Level="elevated" Elevation="sm" Padding="none" Radius="lg" aria-labelledby="hg-title">
+    <div mjSurfaceHeader class="card-h">
         <i class="fa-solid fa-chart-simple"></i>
         <h2 id="hg-title">Governance health</h2>
-        <span class="badge neutral">sorted: needs attention first</span>
+        <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>sorted: needs attention first</mj-badge>
         <span class="spacer"></span>
         <span class="small muted signals-note">signals computed from Terms, Attendance, Minutes &amp; Tasks</span>
     </div>
 
+    <div mjSurfaceBody class="hg-body">
     @if (Rows.length === 0) {
         <div class="empty">
             <span class="eicon"><i class="fa-solid fa-magnifying-glass"></i></span>
@@ -81,10 +82,10 @@
                                     </span>
                                 </td>
                                 <td class="num">{{ row.MemberCount }}</td>
-                                <td><span [class]="'badge ' + quorum.Tone">{{ quorum.Label }}</span></td>
-                                <td><span [class]="'badge ' + term.Tone">{{ term.Label }}</span></td>
-                                <td><span [class]="'badge ' + minutes.Tone">{{ minutes.Label }}</span></td>
-                                <td><span [class]="'badge ' + actions.Tone">{{ actions.Label }}</span></td>
+                                <td><mj-badge [Tone]="quorum.Tone" Variant="subtle" Size="xs" Pill>{{ quorum.Label }}</mj-badge></td>
+                                <td><mj-badge [Tone]="term.Tone" Variant="subtle" Size="xs" Pill>{{ term.Label }}</mj-badge></td>
+                                <td><mj-badge [Tone]="minutes.Tone" Variant="subtle" Size="xs" Pill>{{ minutes.Label }}</mj-badge></td>
+                                <td><mj-badge [Tone]="actions.Tone" Variant="subtle" Size="xs" Pill>{{ actions.Label }}</mj-badge></td>
                                 <td class="small muted next-cell">
                                     @if (row.NextMeetingAt) {
                                         {{ row.NextMeetingAt | date:'MMM d' }} &middot; {{ row.NextMeetingAt | date:'h a' }}
@@ -98,6 +99,9 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-f">Showing {{ Rows.length }} of {{ TotalCount }} committees</div>
     }
-</section>
+    </div>
+    @if (Rows.length > 0) {
+        <div mjSurfaceFooter class="card-f">Showing {{ Rows.length }} of {{ TotalCount }} committees</div>
+    }
+</mj-surface>

@@ -1,5 +1,12 @@
 /* Governance health grid — token-only colors (--mj-*). */
 
+.hg-surface {
+    gap: 0;
+}
+.hg-body {
+    gap: 0;
+}
+
 .signals-note {
     white-space: nowrap;
     overflow: hidden;

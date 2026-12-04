@@ -17,16 +17,16 @@
         Icon="fa fa-align-left"
         [Form]="this"
         [FormContext]="formContext">
-        <mj-form-field 
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
-            FieldName="CommitteeID"
+            FieldName="ParentID"
             Type="textbox"
             [EditMode]="EditMode"
             [FormContext]="formContext"
             LinkType="Record"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
             FieldName="Name"
@@ -34,23 +34,39 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
-            FieldName="StartDate"
+            FieldName="Description"
+            Type="textarea"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+        ></mj-form-field>
+        <mj-form-field
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="StartedAt"
             Type="datepicker"
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
-            FieldName="EndDate"
+            FieldName="PlannedCloseAt"
             Type="datepicker"
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="ClosedAt"
+            Type="datepicker"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+        ></mj-form-field>
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
             FieldName="Status"
@@ -58,7 +74,33 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="OwnerID"
+            Type="textbox"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+            LinkType="Record"
+        ></mj-form-field>
+        <mj-form-field
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="SpaceTypeID"
+            Type="textbox"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+            LinkType="Record"
+        ></mj-form-field>
+        <mj-form-field
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="InheritsMembership"
+            Type="checkbox"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+        ></mj-form-field>
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
             FieldName="__mj_CreatedAt"
@@ -66,7 +108,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field 
+        <mj-form-field
             [Record]="record"
             [ShowLabel]="true"
             FieldName="__mj_UpdatedAt"
@@ -74,7 +116,6 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-
     </mj-collapsible-panel>
 
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="after-fields" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
@@ -97,9 +138,9 @@
         <div>
             <mj-explorer-entity-data-grid
                 [Params]="BuildRelationshipViewParamsByEntityName('Committees: Memberships','TermID')"
-                [NewRecordValues]="NewRecordValues('Committees: Memberships')"
+                [NewRecordValues]="NewRecordValues('Committees: Memberships','TermID')"
                 [AllowLoad]="IsSectionExpanded('committeesMemberships')"
-                [ShowToolbar]="false"
+                [ShowToolbar]="true"
                 (Navigate)="OnFormNavigate($event)"
                 (AfterDataLoad)="SetSectionRowCount('committeesMemberships', $event.totalRowCount)"
                 >
@@ -110,4 +151,3 @@
 
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="after-related" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
 </mj-record-form-container>
-        

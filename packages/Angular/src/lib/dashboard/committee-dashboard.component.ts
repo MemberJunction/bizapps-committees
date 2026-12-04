@@ -1,13 +1,58 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { RegisterClass } from '@memberjunction/global';
-import { BaseResourceComponent } from '@memberjunction/ng-shared';
+import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
-import { Metadata, RunView } from '@memberjunction/core';
-import { UUIDsEqual } from '@memberjunction/global';
+import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
+import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 import { CommitteeTaskService, CommitteeTaskRow } from '@mj-biz-apps/committees-core';
 
-interface RunViewBatchResult { Success: boolean; Results: Record<string, unknown>[]; }
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
+interface DashboardIdRow {
+    ID: string;
+}
+
+interface DashboardMeetingLinkRow {
+    MeetingID: string;
+    RecordID: string;
+}
+
+interface RawDashboardMeetingRow {
+    ID: string;
+    Name: string;
+    StartsAt: string | Date;
+    Status: string;
+    LocationType?: string | null;
+    VideoJoinURL?: string | null;
+}
+
+interface DashboardMeetingRow {
+    ID: string;
+    Name: string;
+    StartDateTime: string | Date;
+    Committee: string | null;
+    Status: string;
+    LocationType?: string | null;
+    VideoJoinURL?: string | null;
+}
+
+interface DashboardFileLinkRow {
+    FileID: string;
+}
+
+interface DashboardDocumentRow {
+    ID: string;
+    Name: string;
+    Category: string | null;
+    Provider: string | null;
+    __mj_CreatedAt: string | Date | null;
+}
+
+interface TypedBatchResult<T> {
+    Success: boolean;
+    Results: T[];
+}
 
 @RegisterClass(BaseResourceComponent, 'CommitteeDashboardComponent')
 @Component({
@@ -24,19 +69,20 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
     OverdueTaskCount = 0;
     DocumentCount = 0;
 
-    RecentMeetings: Record<string, unknown>[] = [];
-    UpcomingMeetings: Record<string, unknown>[] = [];
+    RecentMeetings: DashboardMeetingRow[] = [];
+    UpcomingMeetings: DashboardMeetingRow[] = [];
     MyTasks: CommitteeTaskRow[] = [];
-    RecentDocuments: Record<string, unknown>[] = [];
+    RecentDocuments: DashboardDocumentRow[] = [];
 
     IsLoading = true;
     TodayString = new Date().toISOString().split('T')[0];
 
-    private cdr = inject(ChangeDetectorRef);
-    private router = inject(Router);
+    private readonly cdr = inject(ChangeDetectorRef);
+    private readonly router = inject(Router);
+    private readonly navigation = inject(NavigationService);
 
     async ngOnInit(): Promise<void> {
-        this.NotifyLoadStarted();
+        queueMicrotask(() => this.NotifyLoadStarted());
         await this.loadDashboardData();
         this.IsLoading = false;
         this.NotifyLoadComplete();
@@ -53,6 +99,10 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
 
     NavigateToTab(tabName: string): void {
         this.router.navigate(['/app/mjcommittees', tabName]);
+    }
+
+    OpenMeetingRecord(meetingID: string): void {
+        this.navigation.OpenEntityRecord('MJ_BizApps_Tasks: Meetings', CompositeKey.FromID(meetingID));
     }
 
     GetDocIcon(category: string | null | undefined): string {
@@ -77,29 +127,16 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
     private async loadDashboardData(): Promise<void> {
         const myCommitteeIDs = await this.resolveUserCommitteeIDs();
         if (myCommitteeIDs.length === 0) {
-            // User is not a member of any committees
             return;
         }
 
         const committeeFilter = myCommitteeIDs.map(id => `'${id}'`).join(',');
         const rv = new RunView();
         const today = new Date().toISOString().split('T')[0];
-        const committeeEntityID = new Metadata().EntityByName('Committees: Committees')?.ID ?? null;
+        const committeeEntityID = new Metadata().EntityByName('Committees: Committees')?.ID ?? COMMITTEES_ENTITY_ID;
 
-        // Open tasks come from BizAppsTasks, concurrently with the batch below.
         const tasksPromise = new CommitteeTaskService().GetTasks({});
-        const [committees, upcoming, recent, links] = await rv.RunViews(
-            this.buildDashboardQueries(committeeFilter, today, committeeEntityID));
-
-        const tasks = (await tasksPromise).filter(t =>
-            t.CommitteeIDs.some(cid => myCommitteeIDs.some(mine => UUIDsEqual(mine, cid))));
-        this.applyDashboardResults(committees, upcoming, recent, tasks, today);
-        await this.loadRecentDocuments(rv, links);
-    }
-
-    /** The dashboard's five independent reads — one batch, one round trip. */
-    private buildDashboardQueries(committeeFilter: string, today: string, committeeEntityID: string | null): Parameters<RunView['RunViews']>[0] {
-        return [
+        const [committeesR, meetingLinksR, fileLinksR] = await rv.RunViews([
             {
                 EntityName: 'Committees: Committees',
                 ExtraFilter: `Status='Active' AND ID IN (${committeeFilter})`,
@@ -107,19 +144,9 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
                 ResultType: 'simple'
             },
             {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `StartDateTime >= '${today}' AND Status IN ('Scheduled', 'Draft') AND CommitteeID IN (${committeeFilter})`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'Committee', 'Status', 'LocationType', 'VideoJoinURL'],
-                OrderBy: 'StartDateTime ASC',
-                MaxRows: 10,
-                ResultType: 'simple'
-            },
-            {
-                EntityName: 'Committees: Meetings',
-                ExtraFilter: `Status = 'Completed' AND CommitteeID IN (${committeeFilter})`,
-                Fields: ['ID', 'Name', 'StartDateTime', 'Committee', 'Status'],
-                OrderBy: 'StartDateTime DESC',
-                MaxRows: 5,
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID IN (${committeeFilter})`,
+                Fields: ['MeetingID', 'RecordID'],
                 ResultType: 'simple'
             },
             {
@@ -130,85 +157,83 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
                     : '1=0',
                 ResultType: 'simple'
             }
-        ];
-    }
+        ]);
 
-    private applyDashboardResults(
-        committees: RunViewBatchResult, upcoming: RunViewBatchResult,
-        recent: RunViewBatchResult, tasks: CommitteeTaskRow[], today: string
-    ): void {
-        if (committees.Success) {
-            this.CommitteeCount = committees.Results.length;
+        const meetingLinks = meetingLinksR.Success ? (meetingLinksR.Results as DashboardMeetingLinkRow[]) : [];
+        const meetingIDs = [...new Set(meetingLinks.map(l => `'${l.MeetingID}'`))];
+
+        let upcomingRows: RawDashboardMeetingRow[] = [];
+        let recentRows: RawDashboardMeetingRow[] = [];
+        if (meetingIDs.length > 0) {
+            const meetingFilter = meetingIDs.join(',');
+            const [upcomingR, recentR] = await rv.RunViews([
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `StartsAt >= '${today}' AND Status IN ('Scheduled', 'Draft') AND ID IN (${meetingFilter})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'Status', 'LocationType', 'VideoJoinURL'],
+                    OrderBy: 'StartsAt ASC',
+                    MaxRows: 10,
+                    ResultType: 'simple'
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `Status = 'Completed' AND ID IN (${meetingFilter})`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'Status'],
+                    OrderBy: 'StartsAt DESC',
+                    MaxRows: 5,
+                    ResultType: 'simple'
+                }
+            ]);
+            upcomingRows = upcomingR.Success ? (upcomingR.Results as RawDashboardMeetingRow[]) : [];
+            recentRows = recentR.Success ? (recentR.Results as RawDashboardMeetingRow[]) : [];
         }
-        if (upcoming.Success) {
-            this.UpcomingMeetings = upcoming.Results;
-            this.ActiveMeetingCount = upcoming.Results.length;
-        }
-        if (recent.Success) {
-            this.RecentMeetings = recent.Results;
-        }
+
+        const tasks = (await tasksPromise).filter(t =>
+            t.CommitteeIDs.some(cid => myCommitteeIDs.some(mine => UUIDsEqual(mine, cid))));
+
+        this.CommitteeCount = (committeesR as TypedBatchResult<DashboardIdRow>).Success
+            ? (committeesR as TypedBatchResult<DashboardIdRow>).Results.length
+            : 0;
+        this.UpcomingMeetings = upcomingRows.map(m => ({
+            ID: m.ID,
+            Name: m.Name,
+            StartDateTime: m.StartsAt,
+            Committee: null,
+            Status: m.Status,
+            LocationType: m.LocationType,
+            VideoJoinURL: m.VideoJoinURL,
+        }));
+        this.ActiveMeetingCount = this.UpcomingMeetings.length;
+        this.RecentMeetings = recentRows.map(m => ({
+            ID: m.ID,
+            Name: m.Name,
+            StartDateTime: m.StartsAt,
+            Committee: null,
+            Status: m.Status,
+        }));
         this.MyTasks = tasks.slice(0, 20);
         this.OpenTaskCount = tasks.length;
         this.OverdueTaskCount = tasks.filter(t => t.DueAt != null && t.DueAt < today).length;
+
+        await this.loadRecentDocuments(rv, fileLinksR as TypedBatchResult<DashboardFileLinkRow>);
     }
 
-    /**
-     * Resolves the current user's committee IDs through:
-     * User → Person (LinkedUserID) → Membership (active) → Term → Committee
-     */
     private async resolveUserCommitteeIDs(): Promise<string[]> {
-        const md = new Metadata();
-        const userID = md.CurrentUser?.ID;
-        if (!userID) return [];
-
-        const rv = new RunView();
-
-        // User → Person
-        const personResult = await rv.RunView<{ ID: string }>({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `LinkedUserID = '${userID}'`,
-            Fields: ['ID'],
-            MaxRows: 1,
-            ResultType: 'simple'
-        });
-        if (!personResult.Success || !personResult.Results || personResult.Results.length === 0) return [];
-
-        const personID = personResult.Results[0].ID;
-
-        // Person → Active Memberships
-        const memberResult = await rv.RunView<{ TermID: string }>({
-            EntityName: 'Committees: Memberships',
-            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`,
-            Fields: ['TermID'],
-            ResultType: 'simple'
-        });
-        if (!memberResult.Success || !memberResult.Results || memberResult.Results.length === 0) return [];
-
-        // Terms → Committees
-        const termIDs = [...new Set(memberResult.Results.map(m => m.TermID))];
-        const termIDsStr = termIDs.map(id => `'${id}'`).join(',');
-        const termResult = await rv.RunView<{ CommitteeID: string }>({
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `ID IN (${termIDsStr})`,
-            Fields: ['CommitteeID'],
-            ResultType: 'simple'
-        });
-        if (!termResult.Success || !termResult.Results) return [];
-
-        return [...new Set(termResult.Results.map(t => t.CommitteeID))];
+        const memberships = await CommitteePermissionHelper.GetCurrentUserMemberships();
+        return [...new Set(memberships.map(m => m.CommitteeID).filter(Boolean))];
     }
 
-    private async loadRecentDocuments(rv: RunView, linksResult: RunViewBatchResult): Promise<void> {
+    private async loadRecentDocuments(rv: RunView, linksResult: TypedBatchResult<DashboardFileLinkRow>): Promise<void> {
         if (!linksResult.Success || linksResult.Results.length === 0) {
             this.RecentDocuments = [];
             this.DocumentCount = 0;
             return;
         }
 
-        const fileIDs = [...new Set((linksResult.Results as { FileID: string }[]).map(l => l.FileID))];
+        const fileIDs = [...new Set(linksResult.Results.map(l => l.FileID))];
         const fileIDFilter = fileIDs.map(id => `'${id}'`).join(', ');
 
-        const filesResult = await rv.RunView<Record<string, unknown>>({
+        const filesResult = await rv.RunView<DashboardDocumentRow>({
             EntityName: 'MJ: Files',
             Fields: ['ID', 'Name', 'Category', 'Provider', '__mj_CreatedAt'],
             ExtraFilter: `ID IN (${fileIDFilter}) AND Status != 'Deleted'`,
@@ -218,8 +243,8 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
         });
 
         if (filesResult.Success) {
-            this.RecentDocuments = filesResult.Results;
-            this.DocumentCount = filesResult.Results.length;
+            this.RecentDocuments = filesResult.Results ?? [];
+            this.DocumentCount = this.RecentDocuments.length;
         }
     }
 }

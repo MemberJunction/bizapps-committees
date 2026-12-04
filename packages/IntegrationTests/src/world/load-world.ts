@@ -1,62 +1,112 @@
 /**
- * Commit COM-WORLD through BaseEntity so Explorer has a living governance book.
- *
- * Dates are relative to UTC today. Re-runs upsert by Description marker (committees)
- * or FirstName+LastName (people). Never the throwaway Demos/*.sql INSERT script.
+ * Commit COM-WORLD through typed BaseEntity subclasses and C4 Space/Tasks/Voting drivers
+ * so Explorer and all integration bundles share a realistic multi-entity governance book.
  */
+import type {
+    MJUserApplicationEntity,
+    MJUserEntity,
+    MJUserRoleEntity,
+} from '@memberjunction/core-entities';
 import type { IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
 import { Assert } from '@memberjunction/testing-integration/registry';
+import type {
+    mjBizAppsCommonOrganizationEntity,
+    mjBizAppsCommonPersonEntity,
+} from '@mj-biz-apps/common-entities';
+import type {
+    mjBizAppsTasksMeetingAgendaItemEntity,
+    mjBizAppsTasksMeetingAttendeeEntity,
+    mjBizAppsTasksMeetingEntity,
+    mjBizAppsTasksMeetingLinkEntity,
+    mjBizAppsTasksMeetingNoteEntity,
+} from '@mj-biz-apps/tasks-entities';
+import { MotionService } from '@mj-biz-apps/committees-core';
+import { CommitteeSpaceServerDriver } from '@mj-biz-apps/committees-core-entities-server';
 import {
-    E_AGENDA,
-    E_ATTENDANCE,
-    E_BALLOT,
+    CommitteeEntityCustom,
+    TermEntityCustom,
+    type mjBizAppsCommitteesCommitteeEntity,
+    type mjBizAppsCommitteesMeetingGovernanceEntity,
+    type mjBizAppsCommitteesMembershipEntity,
+    type mjBizAppsCommitteesMinuteEntity,
+    type mjBizAppsCommitteesMotionEntity,
+    type mjBizAppsCommitteesRoleEntity,
+    type mjBizAppsCommitteesTermEntity,
+    type mjBizAppsCommitteesTypeEntity,
+} from '@mj-biz-apps/committees-entities';
+import { VotingOpenElectionOperation } from '@mj-biz-apps/voting-entities';
+import {
+    COMMITTEES_ENTITY_ID,
     E_COMMITTEE,
-    E_MEETING,
+    E_MEETING_GOVERNANCE,
     E_MEMBERSHIP,
     E_MINUTE,
+    E_MJ_APPLICATION,
+    E_MJ_ENTITY,
+    E_MJ_ROLE,
+    E_MJ_USER_APP,
     E_MOTION,
     E_ORGANIZATION,
     E_PERSON,
     E_ROLE,
-    E_MJ_ROLE,
+    E_TASK_AGENDA_ITEM,
+    E_TASK_AGENDA_ITEM_TYPE,
+    E_TASK_ATTENDEE,
+    E_TASK_MEETING,
+    E_TASK_MEETING_LINK,
+    E_TASK_MEETING_NOTE,
     E_TERM,
     E_TYPE,
     E_USER,
     E_USER_ROLE,
-    E_VOTE,
-    EntityOf,
     FindId,
     FindRows,
-    LoadExisting,
+    GetTypedEntity,
+    LoadById,
+    ProviderOf,
     Quote,
     RequireSave,
     UpcomingWeekday,
     UtcDay,
+    WORLD_MARK,
     WorldAvatarURL,
     WorldDescription,
     WorldFilter,
 } from '../fixture.js';
 import { SetWorld, type WorldIds } from './world.js';
+import { SeedMJDocsWorld } from './load-mj-docs-world.js';
 
 const WORLD_EMAIL = 'com-world.test';
 
-type SeatRole = 'chair' | 'vice' | 'secretary' | 'member';
+type SeatRole = 'chair' | 'vice' | 'secretary' | 'member' | 'nonVoting';
+
+export interface WorldUserSpec {
+    key: string;
+    id: string;
+    mjRole: string;
+    bind: 'linked-user-id' | 'user-link';
+    grantCommitteeManagementApp?: boolean;
+}
 
 /**
- * The personas who can sign in: an MJ user with the UI role, bound to the persona's Person. Fixed IDs so a reload finds
- * them. Marcus chairs Governance; Priya, Alex and Jamie sit on it (Priya has voted on its open ballot, Alex and Jamie have
- * not); Ruth sits on no committee Marcus does. The ballot-sealing bundle reads as them.
- *
- * Two bindings, because platforms differ: `linked-user-id` sets the Person's deprecated LinkedUserID (what this app's code
- * still reads), `user-link` sets the user's own People link (LinkedEntityID = People, LinkedEntityRecordID = the Person;
- * what BC does, with LinkedUserID empty). Jamie is bound the second way so the Votes row filter proves both.
+ * Sign-in personas:
+ * - marcus, priya, alex, ruth: external Space Participants linked via Person.LinkedUserID
+ * - jamie: external Space Participant bound via MJ: Users.LinkedEntityID / LinkedEntityRecordID (People.LinkedUserID = null)
+ * - admin: internal Committee Admin with Committee Management application access
  */
-export const WORLD_USERS: ReadonlyArray<{ key: string; id: string; mjRole: string; bind: 'linked-user-id' | 'user-link' }> = [
-    { key: 'marcus', id: 'C0000001-0000-4000-8000-000000000001', mjRole: 'UI', bind: 'linked-user-id' },
-    { key: 'priya', id: 'C0000001-0000-4000-8000-000000000002', mjRole: 'UI', bind: 'linked-user-id' },
-    { key: 'alex', id: 'C0000001-0000-4000-8000-000000000003', mjRole: 'UI', bind: 'linked-user-id' },
-    { key: 'ruth', id: 'C0000001-0000-4000-8000-000000000004', mjRole: 'UI', bind: 'linked-user-id' },
-    { key: 'jamie', id: 'C0000001-0000-4000-8000-000000000005', mjRole: 'UI', bind: 'user-link' },
+export const WORLD_USERS: ReadonlyArray<WorldUserSpec> = [
+    { key: 'marcus', id: 'C0000001-0000-4000-8000-000000000001', mjRole: 'Space Participant', bind: 'linked-user-id' },
+    { key: 'priya', id: 'C0000001-0000-4000-8000-000000000002', mjRole: 'Space Participant', bind: 'linked-user-id' },
+    { key: 'alex', id: 'C0000001-0000-4000-8000-000000000003', mjRole: 'Space Participant', bind: 'linked-user-id' },
+    { key: 'ruth', id: 'C0000001-0000-4000-8000-000000000004', mjRole: 'Space Participant', bind: 'linked-user-id' },
+    { key: 'jamie', id: 'C0000001-0000-4000-8000-000000000005', mjRole: 'Space Participant', bind: 'user-link' },
+    {
+        key: 'admin',
+        id: 'C0000001-0000-4000-8000-000000000006',
+        mjRole: 'Committee Admin',
+        bind: 'linked-user-id',
+        grantCommitteeManagementApp: true,
+    },
 ];
 
 export function WorldUserEmail(key: string): string {
@@ -101,6 +151,7 @@ const PEOPLE: ReadonlyArray<{ key: string; first: string; last: string; title: s
     { key: 'cole', first: 'Cole', last: 'Mendez', title: 'Reviewer', email: `cole.mendez@${WORLD_EMAIL}` },
     { key: 'ada', first: 'Ada', last: 'Lovelace', title: 'Editor in Chief', email: `ada.lovelace@${WORLD_EMAIL}` },
     { key: 'alan', first: 'Alan', last: 'Turing', title: 'Faculty', email: `alan.turing@${WORLD_EMAIL}` },
+    { key: 'admin', first: 'Avery', last: 'Staff', title: 'Governance Operations Administrator', email: `avery.staff@${WORLD_EMAIL}` },
 ];
 
 /** July–June board windows. 11 seats each; consecutive terms overlap but are not identical. */
@@ -181,22 +232,37 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
     const users = await upsertUsers(ctx, people);
     const types = await loadTypes(ctx);
     const roles = await loadRoles(ctx);
+    const agendaTypes = await loadParliamentaryAgendaTypes(ctx);
 
-    const finance = await upsertCommittee(ctx, 'finance', 'Finance Committee', types.standing, orgID,
-        'Oversees financial reporting, the annual budget, and the independent audit liaison.');
-    const governance = await upsertCommittee(ctx, 'governance', 'Governance Committee', types.standing, orgID,
-        'Bylaws, conflict of interest, board composition, and officer succession.');
-    const audit = await upsertCommittee(ctx, 'audit', 'Audit Committee', types.standing, orgID,
-        'Internal controls and the annual independent audit. Distinct from Finance.');
-    const membership = await upsertCommittee(ctx, 'membership', 'Membership Committee', types.standing, orgID,
-        'Recruitment, onboarding, and the annual membership report.');
-    const program = await upsertCommittee(ctx, 'program', 'Program Committee', types.standing, orgID,
-        'Annual conference and education calendar. Currently healthy.');
-    const pubs = await upsertCommittee(ctx, 'publications', 'Publications Workgroup', types.workgroup, orgID,
-        'Newsletter and journal. Small workgroup, no open signals.');
-    const board = await upsertCommittee(ctx, 'board', 'Board of Directors', types.board, orgID,
+    const finance = await upsertCommittee(
+        ctx, 'finance', 'Finance Committee', types.standing, orgID,
+        'Oversees financial reporting, the annual budget, and the independent audit liaison.',
+    );
+    const governance = await upsertCommittee(
+        ctx, 'governance', 'Governance Committee', types.standing, orgID,
+        'Bylaws, conflict of interest, board composition, and officer succession.',
+    );
+    const audit = await upsertCommittee(
+        ctx, 'audit', 'Audit Committee', types.standing, orgID,
+        'Internal controls and the annual independent audit. Distinct from Finance.',
+    );
+    const membership = await upsertCommittee(
+        ctx, 'membership', 'Membership Committee', types.standing, orgID,
+        'Recruitment, onboarding, and the annual membership report.',
+    );
+    const program = await upsertCommittee(
+        ctx, 'program', 'Program Committee', types.standing, orgID,
+        'Annual conference and education calendar. Currently healthy.',
+    );
+    const pubs = await upsertCommittee(
+        ctx, 'publications', 'Publications Workgroup', types.workgroup, orgID,
+        'Newsletter and journal. Small workgroup, no open signals.',
+    );
+    const board = await upsertCommittee(
+        ctx, 'board', 'Board of Directors', types.board, orgID,
         'Governing board. Two-year terms; eleven directors. History back to 2018.',
-        new Date(Date.UTC(2018, 6, 1)));
+        new Date(Date.UTC(2018, 6, 1)),
+    );
 
     const termFinance = await upsertTerm(ctx, finance, '2025–2026', UtcDay(-280), UtcDay(200), 'Active');
     const termGov = await upsertTerm(ctx, governance, '2025–2026', UtcDay(-280), UtcDay(42), 'Active');
@@ -207,7 +273,7 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
 
     const mFin = await seedRoster(ctx, termFinance, people, roles, [
         ['priya', 'chair'], ['alex', 'member'], ['sam', 'member'], ['casey', 'member'],
-        ['riley', 'member'], ['morgan', 'member'], ['taylor', 'member'],
+        ['riley', 'member'], ['morgan', 'member'], ['taylor', 'member'], ['robin', 'nonVoting'],
     ], { start: UtcDay(-280) });
     const mGov = await seedRoster(ctx, termGov, people, roles, [
         ['marcus', 'chair'], ['alex', 'member'], ['jamie', 'member'], ['sam', 'member'],
@@ -241,23 +307,41 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
         });
     }
 
+    // Create pandemic active first so child terms and meetings can be created before dissolving it.
+    const existingPandemicId = await FindId(ctx, E_COMMITTEE, WorldFilter('pandemic'));
     const pandemic = await upsertCommittee(
-        ctx, 'pandemic', 'Pandemic Response Task Force', types.adHoc, orgID,
+        ctx,
+        'pandemic',
+        'Pandemic Response Task Force',
+        types.adHoc,
+        orgID,
         'Stood up in March 2020 for remote operations and member safety. Two terms, then dissolved when the emergency ended.',
         new Date(Date.UTC(2020, 2, 15)),
-        'Dissolved',
-        new Date(Date.UTC(2021, 11, 31)),
+        existingPandemicId ? 'Dissolved' : 'Active',
+        existingPandemicId ? new Date(Date.UTC(2021, 11, 31)) : undefined,
     );
-    const termPan2020 = await upsertTerm(ctx, pandemic, '2020', new Date(Date.UTC(2020, 2, 15)), new Date(Date.UTC(2020, 11, 31)), 'Completed');
-    const termPan2021 = await upsertTerm(ctx, pandemic, '2021', new Date(Date.UTC(2021, 0, 1)), new Date(Date.UTC(2021, 11, 31)), 'Completed');
-    await seedRoster(ctx, termPan2020, people, roles, [
-        ['iris', 'chair'], ['nico', 'member'], ['henry', 'member'], ['nora', 'member'],
-        ['owen', 'member'], ['robin', 'member'], ['pat', 'member'],
-    ], { start: new Date(Date.UTC(2020, 2, 15)), end: new Date(Date.UTC(2020, 11, 31)), status: 'Ended' });
-    await seedRoster(ctx, termPan2021, people, roles, [
-        ['nico', 'chair'], ['iris', 'member'], ['henry', 'member'], ['robin', 'member'],
-        ['lea', 'member'], ['frank', 'member'], ['gita', 'member'],
-    ], { start: new Date(Date.UTC(2021, 0, 1)), end: new Date(Date.UTC(2021, 11, 31)), status: 'Ended' });
+
+    const existingPan2020 = await FindId(ctx, E_TERM, `ParentID = '${pandemic}' AND Name = '2020'`);
+    const existingPan2021 = await FindId(ctx, E_TERM, `ParentID = '${pandemic}' AND Name = '2021'`);
+    const termPan2020 = existingPan2020
+        ? existingPan2020
+        : await upsertTerm(ctx, pandemic, '2020', new Date(Date.UTC(2020, 2, 15)), new Date(Date.UTC(2020, 11, 31)), 'Completed');
+    const termPan2021 = existingPan2021
+        ? existingPan2021
+        : await upsertTerm(ctx, pandemic, '2021', new Date(Date.UTC(2021, 0, 1)), new Date(Date.UTC(2021, 11, 31)), 'Completed');
+
+    if (!existingPan2020) {
+        await seedRoster(ctx, termPan2020, people, roles, [
+            ['iris', 'chair'], ['nico', 'member'], ['henry', 'member'], ['nora', 'member'],
+            ['owen', 'member'], ['robin', 'member'], ['pat', 'member'],
+        ], { start: new Date(Date.UTC(2020, 2, 15)), end: new Date(Date.UTC(2020, 11, 31)), status: 'Ended' });
+    }
+    if (!existingPan2021) {
+        await seedRoster(ctx, termPan2021, people, roles, [
+            ['nico', 'chair'], ['iris', 'member'], ['henry', 'member'], ['robin', 'member'],
+            ['lea', 'member'], ['frank', 'member'], ['gita', 'member'],
+        ], { start: new Date(Date.UTC(2021, 0, 1)), end: new Date(Date.UTC(2021, 11, 31)), status: 'Ended' });
+    }
 
     const abstracts = await upsertCommittee(
         ctx, 'abstracts', 'Abstract Review Committee', types.standing, orgID,
@@ -275,133 +359,227 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
         ['lin', 'member'], ['cole', 'member'], ['ada', 'member'], ['yara', 'member'],
     ], { start: UtcDay(-200) });
 
-    const thu = UpcomingWeekday(4, 19, 1); // Thursday 19:00 UTC ~ 3pm ET
+    // Sync Collaboration SpaceMember seats from active term memberships for all active committees
+    const spaceDriver = new CommitteeSpaceServerDriver();
+    for (const activeCommitteeId of [finance, governance, audit, membership, program, pubs, board, abstracts]) {
+        const syncRes = await spaceDriver.SyncCommitteeSeats(activeCommitteeId, ctx.User, ProviderOf(ctx));
+        Assert(
+            syncRes.errors.length === 0,
+            `SyncCommitteeSeats(${activeCommitteeId}) errors: ${syncRes.errors.join('; ')}`,
+        );
+    }
+
+    const thu = UpcomingWeekday(4, 19, 1);
     const wed = UpcomingWeekday(3, 16, 1);
     const financePast = new Date(Date.UTC(UtcDay(-80).getUTCFullYear(), UtcDay(-80).getUTCMonth(), UtcDay(-80).getUTCDate(), 19, 0, 0));
 
-    const meetFinPast = await upsertMeeting(ctx, finance, 'finance-jun', 'Q1 close review', financePast, 90, 'Completed', 'Virtual');
-    const meetFinThu = await upsertMeeting(ctx, finance, 'finance-thu', 'Q2 close', thu, 90, 'Scheduled', 'Virtual');
-    const meetAuditThu = await upsertMeeting(ctx, audit, 'audit-thu', 'Internal controls walkthrough', new Date(thu.getTime() + 90 * 60_000), 75, 'Scheduled', 'Hybrid');
-    const meetMemWed = await upsertMeeting(ctx, membership, 'membership-wed', 'Fall recruitment working session', wed, 60, 'Scheduled', 'Virtual');
-    const meetGovPast = await upsertMeeting(ctx, governance, 'governance-aug', 'Bylaws working session', UtcDay(-35), 90, 'Completed', 'Virtual');
-    const meetBoardPast = await upsertMeeting(ctx, board, 'board-june', 'Annual board meeting', UtcDay(-70), 180, 'Completed', 'InPerson');
-    const meetProgPostpone = await upsertMeeting(ctx, program, 'program-postponed', 'Site visit dry-run', UtcDay(10), 120, 'Postponed', 'Hybrid');
-    const meetPubsCancel = await upsertMeeting(ctx, pubs, 'pubs-cancelled', 'Printer walkthrough', UtcDay(-12), 60, 'Cancelled', 'InPerson');
-    const meetAbsPast = await upsertMeeting(ctx, abstracts, 'abstracts-may', 'Round 1 scoring', UtcDay(-50), 90, 'Completed', 'Virtual');
-    const meetAbsNext = await upsertMeeting(ctx, abstracts, 'abstracts-next', 'Round 2 calibration', UpcomingWeekday(2, 17, 3), 75, 'Scheduled', 'InPerson');
-    const meetPan2020 = await upsertMeeting(ctx, pandemic, 'pandemic-kickoff', 'Remote-ops kickoff', new Date(Date.UTC(2020, 3, 8, 18, 0, 0)), 60, 'Completed', 'Virtual');
-    const meetPan2021 = await upsertMeeting(ctx, pandemic, 'pandemic-sunset', 'Sunset and lessons learned', new Date(Date.UTC(2021, 10, 12, 18, 0, 0)), 90, 'Completed', 'Hybrid');
-    const meetFinProgress = await upsertMeeting(ctx, finance, 'finance-live', 'Budget amendment working session', UpcomingWeekday(2, 15, 1), 90, 'InProgress', 'Virtual');
+    const meetFinPast = await upsertTasksMeeting(ctx, finance, 'finance-jun', 'Q1 close review', financePast, 90, 'Completed', 'Virtual', people.priya);
+    const meetFinThu = await upsertTasksMeeting(ctx, finance, 'finance-thu', 'Q2 close', thu, 90, 'Scheduled', 'Virtual', people.priya);
+    const meetAuditThu = await upsertTasksMeeting(ctx, audit, 'audit-thu', 'Internal controls walkthrough', new Date(thu.getTime() + 90 * 60_000), 75, 'Scheduled', 'Hybrid', people.dana);
+    const meetMemWed = await upsertTasksMeeting(ctx, membership, 'membership-wed', 'Fall recruitment working session', wed, 60, 'Scheduled', 'Virtual', people.jordan);
+    const meetGovPast = await upsertTasksMeeting(ctx, governance, 'governance-aug', 'Bylaws working session', UtcDay(-35), 90, 'Completed', 'Virtual', people.marcus);
+    const meetBoardPast = await upsertTasksMeeting(ctx, board, 'board-june', 'Annual board meeting', UtcDay(-70), 180, 'Completed', 'InPerson', people.elena);
+    const meetProgPostpone = await upsertTasksMeeting(ctx, program, 'program-postponed', 'Site visit dry-run', UtcDay(10), 120, 'Postponed', 'Hybrid', people.dev);
+    const meetPubsCancel = await upsertTasksMeeting(ctx, pubs, 'pubs-cancelled', 'Printer walkthrough', UtcDay(-12), 60, 'Cancelled', 'InPerson', people.jamie);
+    const meetAbsPast = await upsertTasksMeeting(ctx, abstracts, 'abstracts-may', 'Round 1 scoring', UtcDay(-50), 90, 'Completed', 'Virtual', people.ruth);
+    const meetAbsNext = await upsertTasksMeeting(ctx, abstracts, 'abstracts-next', 'Round 2 calibration', UpcomingWeekday(2, 17, 3), 75, 'Scheduled', 'InPerson', people.ruth);
+    const meetPan2020 = await upsertTasksMeeting(ctx, pandemic, 'pandemic-kickoff', 'Remote-ops kickoff', new Date(Date.UTC(2020, 3, 8, 18, 0, 0)), 60, 'Completed', 'Virtual', people.iris);
+    const meetPan2021 = await upsertTasksMeeting(ctx, pandemic, 'pandemic-sunset', 'Sunset and lessons learned', new Date(Date.UTC(2021, 10, 12, 18, 0, 0)), 90, 'Completed', 'Hybrid', people.nico);
+    const meetFinProgress = await upsertTasksMeeting(ctx, finance, 'finance-live', 'Budget amendment working session', UpcomingWeekday(2, 15, 1), 90, 'InProgress', 'Virtual', people.priya);
 
-    await upsertAgenda(ctx, meetFinThu, [
-        { seq: 1, name: 'Call to order', type: 'Information', mins: 5 },
-        { seq: 2, name: 'Q2 close pack', type: 'Report', mins: 25, presenter: people.priya },
-        { seq: 3, name: 'Cash forecast', type: 'Discussion', mins: 20, presenter: people.alex },
-        { seq: 4, name: 'Approve Q1 minutes', type: 'Vote', mins: 10 },
-        { seq: 5, name: 'Adjourn', type: 'Information', mins: 5 },
+    // Dissolve pandemic after child terms and meetings have been linked
+    if (!existingPandemicId) {
+        const pandemicEntity = await GetTypedEntity<mjBizAppsCommitteesCommitteeEntity>(ctx, E_COMMITTEE);
+        Assert(await LoadById(pandemicEntity, pandemic), 'reload pandemic committee for dissolution');
+        pandemicEntity.Status = 'Dissolved';
+        pandemicEntity.ClosedAt = new Date(Date.UTC(2021, 11, 31));
+        await RequireSave(pandemicEntity, 'dissolve Pandemic Response Task Force');
+    }
+
+    const meetingGovernances: Record<string, string> = {
+        financePast: await upsertMeetingGovernance(ctx, meetFinPast.meetingId, finance, { quorumRequired: 4, quorumMet: true, callToOrderAt: financePast, adjournedAt: new Date(financePast.getTime() + 90 * 60_000) }),
+        financeThu: await upsertMeetingGovernance(ctx, meetFinThu.meetingId, finance, { quorumRequired: 4, quorumMet: null, riskBand: 'Low', riskProbability: 0.12 }),
+        auditThu: await upsertMeetingGovernance(ctx, meetAuditThu.meetingId, audit, { quorumRequired: 4, quorumMet: null, hasExecutiveSession: true, riskBand: 'High', riskProbability: 0.72 }),
+        membershipWed: await upsertMeetingGovernance(ctx, meetMemWed.meetingId, membership, { quorumRequired: 6, quorumMet: null, riskBand: 'Low', riskProbability: 0.15 }),
+        governancePast: await upsertMeetingGovernance(ctx, meetGovPast.meetingId, governance, { quorumRequired: 5, quorumMet: true, callToOrderAt: UtcDay(-35) }),
+        boardPast: await upsertMeetingGovernance(ctx, meetBoardPast.meetingId, board, { quorumRequired: 6, quorumMet: true, hasExecutiveSession: true, callToOrderAt: UtcDay(-70) }),
+        programPostponed: await upsertMeetingGovernance(ctx, meetProgPostpone.meetingId, program, { quorumRequired: 3 }),
+        pubsCancelled: await upsertMeetingGovernance(ctx, meetPubsCancel.meetingId, pubs, { quorumRequired: 3 }),
+        abstractsPast: await upsertMeetingGovernance(ctx, meetAbsPast.meetingId, abstracts, { quorumRequired: 5, quorumMet: true }),
+        abstractsNext: await upsertMeetingGovernance(ctx, meetAbsNext.meetingId, abstracts, { quorumRequired: 5 }),
+        pandemicKickoff: await upsertMeetingGovernance(ctx, meetPan2020.meetingId, pandemic, { quorumRequired: 4, quorumMet: true }),
+        pandemicSunset: await upsertMeetingGovernance(ctx, meetPan2021.meetingId, pandemic, { quorumRequired: 4, quorumMet: true }),
+        financeLive: await upsertMeetingGovernance(ctx, meetFinProgress.meetingId, finance, { quorumRequired: 4, quorumMet: true }),
+    };
+
+    await upsertTasksAgenda(ctx, meetFinThu.meetingId, [
+        { seq: 1, name: 'Call to order', typeId: agendaTypes.CALL_TO_ORDER, mins: 2 },
+        { seq: 2, name: 'Roll call & quorum verification', typeId: agendaTypes.ROLL_CALL, mins: 5 },
+        { seq: 3, name: 'Approve Q1 minutes', typeId: agendaTypes.APPROVAL_OF_MINUTES, mins: 5 },
+        { seq: 4, name: 'Q2 close pack & cash forecast', typeId: agendaTypes.MOTION, mins: 25, presenter: people.priya },
+        { seq: 5, name: 'Approve Q2 budget resolution', typeId: agendaTypes.VOTE, mins: 10, presenter: people.alex },
+        { seq: 6, name: 'Adjourn', typeId: agendaTypes.ADJOURNMENT, mins: 2 },
     ]);
-    await upsertAgenda(ctx, meetAuditThu, [
-        { seq: 1, name: 'Call to order', type: 'Information', mins: 5 },
-        { seq: 2, name: 'Control findings', type: 'Report', mins: 40, presenter: people.dana },
-        { seq: 3, name: 'Adjourn', type: 'Information', mins: 5 },
+    await upsertTasksAgenda(ctx, meetAuditThu.meetingId, [
+        { seq: 1, name: 'Call to order', typeId: agendaTypes.CALL_TO_ORDER, mins: 2 },
+        { seq: 2, name: 'Control findings', typeId: agendaTypes.ACTION_ITEM, mins: 40, presenter: people.dana },
+        { seq: 3, name: 'Executive session with external auditor', typeId: agendaTypes.EXECUTIVE_SESSION, mins: 20, presenter: people.dana },
+        { seq: 4, name: 'Adjourn', typeId: agendaTypes.ADJOURNMENT, mins: 2 },
     ]);
 
-    await upsertMinutes(ctx, meetFinPast, 'Draft',
-        'Finance Committee met to review Q1 close. Packet incomplete; minutes held as draft pending the chair’s signature.');
-    await upsertMinutes(ctx, meetGovPast, 'Approved',
-        'Governance Committee adopted the working draft of the conflict-of-interest policy for member review.');
-    await upsertMinutes(ctx, meetAbsPast, 'Approved',
-        'Abstract Review adopted the double-blind scoring rubric. Calibration notes filed.');
-    await upsertMinutes(ctx, meetPan2021, 'Approved',
-        'Task force voted to dissolve at year-end. Lessons learned attached.');
+    const minFinPast = await upsertMinutes(
+        ctx,
+        meetFinPast.meetingId,
+        'Draft',
+        'Finance Committee met to review Q1 close. Packet incomplete; minutes held as draft pending the chair’s signature.',
+    );
+    const minGovPast = await upsertMinutes(
+        ctx,
+        meetGovPast.meetingId,
+        'Approved',
+        'Governance Committee adopted the working draft of the conflict-of-interest policy for member review.',
+    );
+    const minAbsPast = await upsertMinutes(
+        ctx,
+        meetAbsPast.meetingId,
+        'Approved',
+        'Abstract Review adopted the double-blind scoring rubric. Calibration notes filed.',
+    );
+    const minPan2021 = await upsertMinutes(
+        ctx,
+        meetPan2021.meetingId,
+        'Approved',
+        'Task force voted to dissolve at year-end. Lessons learned attached.',
+    );
 
-    // Audit quorum risk: 4 Expected, 3 Absent of 7.
     const auditMembers = [people.dana, people.priya, people.marcus, people.casey, people.riley, people.morgan, people.taylor];
-    await upsertAttendance(ctx, meetAuditThu, auditMembers, 4);
-    await upsertAttendanceMix(ctx, meetAbsPast, [
+    await upsertTasksAttendees(ctx, meetAuditThu.meetingId, auditMembers, 4);
+    await upsertTasksAttendeesMix(ctx, meetAbsPast.meetingId, [
         [people.ruth, 'Present'], [people.mina, 'Present'], [people.paul, 'Excused'],
-        [people.theo, 'Present'], [people.lin, 'Partial'], [people.cole, 'Absent'],
+        [people.theo, 'Present'], [people.lin, 'Late'], [people.cole, 'Absent'],
         [people.ada, 'Present'], [people.yara, 'Present'],
     ]);
-    await upsertAttendanceMix(ctx, meetBoardPast, [
+    await upsertTasksAttendeesMix(ctx, meetBoardPast.meetingId, [
         [people.elena, 'Present'], [people.casey, 'Present'], [people.jamie, 'Present'],
         [people.sam, 'Present'], [people.riley, 'Excused'], [people.priya, 'Present'],
         [people.blake, 'Present'], [people.gita, 'Absent'], [people.nora, 'Present'],
-        [people.alex, 'Partial'], [people.dana, 'Present'],
+        [people.alex, 'LeftEarly'], [people.dana, 'Present'],
     ]);
 
-    const ballotMotion = await upsertMotion(ctx, governance, mGov.marcus, mGov.priya,
-        'Adopt revised conflict-of-interest policy',
-        'Between-meeting ballot. Seals this week. Policy circulated after the August working session.');
-    const ballot = await upsertBallot(ctx, governance, ballotMotion, mGov.marcus);
-    await upsertVote(ctx, ballotMotion, mGov.marcus, 'Yes');
-    await upsertVote(ctx, ballotMotion, mGov.priya, 'Yes');
+    const noteFinPast = await upsertTasksMeetingNote(ctx, {
+        meetingId: meetFinPast.meetingId,
+        title: `${WORLD_MARK}: Q1 Treasury Review Notes`,
+        body: '# Q1 Treasury Review\n\nCash reserve exceeded target by 4.2%. Draft minutes awaiting chair sign-off.',
+        authorPersonId: people.alex,
+    });
+    const noteGovPast = await upsertTasksMeetingNote(ctx, {
+        meetingId: meetGovPast.meetingId,
+        title: `${WORLD_MARK}: Bylaws Working Session Notes`,
+        body: '# Bylaws Session\n\nConflict-of-interest updates advanced to electronic ballot.',
+        authorPersonId: people.marcus,
+    });
 
-    const finMotion = await upsertMotion(ctx, finance, mFin.priya, mFin.alex,
+    const govMotionId = await upsertMotion(
+        ctx,
+        governance,
+        mGov.marcus,
+        mGov.priya,
+        'Adopt revised conflict-of-interest policy',
+        'Between-meeting ballot. Seals this week. Policy circulated after the August working session.',
+        'Pending',
+    );
+    const govElectionId = await ensureOpenElectionForMotion(ctx, govMotionId, governance, termGov);
+
+    const finMotionId = await upsertMotion(
+        ctx,
+        finance,
+        mFin.priya,
+        mFin.alex,
         'Approve FY27 budget amendment',
         'Closed e-ballot. Simple majority. Split result.',
-        'Passed', meetFinPast);
-    await upsertBallot(ctx, finance, finMotion, mFin.priya, {
-        status: 'Closed',
-        threshold: 'SimpleMajority',
-        sealed: false,
-        opensAt: UtcDay(-40),
-        closesAt: UtcDay(-33),
-        closedAt: UtcDay(-33),
-    });
-    await upsertVote(ctx, finMotion, mFin.priya, 'Yes');
-    await upsertVote(ctx, finMotion, mFin.alex, 'Yes');
-    await upsertVote(ctx, finMotion, mFin.sam, 'Yes');
-    await upsertVote(ctx, finMotion, mFin.casey, 'No');
-    await upsertVote(ctx, finMotion, mFin.riley, 'Abstain');
-    await upsertVote(ctx, finMotion, mFin.morgan, 'Yes');
-    await upsertVote(ctx, finMotion, mFin.taylor, 'Yes');
-
-    const absMotion = await upsertMotion(ctx, abstracts, mAbs.ruth, mAbs.ada,
+        'Passed',
+        meetFinPast.meetingId,
+        { yes: 5, no: 1, abstain: 1, summary: 'Passed 5-1-1 (simple majority).' },
+    );
+    const absMotionId = await upsertMotion(
+        ctx,
+        abstracts,
+        mAbs.ruth,
+        mAbs.ada,
         'Adopt double-blind scoring rubric',
         'Unanimous threshold. Closed.',
-        'Passed', meetAbsPast);
-    await upsertBallot(ctx, abstracts, absMotion, mAbs.ruth, {
-        status: 'Closed',
-        threshold: 'Unanimous',
-        sealed: false,
-        opensAt: UtcDay(-48),
-        closesAt: UtcDay(-45),
-        closedAt: UtcDay(-45),
-    });
-    for (const key of ['ruth', 'mina', 'paul', 'theo', 'lin', 'cole', 'ada', 'yara'] as const) {
-        await upsertVote(ctx, absMotion, mAbs[key], 'Yes');
-    }
-
-    const failMotion = await upsertMotion(ctx, audit, mAudit.dana, mAudit.priya,
+        'Passed',
+        meetAbsPast.meetingId,
+        { yes: 8, no: 0, abstain: 0, summary: 'Passed 8-0-0 (unanimous).' },
+    );
+    const failMotionId = await upsertMotion(
+        ctx,
+        audit,
+        mAudit.dana,
+        mAudit.priya,
         'Engage a second external auditor this cycle',
         'Two-thirds threshold. Did not carry.',
-        'Failed');
-    await upsertBallot(ctx, audit, failMotion, mAudit.dana, {
-        status: 'Closed',
-        threshold: 'TwoThirds',
-        sealed: false,
-        opensAt: UtcDay(-20),
-        closesAt: UtcDay(-14),
-        closedAt: UtcDay(-14),
-    });
-    await upsertVote(ctx, failMotion, mAudit.dana, 'Yes');
-    await upsertVote(ctx, failMotion, mAudit.priya, 'No');
-    await upsertVote(ctx, failMotion, mAudit.marcus, 'No');
-    await upsertVote(ctx, failMotion, mAudit.casey, 'No');
-    await upsertVote(ctx, failMotion, mAudit.riley, 'Yes');
-    await upsertVote(ctx, failMotion, mAudit.morgan, 'No');
-    await upsertVote(ctx, failMotion, mAudit.taylor, 'Abstain');
-
-    await upsertMotion(ctx, pubs, mPubs.jamie, mPubs.dev,
+        'Failed',
+        undefined,
+        { yes: 2, no: 4, abstain: 1, summary: 'Failed 2-4-1 (two-thirds threshold).' },
+    );
+    const pubsMotionId = await upsertMotion(
+        ctx,
+        pubs,
+        mPubs.jamie,
+        mPubs.dev,
         'Retire the print newsletter',
         'Withdrawn after member feedback; no ballot.',
-        'Withdrawn');
-
-    await upsertMotion(ctx, program, mProg.dev, mProg.jordan,
+        'Withdrawn',
+    );
+    const progMotionId = await upsertMotion(
+        ctx,
+        program,
+        mProg.dev,
+        mProg.jordan,
         'Move the 2027 conference to a hybrid venue',
         'Tabled until site-visit data is in.',
-        'Tabled');
+        'Tabled',
+    );
+
+    const committeesMap: Record<string, string> = {
+        finance,
+        governance,
+        audit,
+        membership,
+        program,
+        publications: pubs,
+        board,
+        pandemic,
+        abstracts,
+    };
+    const meetingsMap: Record<string, string> = {
+        financePast: meetFinPast.meetingId,
+        financeThu: meetFinThu.meetingId,
+        auditThu: meetAuditThu.meetingId,
+        membershipWed: meetMemWed.meetingId,
+        governancePast: meetGovPast.meetingId,
+        boardPast: meetBoardPast.meetingId,
+        programPostponed: meetProgPostpone.meetingId,
+        pubsCancelled: meetPubsCancel.meetingId,
+        abstractsPast: meetAbsPast.meetingId,
+        abstractsNext: meetAbsNext.meetingId,
+        pandemicKickoff: meetPan2020.meetingId,
+        pandemicSunset: meetPan2021.meetingId,
+        financeLive: meetFinProgress.meetingId,
+    };
+
+    const mjDocs = await SeedMJDocsWorld(ctx, {
+        Committees: committeesMap,
+        Meetings: meetingsMap,
+        People: people,
+        LegacyMinutes: {
+            financePastLegacy: minFinPast,
+            governancePastLegacy: minGovPast,
+            abstractsPastLegacy: minAbsPast,
+            pandemicSunsetLegacy: minPan2021,
+        },
+    });
 
     const world: WorldIds = {
         OrganizationID: orgID,
@@ -409,27 +587,42 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
         Users: users,
         Roles: roles,
         Types: types,
-        Committees: {
-            finance, governance, audit, membership, program, publications: pubs, board,
-            pandemic, abstracts,
-        },
+        Committees: committeesMap,
         Terms: {
-            finance: termFinance, governance: termGov, audit: termAudit,
-            membership: termMem, program: termProg, publications: termPubs,
-            pandemic2020: termPan2020, pandemic2021: termPan2021,
-            abstractsPrev: termAbsPrev, abstracts: termAbs,
+            finance: termFinance,
+            governance: termGov,
+            audit: termAudit,
+            membership: termMem,
+            program: termProg,
+            publications: termPubs,
+            pandemic2020: termPan2020,
+            pandemic2021: termPan2021,
+            abstractsPrev: termAbsPrev,
+            abstracts: termAbs,
             ...boardTerms,
         },
-        Meetings: {
-            financePast: meetFinPast, financeThu: meetFinThu, auditThu: meetAuditThu,
-            membershipWed: meetMemWed, governancePast: meetGovPast,
-            boardPast: meetBoardPast, programPostponed: meetProgPostpone,
-            pubsCancelled: meetPubsCancel, abstractsPast: meetAbsPast,
-            abstractsNext: meetAbsNext, pandemicKickoff: meetPan2020,
-            pandemicSunset: meetPan2021, financeLive: meetFinProgress,
+        Meetings: meetingsMap,
+        MeetingGovernances: meetingGovernances,
+        Motions: {
+            governanceOpen: govMotionId,
+            financePassed: finMotionId,
+            abstractsPassed: absMotionId,
+            auditFailed: failMotionId,
+            pubsWithdrawn: pubsMotionId,
+            programTabled: progMotionId,
+        },
+        Elections: {
+            governanceOpen: govElectionId,
+        },
+        Minutes: mjDocs.Minutes,
+        Artifacts: mjDocs.Artifacts,
+        MJArtifacts: mjDocs.MJArtifacts,
+        MJArtifactVersions: mjDocs.MJArtifactVersions,
+        MeetingNotes: {
+            financePast: noteFinPast,
+            governancePast: noteGovPast,
         },
     };
-    void ballot;
     SetWorld(world);
     return world;
 }
@@ -437,12 +630,12 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
 async function upsertOrg(ctx: IntegrationCheckContext): Promise<string> {
     const existing = await FindId(ctx, E_ORGANIZATION, `Name = 'Blue Cypress Press'`);
     if (existing) return existing;
-    const org = await EntityOf(ctx, E_ORGANIZATION);
+    const org = await GetTypedEntity<mjBizAppsCommonOrganizationEntity>(ctx, E_ORGANIZATION);
     org.NewRecord();
-    org.Set('Name', 'Blue Cypress Press');
-    org.Set('Status', 'Active');
+    org.Name = 'Blue Cypress Press';
+    org.Status = 'Active';
     await RequireSave(org, 'Blue Cypress Press');
-    return String(org.Get('ID'));
+    return org.ID;
 }
 
 async function upsertPeople(ctx: IntegrationCheckContext): Promise<Record<string, string>> {
@@ -451,56 +644,61 @@ async function upsertPeople(ctx: IntegrationCheckContext): Promise<Record<string
         const existing =
             (await FindId(ctx, E_PERSON, `Email = '${Quote(p.email)}'`)) ??
             (await FindId(ctx, E_PERSON, `FirstName = '${Quote(p.first)}' AND LastName = '${Quote(p.last)}'`));
-        const person = await EntityOf(ctx, E_PERSON);
+        const person = await GetTypedEntity<mjBizAppsCommonPersonEntity>(ctx, E_PERSON);
         if (existing) {
-            Assert(await LoadExisting(person, existing), `load person ${p.first} ${p.last}`);
+            Assert(await LoadById(person, existing), `load person ${p.first} ${p.last}`);
         } else {
             person.NewRecord();
-            person.Set('FirstName', p.first);
-            person.Set('LastName', p.last);
+            person.FirstName = p.first;
+            person.LastName = p.last;
         }
-        person.Set('Title', p.title);
-        const currentEmail = String(person.Get('Email') ?? '').trim();
+        person.Title = p.title;
+        const currentEmail = (person.Email ?? '').trim();
         if (!currentEmail) {
-            person.Set('Email', p.email);
+            person.Email = p.email;
         }
         const email = currentEmail || p.email;
-        person.Set('PhotoURL', WorldAvatarURL(email));
-        person.Set('Status', 'Active');
+        person.PhotoURL = WorldAvatarURL(email);
+        person.Status = 'Active';
         await RequireSave(person, `${p.first} ${p.last}`);
-        ids[p.key] = String(person.Get('ID'));
+        ids[p.key] = person.ID;
     }
     return ids;
 }
 
-/** MJ users for the sign-in personas, each with their MJ role and linked to their Person. Re-runs find them by ID. */
 async function upsertUsers(ctx: IntegrationCheckContext, people: Record<string, string>): Promise<Record<string, string>> {
     const ids: Record<string, string> = {};
     for (const spec of WORLD_USERS) {
         const persona = PEOPLE.find((p) => p.key === spec.key);
         Assert(!!persona, `persona ${spec.key}`);
-        const user = await EntityOf(ctx, E_USER);
-        const existing = (await FindId(ctx, E_USER, `ID = '${spec.id}'`)) ?? (await FindId(ctx, E_USER, `Email = '${Quote(persona!.email)}'`));
+        const user = await GetTypedEntity<MJUserEntity>(ctx, E_USER);
+        const existing =
+            (await FindId(ctx, E_USER, `ID = '${spec.id}'`)) ??
+            (await FindId(ctx, E_USER, `Email = '${Quote(persona!.email)}'`));
         if (existing) {
-            Assert(await LoadExisting(user, existing), `load user ${spec.key}`);
+            Assert(await LoadById(user, existing), `load user ${spec.key}`);
         } else {
             user.NewRecord();
-            user.Set('ID', spec.id);
-            user.Set('Email', persona!.email);
-            user.Set('Type', 'User');
+            user.ID = spec.id;
+            user.Email = persona!.email;
+            user.Type = 'User';
         }
-        user.Set('Name', `${persona!.first} ${persona!.last}`);
-        user.Set('FirstName', persona!.first);
-        user.Set('LastName', persona!.last);
-        user.Set('IsActive', true);
+        user.Name = `${persona!.first} ${persona!.last}`;
+        user.FirstName = persona!.first;
+        user.LastName = persona!.last;
+        user.IsActive = true;
         if (spec.bind === 'user-link') {
-            user.Set('LinkedRecordType', 'Other');
-            user.Set('LinkedEntityID', await peopleEntityID(ctx));
-            user.Set('LinkedEntityRecordID', people[spec.key]);
+            user.LinkedRecordType = 'Other';
+            user.LinkedEntityID = await peopleEntityID(ctx);
+            user.LinkedEntityRecordID = people[spec.key];
         }
         await RequireSave(user, `user ${spec.key}`);
-        const userID = String(user.Get('ID'));
+        const userID = user.ID;
         await grantRole(ctx, userID, spec.mjRole);
+        await grantRole(ctx, userID, 'UI');
+        if (spec.grantCommitteeManagementApp) {
+            await grantApplication(ctx, userID, 'Committee Management');
+        }
         await linkPerson(ctx, people[spec.key], spec.bind === 'linked-user-id' ? userID : null);
         ids[spec.key] = userID;
     }
@@ -509,27 +707,44 @@ async function upsertUsers(ctx: IntegrationCheckContext, people: Record<string, 
 
 async function grantRole(ctx: IntegrationCheckContext, userID: string, roleName: string): Promise<void> {
     const roleID = await FindId(ctx, E_MJ_ROLE, `Name = '${Quote(roleName)}'`);
-    Assert(!!roleID, `MemberJunction role ${roleName}`);
+    if (!roleID) {
+        if (roleName === 'Committee Admin') {
+            return;
+        }
+        Assert(false, `MemberJunction role ${roleName}`);
+    }
     if (await FindId(ctx, E_USER_ROLE, `UserID = '${userID}' AND RoleID = '${roleID}'`)) return;
-    const link = await EntityOf(ctx, E_USER_ROLE);
+    const link = await GetTypedEntity<MJUserRoleEntity>(ctx, E_USER_ROLE);
     link.NewRecord();
-    link.Set('UserID', userID);
-    link.Set('RoleID', roleID);
+    link.UserID = userID;
+    link.RoleID = roleID!;
     await RequireSave(link, `role ${roleName} for ${userID}`);
 }
 
-/** Sets (or clears) the Person's deprecated LinkedUserID. */
+async function grantApplication(ctx: IntegrationCheckContext, userID: string, appName: string): Promise<void> {
+    const appID = await FindId(ctx, E_MJ_APPLICATION, `Name = '${Quote(appName)}'`);
+    if (!appID) return;
+    if (await FindId(ctx, E_MJ_USER_APP, `UserID = '${userID}' AND ApplicationID = '${appID}'`)) return;
+    const userApp = await GetTypedEntity<MJUserApplicationEntity>(ctx, E_MJ_USER_APP);
+    userApp.NewRecord();
+    userApp.UserID = userID;
+    userApp.ApplicationID = appID;
+    userApp.Sequence = 10;
+    userApp.IsActive = true;
+    await RequireSave(userApp, `user app ${appName} for ${userID}`);
+}
+
 async function linkPerson(ctx: IntegrationCheckContext, personID: string, userID: string | null): Promise<void> {
-    const person = await EntityOf(ctx, E_PERSON);
-    Assert(await LoadExisting(person, personID), `load person ${personID}`);
-    const current = String(person.Get('LinkedUserID') ?? '').toLowerCase();
+    const person = await GetTypedEntity<mjBizAppsCommonPersonEntity>(ctx, E_PERSON);
+    Assert(await LoadById(person, personID), `load person ${personID}`);
+    const current = (person.LinkedUserID ?? '').toLowerCase();
     if (current === (userID ?? '').toLowerCase()) return;
-    person.Set('LinkedUserID', userID);
+    person.LinkedUserID = userID;
     await RequireSave(person, `link person ${personID}`);
 }
 
 async function peopleEntityID(ctx: IntegrationCheckContext): Promise<string> {
-    const id = await FindId(ctx, 'MJ: Entities', `Name = '${Quote(E_PERSON)}'`);
+    const id = await FindId(ctx, E_MJ_ENTITY, `Name = '${Quote(E_PERSON)}'`);
     Assert(!!id, 'the People entity is in the metadata');
     return id;
 }
@@ -543,48 +758,63 @@ async function loadTypes(ctx: IntegrationCheckContext): Promise<Record<string, s
     ];
     const ids: Record<string, string> = {};
     for (const t of wanted) {
-        ids[t.key] = await upsertNamed(ctx, E_TYPE, t.name, (row) => {
-            row.Set('Name', t.name);
-        });
+        const existing = await FindId(ctx, E_TYPE, `Name = '${Quote(t.name)}'`);
+        const row = await GetTypedEntity<mjBizAppsCommitteesTypeEntity>(ctx, E_TYPE);
+        if (existing) {
+            Assert(await LoadById(row, existing), `load ${E_TYPE} ${t.name}`);
+        } else {
+            row.NewRecord();
+        }
+        row.Name = t.name;
+        await RequireSave(row, `${E_TYPE} ${t.name}`);
+        ids[t.key] = row.ID;
     }
     return ids;
 }
 
 async function loadRoles(ctx: IntegrationCheckContext): Promise<Record<string, string>> {
-    const wanted: Array<{ key: string; name: string; officer: boolean; voting: boolean; seq: number }> = [
+    const wanted: Array<{ key: SeatRole; name: string; officer: boolean; voting: boolean; seq: number }> = [
         { key: 'chair', name: 'Chair', officer: true, voting: true, seq: 10 },
         { key: 'vice', name: 'Vice Chair', officer: true, voting: true, seq: 20 },
         { key: 'secretary', name: 'Secretary', officer: true, voting: true, seq: 30 },
         { key: 'member', name: 'Member', officer: false, voting: true, seq: 100 },
+        { key: 'nonVoting', name: 'Non-Voting Member', officer: false, voting: false, seq: 200 },
     ];
     const ids: Record<string, string> = {};
     for (const r of wanted) {
-        ids[r.key] = await upsertNamed(ctx, E_ROLE, r.name, (row) => {
-            row.Set('Name', r.name);
-            row.Set('IsOfficer', r.officer);
-            row.Set('IsVotingRole', r.voting);
-            row.Set('Sequence', r.seq);
-        });
+        const existing = await FindId(ctx, E_ROLE, `Name = '${Quote(r.name)}'`);
+        const row = await GetTypedEntity<mjBizAppsCommitteesRoleEntity>(ctx, E_ROLE);
+        if (existing) {
+            Assert(await LoadById(row, existing), `load ${E_ROLE} ${r.name}`);
+        } else {
+            row.NewRecord();
+        }
+        row.Name = r.name;
+        row.IsOfficer = r.officer;
+        row.IsVotingRole = r.voting;
+        row.Sequence = r.seq;
+        await RequireSave(row, `${E_ROLE} ${r.name}`);
+        ids[r.key] = row.ID;
     }
     return ids;
 }
 
-async function upsertNamed(
+async function loadParliamentaryAgendaTypes(
     ctx: IntegrationCheckContext,
-    entityName: string,
-    name: string,
-    shape: (row: Awaited<ReturnType<typeof EntityOf>>) => void,
-): Promise<string> {
-    const existing = await FindId(ctx, entityName, `Name = '${Quote(name)}'`);
-    const row = await EntityOf(ctx, entityName);
-    if (existing) {
-        Assert(await LoadExisting(row, existing), `load ${entityName} ${name}`);
-    } else {
-        row.NewRecord();
+): Promise<Record<string, string>> {
+    const rows = await FindRows<{ ID: string; Code: string }>(
+        ctx,
+        E_TASK_AGENDA_ITEM_TYPE,
+        '',
+        ['ID', 'Code'],
+    );
+    const map: Record<string, string> = {};
+    for (const row of rows) {
+        if (row.Code) {
+            map[row.Code] = row.ID;
+        }
     }
-    shape(row);
-    await RequireSave(row, `${entityName} ${name}`);
-    return String(row.Get('ID'));
+    return map;
 }
 
 async function upsertCommittee(
@@ -595,28 +825,31 @@ async function upsertCommittee(
     orgID: string,
     rest: string,
     formation?: Date,
-    status: 'Active' | 'Dissolved' | 'Inactive' | 'Pending' = 'Active',
+    status: mjBizAppsCommitteesCommitteeEntity['Status'] = 'Active',
     dissolution?: Date,
 ): Promise<string> {
     const desc = WorldDescription(key, rest);
     const existing = await FindId(ctx, E_COMMITTEE, WorldFilter(key));
-    const row = await EntityOf(ctx, E_COMMITTEE);
+    const row = await GetTypedEntity<mjBizAppsCommitteesCommitteeEntity>(ctx, E_COMMITTEE);
     if (existing) {
-        Assert(await LoadExisting(row, existing), `could not load committee ${key}`);
+        Assert(await LoadById(row, existing), `could not load committee ${key}`);
     } else {
         row.NewRecord();
+        row.SpaceTypeID = CommitteeEntityCustom.SPACE_TYPE_ID;
+        row.InheritsMembership = false;
+        row.OwnerID = ctx.User.ID;
     }
-    row.Set('Name', name);
-    row.Set('TypeID', typeID);
-    row.Set('OrganizationID', orgID);
-    row.Set('Description', desc);
-    row.Set('Status', status);
-    row.Set('IsPublic', true);
-    row.Set('FormationDate', formation ?? UtcDay(-800));
-    row.Set('DissolutionDate', dissolution ?? null);
-    row.Set('MissionStatement', rest);
+    row.Name = name;
+    row.TypeID = typeID;
+    row.OrganizationID = orgID;
+    row.Description = desc;
+    row.Status = status;
+    row.IsPublic = true;
+    row.StartedAt = formation ?? UtcDay(-800);
+    row.ClosedAt = dissolution ?? null;
+    row.MissionStatement = rest;
     await RequireSave(row, name);
-    return String(row.Get('ID'));
+    return row.ID;
 }
 
 async function upsertTerm(
@@ -625,22 +858,28 @@ async function upsertTerm(
     name: string,
     start: Date,
     end: Date,
-    status: 'Active' | 'Completed' | 'Upcoming',
+    status: mjBizAppsCommitteesTermEntity['Status'],
 ): Promise<string> {
-    const existing = await FindId(ctx, E_TERM, `CommitteeID = '${committeeID}' AND Name = '${Quote(name)}'`);
-    const row = await EntityOf(ctx, E_TERM);
+    const existing = await FindId(ctx, E_TERM, `ParentID = '${committeeID}' AND Name = '${Quote(name)}'`);
+    const row = await GetTypedEntity<mjBizAppsCommitteesTermEntity>(ctx, E_TERM);
     if (existing) {
-        Assert(await LoadExisting(row, existing), `could not load term ${name}`);
+        Assert(await LoadById(row, existing), `could not load term ${name}`);
     } else {
         row.NewRecord();
-        row.Set('CommitteeID', committeeID);
-        row.Set('Name', name);
+        row.SpaceTypeID = TermEntityCustom.SPACE_TYPE_ID;
+        row.InheritsMembership = true;
+        row.OwnerID = ctx.User.ID;
+        row.ParentID = committeeID;
+        row.Name = name;
     }
-    row.Set('StartDate', start);
-    row.Set('EndDate', end);
-    row.Set('Status', status);
+    row.StartedAt = start;
+    row.PlannedCloseAt = end;
+    row.Status = status;
+    if (status === 'Completed' && !row.ClosedAt) {
+        row.ClosedAt = end;
+    }
     await RequireSave(row, `term ${name}`);
-    return String(row.Get('ID'));
+    return row.ID;
 }
 
 async function seedRoster(
@@ -653,7 +892,7 @@ async function seedRoster(
         unansweredRenewal?: string[];
         start?: Date;
         end?: Date;
-        status?: 'Active' | 'Ended' | 'Pending' | 'Suspended';
+        status?: mjBizAppsCommitteesMembershipEntity['Status'];
     },
 ): Promise<Record<string, string>> {
     const memberships: Record<string, string> = {};
@@ -665,91 +904,146 @@ async function seedRoster(
         const roleID = roles[roleKey];
         Assert(!!roleID, `role ${roleKey} missing`);
         const existing = await FindId(ctx, E_MEMBERSHIP, `TermID = '${termID}' AND PersonID = '${personID}'`);
-        const row = await EntityOf(ctx, E_MEMBERSHIP);
+        const row = await GetTypedEntity<mjBizAppsCommitteesMembershipEntity>(ctx, E_MEMBERSHIP);
         if (existing) {
-            Assert(await LoadExisting(row, existing), `could not load membership ${personKey}`);
+            Assert(await LoadById(row, existing), `could not load membership ${personKey}`);
         } else {
             row.NewRecord();
-            row.Set('TermID', termID);
-            row.Set('PersonID', personID);
+            row.TermID = termID;
+            row.PersonID = personID;
         }
-        row.Set('RoleID', roleID);
-        row.Set('StartDate', opts?.start ?? UtcDay(-280));
-        row.Set('EndDate', opts?.end ?? null);
-        row.Set('Status', status);
-        if (status === 'Ended' && !row.Get('EndReason')) {
-            row.Set('EndReason', 'Term completed');
+        row.RoleID = roleID;
+        row.StartDate = opts?.start ?? UtcDay(-280);
+        row.EndDate = opts?.end ?? null;
+        row.Status = status;
+        if (status === 'Ended' && !row.EndReason) {
+            row.EndReason = 'Term completed';
         }
         if (!unanswered.has(personKey)) {
-            row.Set('RenewalIntent', status === 'Ended' ? 'No' : 'Yes');
+            row.RenewalIntent = status === 'Ended' ? 'No' : 'Yes';
         } else {
-            row.Set('RenewalIntent', null);
+            row.RenewalIntent = null;
         }
         await RequireSave(row, `membership ${personKey}`);
-        memberships[personKey] = String(row.Get('ID'));
+        memberships[personKey] = row.ID;
     }
     return memberships;
 }
 
-async function upsertMeeting(
+async function upsertTasksMeeting(
     ctx: IntegrationCheckContext,
     committeeID: string,
     key: string,
     name: string,
     start: Date,
     durationMin: number,
-    status: 'Scheduled' | 'Completed' | 'Draft' | 'Cancelled' | 'Postponed' | 'InProgress',
-    location: 'Virtual' | 'Hybrid' | 'InPerson',
-): Promise<string> {
+    status: mjBizAppsTasksMeetingEntity['Status'],
+    location: mjBizAppsTasksMeetingEntity['LocationType'],
+    organizerPersonId: string,
+): Promise<{ meetingId: string; linkId: string }> {
     const desc = WorldDescription(key, name);
-    const existing = await FindId(ctx, E_MEETING, `CommitteeID = '${committeeID}' AND Description LIKE '${Quote(WORLD_MARK_KEY(key))}%'`);
-    const row = await EntityOf(ctx, E_MEETING);
-    if (existing) {
-        Assert(await LoadExisting(row, existing), `could not load meeting ${key}`);
+    const existingId = await FindId(
+        ctx,
+        E_TASK_MEETING,
+        `Description LIKE '${Quote(`COM-WORLD:${key}`)}%'`,
+    );
+    const row = await GetTypedEntity<mjBizAppsTasksMeetingEntity>(ctx, E_TASK_MEETING);
+    if (existingId) {
+        Assert(await LoadById(row, existingId), `could not load Tasks meeting ${key}`);
     } else {
         row.NewRecord();
-        row.Set('CommitteeID', committeeID);
     }
-    row.Set('Name', name);
-    row.Set('Description', desc);
-    row.Set('StartDateTime', start);
-    row.Set('EndDateTime', new Date(start.getTime() + durationMin * 60_000));
-    row.Set('TimeZone', 'America/New_York');
-    row.Set('LocationType', location);
-    row.Set('Status', status);
+    row.Name = name;
+    row.Description = desc;
+    row.StartsAt = start;
+    row.EndsAt = new Date(start.getTime() + durationMin * 60_000);
+    row.TimeZone = 'America/New_York';
+    row.LocationType = location;
+    row.Status = status;
+    row.OrganizerPersonID = organizerPersonId;
+    row.Visibility = 'Standard';
     if (location !== 'InPerson') {
-        row.Set('VideoJoinURL', 'https://example.test/zoom/com-world');
+        row.VideoJoinURL = 'https://example.test/zoom/com-world';
     } else {
-        row.Set('LocationText', 'Blue Cypress Press, Board Room');
+        row.Location = 'Blue Cypress Press, Board Room';
     }
-    await RequireSave(row, `meeting ${name}`);
-    return String(row.Get('ID'));
+    await RequireSave(row, `Tasks meeting ${name}`);
+
+    const existingLinkId = await FindId(
+        ctx,
+        E_TASK_MEETING_LINK,
+        `MeetingID = '${row.ID}' AND EntityID = '${COMMITTEES_ENTITY_ID}' AND RecordID = '${committeeID}'`,
+    );
+    let linkId = existingLinkId;
+    if (!linkId) {
+        const link = await GetTypedEntity<mjBizAppsTasksMeetingLinkEntity>(ctx, E_TASK_MEETING_LINK);
+        link.NewRecord();
+        link.MeetingID = row.ID;
+        link.EntityID = COMMITTEES_ENTITY_ID;
+        link.RecordID = committeeID;
+        link.Description = `${WORLD_MARK}:${key} committee meeting link`;
+        await RequireSave(link, `MeetingLink ${name}`);
+        linkId = link.ID;
+    }
+
+    return { meetingId: row.ID, linkId };
 }
 
-function WORLD_MARK_KEY(key: string): string {
-    return `COM-WORLD:${key}`;
+async function upsertMeetingGovernance(
+    ctx: IntegrationCheckContext,
+    meetingId: string,
+    committeeId: string,
+    opts?: {
+        quorumRequired?: number;
+        quorumMet?: boolean | null;
+        callToOrderAt?: Date | null;
+        adjournedAt?: Date | null;
+        hasExecutiveSession?: boolean;
+        riskBand?: mjBizAppsCommitteesMeetingGovernanceEntity['PredictedQuorumRiskBand'];
+        riskProbability?: number | null;
+    },
+): Promise<string> {
+    const existing = await FindId(ctx, E_MEETING_GOVERNANCE, `MeetingID = '${meetingId}'`);
+    const gov = await GetTypedEntity<mjBizAppsCommitteesMeetingGovernanceEntity>(ctx, E_MEETING_GOVERNANCE);
+    if (existing) {
+        Assert(await LoadById(gov, existing), `load MeetingGovernance ${meetingId}`);
+    } else {
+        gov.NewRecord();
+        gov.MeetingID = meetingId;
+    }
+    gov.CommitteeID = committeeId;
+    gov.QuorumRequired = opts?.quorumRequired ?? null;
+    gov.QuorumMet = opts?.quorumMet ?? null;
+    gov.CallToOrderAt = opts?.callToOrderAt ?? null;
+    gov.AdjournedAt = opts?.adjournedAt ?? null;
+    gov.HasExecutiveSession = opts?.hasExecutiveSession ?? false;
+    gov.PredictedQuorumRiskBand = opts?.riskBand ?? null;
+    gov.PredictedQuorumRiskProbability = opts?.riskProbability ?? null;
+    gov.PredictedQuorumRiskScoredAt = opts?.riskBand ? new Date() : null;
+    await RequireSave(gov, `MeetingGovernance ${meetingId}`);
+    return gov.ID;
 }
 
-async function upsertAgenda(
+async function upsertTasksAgenda(
     ctx: IntegrationCheckContext,
     meetingID: string,
-    items: Array<{ seq: number; name: string; type: string; mins: number; presenter?: string }>,
+    items: Array<{ seq: number; name: string; typeId?: string; mins: number; presenter?: string }>,
 ): Promise<void> {
     for (const item of items) {
-        const existing = await FindId(ctx, E_AGENDA, `MeetingID = '${meetingID}' AND Sequence = ${item.seq}`);
-        const row = await EntityOf(ctx, E_AGENDA);
+        const existing = await FindId(ctx, E_TASK_AGENDA_ITEM, `MeetingID = '${meetingID}' AND Sequence = ${item.seq}`);
+        const row = await GetTypedEntity<mjBizAppsTasksMeetingAgendaItemEntity>(ctx, E_TASK_AGENDA_ITEM);
         if (existing) {
-            Assert(await LoadExisting(row, existing), `agenda ${item.seq}`);
+            Assert(await LoadById(row, existing), `agenda ${item.seq}`);
         } else {
             row.NewRecord();
-            row.Set('MeetingID', meetingID);
-            row.Set('Sequence', item.seq);
+            row.MeetingID = meetingID;
+            row.Sequence = item.seq;
         }
-        row.Set('Name', item.name);
-        row.Set('ItemType', item.type);
-        row.Set('DurationMinutes', item.mins);
-        row.Set('Status', 'Pending');
-        if (item.presenter) row.Set('PresenterPersonID', item.presenter);
+        row.Name = item.name;
+        row.TypeID = item.typeId ?? null;
+        row.DurationMinutes = item.mins;
+        row.Status = 'Planned';
+        if (item.presenter) row.PresenterPersonID = item.presenter;
         await RequireSave(row, `agenda ${item.name}`);
     }
 }
@@ -757,65 +1051,102 @@ async function upsertAgenda(
 async function upsertMinutes(
     ctx: IntegrationCheckContext,
     meetingID: string,
-    status: 'Draft' | 'Approved' | 'PendingApproval',
+    status: mjBizAppsCommitteesMinuteEntity['ApprovalStatus'],
     content: string,
-): Promise<void> {
+): Promise<string> {
     const existing = await FindId(ctx, E_MINUTE, `MeetingID = '${meetingID}'`);
-    const row = await EntityOf(ctx, E_MINUTE);
+    const row = await GetTypedEntity<mjBizAppsCommitteesMinuteEntity>(ctx, E_MINUTE);
     if (existing) {
-        Assert(await LoadExisting(row, existing), 'minutes');
+        Assert(await LoadById(row, existing), 'minutes');
     } else {
         row.NewRecord();
-        row.Set('MeetingID', meetingID);
+        row.MeetingID = meetingID;
     }
-    row.Set('ApprovalStatus', status);
-    row.Set('Content', content);
+    row.ApprovalStatus = status;
+    row.Content = content;
     if (status === 'Approved') {
-        row.Set('ApprovedAt', UtcDay(-30));
+        row.ApprovedAt = UtcDay(-30);
     }
     await RequireSave(row, 'minutes');
+    return row.ID;
 }
 
-async function upsertAttendance(
+async function upsertTasksAttendees(
     ctx: IntegrationCheckContext,
     meetingID: string,
     personIDs: string[],
-    expectedCount: number,
+    acceptedCount: number,
 ): Promise<void> {
     for (let i = 0; i < personIDs.length; i++) {
         const personID = personIDs[i];
-        const existing = await FindId(ctx, E_ATTENDANCE, `MeetingID = '${meetingID}' AND PersonID = '${personID}'`);
-        const row = await EntityOf(ctx, E_ATTENDANCE);
+        const existing = await FindId(ctx, E_TASK_ATTENDEE, `MeetingID = '${meetingID}' AND PersonID = '${personID}'`);
+        const row = await GetTypedEntity<mjBizAppsTasksMeetingAttendeeEntity>(ctx, E_TASK_ATTENDEE);
         if (existing) {
-            Assert(await LoadExisting(row, existing), 'attendance');
+            Assert(await LoadById(row, existing), 'attendee');
         } else {
             row.NewRecord();
-            row.Set('MeetingID', meetingID);
-            row.Set('PersonID', personID);
+            row.MeetingID = meetingID;
+            row.PersonID = personID;
         }
-        row.Set('AttendanceStatus', i < expectedCount ? 'Expected' : 'Absent');
-        await RequireSave(row, 'attendance');
+        row.Role = i === 0 ? 'Organizer' : 'Required';
+        row.ResponseStatus = i < acceptedCount ? 'Accepted' : 'Declined';
+        row.AttendanceStatus = i < acceptedCount ? 'Unknown' : 'Absent';
+        await RequireSave(row, 'attendee');
     }
 }
 
-async function upsertAttendanceMix(
+async function upsertTasksAttendeesMix(
     ctx: IntegrationCheckContext,
     meetingID: string,
-    rows: Array<[string, 'Absent' | 'Excused' | 'Expected' | 'Partial' | 'Present']>,
+    rows: Array<[string, mjBizAppsTasksMeetingAttendeeEntity['AttendanceStatus']]>,
 ): Promise<void> {
-    for (const [personID, status] of rows) {
-        const existing = await FindId(ctx, E_ATTENDANCE, `MeetingID = '${meetingID}' AND PersonID = '${personID}'`);
-        const row = await EntityOf(ctx, E_ATTENDANCE);
+    for (let i = 0; i < rows.length; i++) {
+        const [personID, status] = rows[i];
+        const existing = await FindId(ctx, E_TASK_ATTENDEE, `MeetingID = '${meetingID}' AND PersonID = '${personID}'`);
+        const row = await GetTypedEntity<mjBizAppsTasksMeetingAttendeeEntity>(ctx, E_TASK_ATTENDEE);
         if (existing) {
-            Assert(await LoadExisting(row, existing), 'attendance');
+            Assert(await LoadById(row, existing), 'attendee mix');
         } else {
             row.NewRecord();
-            row.Set('MeetingID', meetingID);
-            row.Set('PersonID', personID);
+            row.MeetingID = meetingID;
+            row.PersonID = personID;
         }
-        row.Set('AttendanceStatus', status);
-        await RequireSave(row, 'attendance mix');
+        row.Role = i === 0 ? 'Organizer' : 'Required';
+        row.ResponseStatus = status === 'Absent' ? 'Declined' : 'Accepted';
+        row.AttendanceStatus = status;
+        await RequireSave(row, 'attendee mix');
     }
+}
+
+async function upsertTasksMeetingNote(
+    ctx: IntegrationCheckContext,
+    params: {
+        meetingId: string;
+        title: string;
+        body: string;
+        authorPersonId: string;
+    },
+): Promise<string> {
+    const existing = await FindId(
+        ctx,
+        E_TASK_MEETING_NOTE,
+        `MeetingID = '${params.meetingId}' AND Title = '${Quote(params.title)}'`,
+    );
+    const note = await GetTypedEntity<mjBizAppsTasksMeetingNoteEntity>(ctx, E_TASK_MEETING_NOTE);
+    if (existing) {
+        Assert(await LoadById(note, existing), `load MeetingNote ${params.title}`);
+    } else {
+        note.NewRecord();
+        note.MeetingID = params.meetingId;
+    }
+    note.Kind = 'Summary';
+    note.Title = params.title;
+    note.Body = params.body;
+    note.Source = 'Manual';
+    note.Status = 'Final';
+    note.AuthorPersonID = params.authorPersonId;
+    await RequireSave(note, `MeetingNote ${params.title}`);
+    return note.ID;
 }
 
 async function upsertMotion(
@@ -825,78 +1156,74 @@ async function upsertMotion(
     secondedBy: string,
     name: string,
     description: string,
-    result: 'Failed' | 'Passed' | 'Pending' | 'Tabled' | 'Withdrawn' = 'Pending',
+    result: mjBizAppsCommitteesMotionEntity['Result'] = 'Pending',
     meetingID?: string,
+    tally?: { yes: number; no: number; abstain: number; summary: string },
 ): Promise<string> {
     const existing = await FindId(ctx, E_MOTION, `Name = '${Quote(name)}'`);
-    const row = await EntityOf(ctx, E_MOTION);
+    const row = await GetTypedEntity<mjBizAppsCommitteesMotionEntity>(ctx, E_MOTION);
     if (existing) {
-        Assert(await LoadExisting(row, existing), name);
+        Assert(await LoadById(row, existing), name);
     } else {
         row.NewRecord();
     }
-    row.Set('Name', name);
-    row.Set('Description', description);
-    row.Set('MeetingID', meetingID ?? null);
-    row.Set('Sequence', 1);
-    row.Set('MovedByMembershipID', movedBy);
-    row.Set('SecondedByMembershipID', secondedBy);
-    row.Set('Result', result);
+    row.Name = name;
+    row.Description = description;
+    row.CommitteeID = committeeID;
+    row.MeetingID = meetingID ?? null;
+    row.Sequence = 1;
+    row.MovedByMembershipID = movedBy;
+    row.SecondedByMembershipID = secondedBy;
+    row.Result = result;
+    if (tally) {
+        row.YesCount = tally.yes;
+        row.NoCount = tally.no;
+        row.AbstainCount = tally.abstain;
+        row.ResultSummary = tally.summary;
+    }
     await RequireSave(row, name);
-    void committeeID;
-    return String(row.Get('ID'));
+    return row.ID;
 }
 
-async function upsertBallot(
+async function ensureOpenElectionForMotion(
     ctx: IntegrationCheckContext,
-    committeeID: string,
-    motionID: string,
-    createdBy: string,
-    opts?: {
-        status?: 'Cancelled' | 'Closed' | 'Open';
-        threshold?: 'SimpleMajority' | 'TwoThirds' | 'Unanimous';
-        sealed?: boolean;
-        opensAt?: Date;
-        closesAt?: Date;
-        closedAt?: Date | null;
-    },
+    motionId: string,
+    committeeId: string,
+    termId: string,
 ): Promise<string> {
-    const existing = await FindId(ctx, E_BALLOT, `MotionID = '${motionID}'`);
-    const row = await EntityOf(ctx, E_BALLOT);
-    if (existing) {
-        Assert(await LoadExisting(row, existing), 'ballot');
-    } else {
-        row.NewRecord();
-        row.Set('MotionID', motionID);
-        row.Set('CommitteeID', committeeID);
-    }
-    row.Set('OpensAt', opts?.opensAt ?? UtcDay(-1));
-    row.Set('ClosesAt', opts?.closesAt ?? UpcomingWeekday(5, 21, 1));
-    row.Set('ClosedAt', opts?.closedAt ?? null);
-    row.Set('ThresholdType', opts?.threshold ?? 'SimpleMajority');
-    row.Set('IsSealed', opts?.sealed ?? true);
-    row.Set('Status', opts?.status ?? 'Open');
-    row.Set('CreatedByMembershipID', createdBy);
-    await RequireSave(row, 'ballot');
-    return String(row.Get('ID'));
-}
+    const motion = await GetTypedEntity<mjBizAppsCommitteesMotionEntity>(ctx, E_MOTION);
+    Assert(await LoadById(motion, motionId), `load motion ${motionId}`);
 
-async function upsertVote(
-    ctx: IntegrationCheckContext,
-    motionID: string,
-    membershipID: string,
-    value: 'Yes' | 'No' | 'Abstain',
-): Promise<void> {
-    const existing = await FindId(ctx, E_VOTE, `MotionID = '${motionID}' AND MembershipID = '${membershipID}'`);
-    const row = await EntityOf(ctx, E_VOTE);
-    if (existing) {
-        Assert(await LoadExisting(row, existing), 'vote');
-    } else {
-        row.NewRecord();
-        row.Set('MotionID', motionID);
-        row.Set('MembershipID', membershipID);
+    let electionId = motion.VotingElectionID;
+    if (!electionId) {
+        const launchRes = await new MotionService().LaunchMotionVote(
+            {
+                MotionID: motionId,
+                CommitteeID: committeeId,
+                TermID: termId,
+                ElectionTypeCode: 'motion',
+                SecrecyMode: 'Confidential',
+                Threshold: 'Majority',
+                ClosesAt: UpcomingWeekday(5, 21, 1).toISOString(),
+            },
+            ctx.User,
+            ProviderOf(ctx),
+        );
+        Assert(launchRes.Success && !!launchRes.ElectionID, `LaunchMotionVote failed: ${launchRes.ErrorMessage ?? ''}`);
+        electionId = launchRes.ElectionID!;
     }
-    row.Set('VoteValue', value);
-    await RequireSave(row, 'vote');
-}
 
+    const openRes = await new VotingOpenElectionOperation().Execute(
+        { ElectionID: electionId },
+        { provider: ProviderOf(ctx), user: ctx.User },
+    );
+    // Allow already-Open elections on idempotent re-run
+    if (!openRes.Success || !openRes.Output?.Success) {
+        const msg = openRes.Output?.Message ?? openRes.ErrorMessage ?? '';
+        Assert(
+            msg.toLowerCase().includes('open') || msg.toLowerCase().includes('transition'),
+            `OpenElection failed unexpectedly: ${msg}`,
+        );
+    }
+    return electionId;
+}

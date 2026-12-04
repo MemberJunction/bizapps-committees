@@ -1,8 +1,8 @@
 <!-- Backdrop -->
-<div class="dialog-backdrop" (click)="OnClose()"></div>
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
 
 <!-- Dialog -->
-<div class="dialog-panel">
+<div class="dialog-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <h2 class="dialog-title">{{ DialogTitle }}</h2>
         <button class="dialog-close" (click)="OnClose()" [disabled]="IsSaving">
@@ -55,10 +55,10 @@
                 <div class="form-group">
                     <label class="form-label">Type</label>
                     <select class="form-input"
-                        [ngModel]="AgendaItem.ItemType"
-                        (ngModelChange)="AgendaItem.ItemType = $event">
-                        @for (type of ItemTypeOptions; track type) {
-                            <option [ngValue]="type">{{ type }}</option>
+                        [ngModel]="AgendaItem.TypeID"
+                        (ngModelChange)="AgendaItem.TypeID = $event">
+                        @for (type of ItemTypes; track type.ID) {
+                            <option [ngValue]="type.ID">{{ type.Name }}</option>
                         }
                     </select>
                 </div>
@@ -105,22 +105,12 @@
                     rows="2"></textarea>
             </div>
 
-            <!-- Related Document URL -->
+            <!-- Outcome / Notes -->
             <div class="form-group">
-                <label class="form-label">Related Document URL</label>
-                <input class="form-input"
-                    type="url"
-                    [ngModel]="AgendaItem.RelatedDocumentURL"
-                    (ngModelChange)="AgendaItem.RelatedDocumentURL = $event"
-                    placeholder="https://..." />
-            </div>
-
-            <!-- Notes (for during-meeting capture) -->
-            <div class="form-group">
-                <label class="form-label">Discussion Notes</label>
+                <label class="form-label">Outcome / Discussion Notes</label>
                 <textarea class="form-input form-textarea"
-                    [ngModel]="AgendaItem.Notes"
-                    (ngModelChange)="AgendaItem.Notes = $event"
+                    [ngModel]="AgendaItem.Outcome"
+                    (ngModelChange)="AgendaItem.Outcome = $event"
                     placeholder="Notes captured during meeting discussion"
                     rows="3"></textarea>
             </div>

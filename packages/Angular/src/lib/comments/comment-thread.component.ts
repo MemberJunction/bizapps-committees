@@ -115,11 +115,10 @@ export class CommentThreadComponent implements OnInit {
     // -----------------------------------------------------------------------
 
     /**
-     * Resolves the current MJ user's Person (see CommitteePermissionHelper.GetCurrentPersonID)
+     * Resolves the current MJ user's Person via cached CommitteePermissionHelper
      */
     private async resolveCurrentPersonID(): Promise<void> {
-        const personID = await CommitteePermissionHelper.GetCurrentPersonID();
-        if (personID) this.CurrentPersonID = personID;
+        this.CurrentPersonID = await CommitteePermissionHelper.GetCurrentPersonID();
     }
 
     private async saveComment(text: string, parentCommentID: string | null): Promise<void> {

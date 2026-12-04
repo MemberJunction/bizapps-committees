@@ -58,8 +58,8 @@ export class TermEditDialogComponent implements OnInit {
             return;
         }
 
-        this.Term.StartDate = new Date(this.StartDateLocal + 'T00:00:00');
-        this.Term.EndDate = this.EndDateLocal ? new Date(this.EndDateLocal + 'T00:00:00') : null;
+        this.Term.StartedAt = new Date(this.StartDateLocal + 'T00:00:00');
+        this.Term.PlannedCloseAt = this.EndDateLocal ? new Date(this.EndDateLocal + 'T00:00:00') : null;
 
         this.IsSaving = true;
         this.ErrorMessage = '';
@@ -127,8 +127,8 @@ export class TermEditDialogComponent implements OnInit {
         const rv = new RunView();
         const safeName = this.Term!.Name.trim().replace(/'/g, "''");
         const existingFilter = this.IsNew
-            ? `CommitteeID = '${this.Term!.CommitteeID}' AND Name = '${safeName}'`
-            : `CommitteeID = '${this.Term!.CommitteeID}' AND Name = '${safeName}' AND ID != '${this.Term!.ID}'`;
+            ? `ParentID = '${this.Term!.ParentID}' AND Name = '${safeName}'`
+            : `ParentID = '${this.Term!.ParentID}' AND Name = '${safeName}' AND ID != '${this.Term!.ID}'`;
 
         const result = await rv.RunView<{ ID: string }>({
             EntityName: 'Committees: Terms',
@@ -151,7 +151,7 @@ export class TermEditDialogComponent implements OnInit {
             this.Term = await md.GetEntityObject<mjBizAppsCommitteesTermEntity>('Committees: Terms');
             this.Term.Status = 'Upcoming';
             if (this.CommitteeID) {
-                this.Term.CommitteeID = this.CommitteeID;
+                this.Term.ParentID = this.CommitteeID;
             }
             const now = new Date();
             const year = now.getFullYear();
@@ -160,20 +160,24 @@ export class TermEditDialogComponent implements OnInit {
             this.EndDateLocal = `${year + 1}-06-30`;
         } else {
             this.Term = await md.GetEntityObject<mjBizAppsCommitteesTermEntity>('Committees: Terms');
-            await this.Term.Load(this.TermID!);
-            this.StartDateLocal = this.toLocalDateString(this.Term.StartDate);
-            if (this.Term.EndDate) {
-                this.EndDateLocal = this.toLocalDateString(this.Term.EndDate);
-            }
-            // Check if term has members (can't delete if so)
             const rv = new RunView();
-            const memberResult = await rv.RunView<{ ID: string }>({
-                EntityName: 'Committees: Memberships',
-                ExtraFilter: `TermID = '${this.TermID}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple'
-            });
+            const [, memberResult] = await Promise.all([
+                this.Term.Load(this.TermID!),
+                rv.RunView<{ ID: string }>({
+                    EntityName: 'Committees: Memberships',
+                    ExtraFilter: `TermID = '${this.TermID}'`,
+                    Fields: ['ID'],
+                    MaxRows: 1,
+                    ResultType: 'simple'
+                })
+            ]);
+            if (this.Term.StartedAt) {
+                this.StartDateLocal = this.toLocalDateString(this.Term.StartedAt);
+            }
+            const effectiveEnd = this.Term.ClosedAt ?? this.Term.PlannedCloseAt;
+            if (effectiveEnd) {
+                this.EndDateLocal = this.toLocalDateString(effectiveEnd);
+            }
             this.HasMembers = memberResult.Success && memberResult.Results != null && memberResult.Results.length > 0;
         }
     }

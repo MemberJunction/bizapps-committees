@@ -2,7 +2,7 @@
     <!-- Header KPI Ribbon -->
     <div class="mj-kpi-ribbon">
         <div class="mj-kpi-card">
-            <div class="mj-kpi-icon"><i class="fa-solid fa-users" style="color: #38bdf8;"></i></div>
+            <div class="mj-kpi-icon kpi-primary"><i class="fa-solid fa-users"></i></div>
             <div class="mj-kpi-content">
                 <div class="mj-kpi-value">{{ TotalActiveCount }}</div>
                 <div class="mj-kpi-label">Active Members</div>
@@ -10,7 +10,7 @@
         </div>
 
         <div class="mj-kpi-card">
-            <div class="mj-kpi-icon"><i class="fa-solid fa-crown" style="color: #818cf8;"></i></div>
+            <div class="mj-kpi-icon kpi-officer"><i class="fa-solid fa-crown"></i></div>
             <div class="mj-kpi-content">
                 <div class="mj-kpi-value">{{ OfficerCount }}</div>
                 <div class="mj-kpi-label">Leadership Officers</div>
@@ -18,7 +18,7 @@
         </div>
 
         <div class="mj-kpi-card" [class.alert]="ExpiringCount > 0">
-            <div class="mj-kpi-icon"><i class="fa-solid fa-clock-rotate-left" style="color: #f59e0b;"></i></div>
+            <div class="mj-kpi-icon kpi-warning"><i class="fa-solid fa-clock-rotate-left"></i></div>
             <div class="mj-kpi-content">
                 <div class="mj-kpi-value">{{ ExpiringCount }}</div>
                 <div class="mj-kpi-label">Expiring in &lt; 60 Days</div>
@@ -26,7 +26,7 @@
         </div>
 
         <div class="mj-kpi-card">
-            <div class="mj-kpi-icon"><i class="fa-solid fa-clipboard-user" style="color: #10b981;"></i></div>
+            <div class="mj-kpi-icon kpi-success"><i class="fa-solid fa-clipboard-user"></i></div>
             <div class="mj-kpi-content">
                 <div class="mj-kpi-value">{{ AvgAttendanceRate }}%</div>
                 <div class="mj-kpi-label">Avg Attendance</div>
@@ -119,6 +119,8 @@
                         <div class="mj-member-info">
                             <div
                                 class="mj-member-name"
+                                role="button"
+                                tabindex="0"
                                 mjRecordLink
                                 [EntityName]="'MJ_BizApps_Common: People'"
                                 [RecordID]="m.PersonID"
@@ -126,6 +128,8 @@
                                 [HandleClick]="false"
                                 (Navigate)="Navigate.emit($event)"
                                 (click)="navigateToPerson(m, $event)"
+                                (keydown.enter)="navigateToPerson(m, $event)"
+                                (keydown.space)="$event.preventDefault(); navigateToPerson(m, $event)"
                                 title="View Person record">
                                 {{ m.PersonName }}
                                 <i class="fa-solid fa-arrow-up-right-from-square mj-link-hint"></i>

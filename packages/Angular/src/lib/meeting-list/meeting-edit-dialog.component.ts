@@ -1,22 +1,29 @@
 import { UUIDsEqual } from '@memberjunction/global';
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { Metadata, RunView } from '@memberjunction/core';
-import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
-import { mjBizAppsCommitteesMeetingEntity, mjBizAppsCommitteesAttendanceEntity, mjBizAppsCommitteesAgendaItemEntity } from '@mj-biz-apps/committees-entities';
+import { Metadata, RunView, type RunViewParams } from '@memberjunction/core';
+import { mjBizAppsCommitteesMeetingGovernanceEntity } from '@mj-biz-apps/committees-entities';
+import {
+    mjBizAppsTasksMeetingAgendaItemEntity,
+    mjBizAppsTasksMeetingAttendeeEntity,
+    mjBizAppsTasksMeetingEntity,
+    mjBizAppsTasksMeetingLinkEntity,
+} from '@mj-biz-apps/tasks-entities';
 import { AgendaItemDialogResult } from '../agenda/agenda-item-edit-dialog.component';
 import { MotionDialogResult } from '../motions/motion-edit-dialog.component';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 
+const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+
 export interface MeetingDialogResult {
     Saved: boolean;
-    Meeting: mjBizAppsCommitteesMeetingEntity | null;
+    Meeting: mjBizAppsTasksMeetingEntity | null;
 }
 
 interface AttendeeRow {
     ID: string | null;
     PersonID: string;
     DisplayName: string;
-    Status: 'Expected' | 'Present' | 'Absent' | 'Excused' | 'Partial';
+    Status: mjBizAppsTasksMeetingAttendeeEntity['AttendanceStatus'];
     IsNew: boolean;
     IsRemoved: boolean;
 }
@@ -32,40 +39,35 @@ export class MeetingEditDialogComponent implements OnInit {
     @Input() MeetingID: string | null = null;
     @Output() DialogClosed = new EventEmitter<MeetingDialogResult>();
 
-    Meeting: mjBizAppsCommitteesMeetingEntity | null = null;
+    Meeting: mjBizAppsTasksMeetingEntity | null = null;
+    Governance: mjBizAppsCommitteesMeetingGovernanceEntity | null = null;
+    SelectedCommitteeID: string | null = null;
+    TranscriptURL = '';
+
     IsLoading = true;
     IsSaving = false;
     ErrorMessage = '';
     ShowCancelConfirm = false;
 
-    /** Lookup data */
     Committees: { ID: string; Name: string }[] = [];
     AllPeople: { ID: string; DisplayName: string }[] = [];
 
-    /** Attendees */
     Attendees: AttendeeRow[] = [];
     SelectedPersonID: string | null = null;
 
-    /** Agenda items */
     AgendaItems: Record<string, unknown>[] = [];
     ShowAgendaDialog = false;
     EditingAgendaItemID: string | null = null;
 
-    /** Motions */
     Motions: Record<string, unknown>[] = [];
     ShowMotionDialog = false;
     EditingMotionID: string | null = null;
 
-    readonly StatusOptions: ('Draft' | 'Scheduled' | 'InProgress' | 'Completed' | 'Cancelled' | 'Postponed')[] =
+    readonly StatusOptions: mjBizAppsTasksMeetingEntity['Status'][] =
         ['Draft', 'Scheduled', 'InProgress', 'Completed', 'Cancelled', 'Postponed'];
 
     readonly LocationTypeOptions: ('Virtual' | 'InPerson' | 'Hybrid')[] = ['Virtual', 'InPerson', 'Hybrid'];
 
-    /** Default org-wide video provider loaded at init. Null if none configured. */
-    DefaultProvider: { ID: string; Name: string } | null = null;
-    IsProvisioningVideo = false;
-
-    /** Bound as string for <input type="datetime-local"> */
     StartDateTimeLocal = '';
     EndDateTimeLocal = '';
 
@@ -90,16 +92,9 @@ export class MeetingEditDialogComponent implements OnInit {
 
     async ngOnInit(): Promise<void> {
         await Promise.all([
-            this.loadLookups(),
+            this.loadLookupsAndDetails(),
             this.loadOrCreateMeeting()
         ]);
-        if (!this.IsNew) {
-            await Promise.all([
-                this.loadAttendees(),
-                this.loadAgendaItems(),
-                this.loadMotions()
-            ]);
-        }
         this.IsLoading = false;
         this.cdr.markForCheck();
     }
@@ -114,35 +109,25 @@ export class MeetingEditDialogComponent implements OnInit {
             return;
         }
 
-        this.Meeting.StartDateTime = new Date(this.StartDateTimeLocal);
-        this.Meeting.EndDateTime = this.EndDateTimeLocal ? new Date(this.EndDateTimeLocal) : null;
+        this.Meeting.StartsAt = new Date(this.StartDateTimeLocal);
+        if (this.EndDateTimeLocal) {
+            this.Meeting.EndsAt = new Date(this.EndDateTimeLocal);
+        }
 
         this.IsSaving = true;
         this.ErrorMessage = '';
         this.cdr.markForCheck();
 
-        // Auto-set VideoProviderID from the default provider for virtual/hybrid meetings
-        const locationType = this.Meeting.LocationType;
-        if (this.DefaultProvider && (locationType === 'Virtual' || locationType === 'Hybrid')) {
-            this.Meeting.VideoProviderID = this.DefaultProvider.ID;
-        }
-
         const success = await this.Meeting.Save();
         if (!success) {
             this.IsSaving = false;
-            this.ErrorMessage = 'Failed to save meeting. Please try again.';
+            this.ErrorMessage = this.Meeting.LatestResult?.CompleteMessage ?? 'Failed to save meeting. Please try again.';
             this.cdr.markForCheck();
             return;
         }
 
-        // Save attendee changes
+        await this.ensureCommitteeLinkAndGovernance();
         await this.saveAttendees();
-
-        // Provision video meeting if provider is set and no URL yet
-        if (this.DefaultProvider && !this.Meeting.VideoJoinURL &&
-            (locationType === 'Virtual' || locationType === 'Hybrid')) {
-            await this.provisionVideoMeeting(this.Meeting.ID);
-        }
 
         this.IsSaving = false;
         this.DialogClosed.emit({ Saved: true, Meeting: this.Meeting });
@@ -180,7 +165,7 @@ export class MeetingEditDialogComponent implements OnInit {
             ID: null,
             PersonID: person.ID,
             DisplayName: person.DisplayName,
-            Status: 'Expected',
+            Status: 'Unknown',
             IsNew: true,
             IsRemoved: false
         });
@@ -190,7 +175,6 @@ export class MeetingEditDialogComponent implements OnInit {
 
     OnRemoveAttendee(attendee: AttendeeRow): void {
         if (attendee.IsNew) {
-            // Not yet saved — just remove from list
             this.Attendees = this.Attendees.filter(a => a !== attendee);
         } else {
             attendee.IsRemoved = true;
@@ -198,7 +182,6 @@ export class MeetingEditDialogComponent implements OnInit {
         this.cdr.markForCheck();
     }
 
-    /** Motion management */
     OnCreateMotion(): void {
         this.EditingMotionID = null;
         this.ShowMotionDialog = true;
@@ -245,7 +228,6 @@ export class MeetingEditDialogComponent implements OnInit {
         }
     }
 
-    /** Agenda item management */
     OnAddAgendaItem(): void {
         this.EditingAgendaItemID = null;
         this.ShowAgendaDialog = true;
@@ -272,19 +254,16 @@ export class MeetingEditDialogComponent implements OnInit {
         const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
         if (swapIdx < 0 || swapIdx >= this.AgendaItems.length) return;
 
-        // Swap in the local array first for instant UI feedback
         const temp = this.AgendaItems[idx];
         this.AgendaItems[idx] = this.AgendaItems[swapIdx];
         this.AgendaItems[swapIdx] = temp;
 
-        // Reassign all sequences based on new order
         this.AgendaItems = this.AgendaItems.map((item, i) => ({ ...item, Sequence: i + 1 }));
         this.cdr.markForCheck();
 
-        // Persist the two swapped items
         const md = new Metadata();
-        const entityA = await md.GetEntityObject<mjBizAppsCommitteesAgendaItemEntity>('Committees: Agenda Items');
-        const entityB = await md.GetEntityObject<mjBizAppsCommitteesAgendaItemEntity>('Committees: Agenda Items');
+        const entityA = await md.GetEntityObject<mjBizAppsTasksMeetingAgendaItemEntity>('MJ_BizApps_Tasks: Meeting Agenda Items');
+        const entityB = await md.GetEntityObject<mjBizAppsTasksMeetingAgendaItemEntity>('MJ_BizApps_Tasks: Meeting Agenda Items');
         await entityA.Load(this.AgendaItems[idx]['ID'] as string);
         await entityB.Load(this.AgendaItems[swapIdx]['ID'] as string);
         entityA.Sequence = this.AgendaItems[idx]['Sequence'] as number;
@@ -298,12 +277,12 @@ export class MeetingEditDialogComponent implements OnInit {
     }
 
     GetItemTypeIcon(type: string): string {
-        switch (type) {
-            case 'Information': return 'fa-solid fa-circle-info';
-            case 'Discussion': return 'fa-solid fa-comments';
-            case 'Action': return 'fa-solid fa-bolt';
-            case 'Vote': return 'fa-solid fa-check-to-slot';
-            case 'Report': return 'fa-solid fa-chart-bar';
+        switch ((type ?? '').toLowerCase()) {
+            case 'information': return 'fa-solid fa-circle-info';
+            case 'discussion': return 'fa-solid fa-comments';
+            case 'action': return 'fa-solid fa-bolt';
+            case 'vote': return 'fa-solid fa-check-to-slot';
+            case 'report': return 'fa-solid fa-chart-bar';
             default: return 'fa-solid fa-ellipsis';
         }
     }
@@ -312,8 +291,8 @@ export class MeetingEditDialogComponent implements OnInit {
         if (!this.MeetingID) return;
         const rv = new RunView();
         const result = await rv.RunView({
-            EntityName: 'Committees: Agenda Items',
-            Fields: ['ID', 'Sequence', 'Name', 'ItemType', 'DurationMinutes', 'Status', 'Presenter', 'PresenterPersonID'],
+            EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
+            Fields: ['ID', 'Sequence', 'Name', 'Type', 'DurationMinutes', 'Status', 'Presenter', 'PresenterPersonID'],
             ExtraFilter: `MeetingID = '${this.MeetingID}'`,
             OrderBy: 'Sequence ASC',
             ResultType: 'simple'
@@ -327,7 +306,7 @@ export class MeetingEditDialogComponent implements OnInit {
         if (!this.Meeting!.Name?.trim()) {
             return 'Meeting title is required.';
         }
-        if (!this.Meeting!.CommitteeID) {
+        if (!this.SelectedCommitteeID) {
             return 'Please select a committee.';
         }
         if (!this.StartDateTimeLocal) {
@@ -341,26 +320,26 @@ export class MeetingEditDialogComponent implements OnInit {
 
     private async loadOrCreateMeeting(): Promise<void> {
         const md = new Metadata();
+        this.Meeting = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings');
         if (this.IsNew) {
-            this.Meeting = await md.GetEntityObject<mjBizAppsCommitteesMeetingEntity>('Committees: Meetings');
+            this.Meeting.NewRecord();
             this.Meeting.Status = 'Scheduled';
             this.Meeting.LocationType = 'Virtual';
             const now = new Date();
             now.setHours(now.getHours() + 1, 0, 0, 0);
             this.StartDateTimeLocal = this.toLocalDateTimeString(now);
         } else {
-            this.Meeting = await md.GetEntityObject<mjBizAppsCommitteesMeetingEntity>('Committees: Meetings');
             await this.Meeting.Load(this.MeetingID!);
-            this.StartDateTimeLocal = this.toLocalDateTimeString(this.Meeting.StartDateTime);
-            if (this.Meeting.EndDateTime) {
-                this.EndDateTimeLocal = this.toLocalDateTimeString(this.Meeting.EndDateTime);
+            this.StartDateTimeLocal = this.toLocalDateTimeString(this.Meeting.StartsAt);
+            if (this.Meeting.EndsAt) {
+                this.EndDateTimeLocal = this.toLocalDateTimeString(this.Meeting.EndsAt);
             }
         }
     }
 
-    private async loadLookups(): Promise<void> {
+    private async loadLookupsAndDetails(): Promise<void> {
         const rv = new RunView();
-        const [committeesResult, peopleResult, providerResult] = await rv.RunViews([
+        const queries: RunViewParams[] = [
             {
                 EntityName: 'Committees: Committees',
                 Fields: ['ID', 'Name'],
@@ -375,20 +354,51 @@ export class MeetingEditDialogComponent implements OnInit {
                 MaxRows: 500,
                 ResultType: 'simple'
             },
-            {
-                EntityName: 'Committees: Video Providers',
-                Fields: ['ID', 'Name'],
-                ExtraFilter: `IsDefault = 1 AND IsActive = 1`,
-                MaxRows: 1,
-                ResultType: 'simple'
-            }
+        ];
+
+        if (!this.IsNew && this.MeetingID) {
+            queries.push(
+                {
+                    EntityName: 'Committees: Meeting Governances',
+                    Fields: ['ID', 'CommitteeID'],
+                    ExtraFilter: `MeetingID = '${this.MeetingID}'`,
+                    ResultType: 'simple'
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                    Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus'],
+                    ExtraFilter: `MeetingID = '${this.MeetingID}'`,
+                    OrderBy: 'Person ASC',
+                    ResultType: 'simple'
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
+                    Fields: ['ID', 'Sequence', 'Name', 'Type', 'DurationMinutes', 'Status', 'Presenter', 'PresenterPersonID'],
+                    ExtraFilter: `MeetingID = '${this.MeetingID}'`,
+                    OrderBy: 'Sequence ASC',
+                    ResultType: 'simple'
+                },
+                {
+                    EntityName: 'Committees: Motions',
+                    Fields: ['ID', 'Sequence', 'Name', 'Result', 'ResultSummary', 'MovedByMembership', 'SecondedByMembership', 'YesCount', 'NoCount', 'AbstainCount'],
+                    ExtraFilter: `MeetingID = '${this.MeetingID}'`,
+                    OrderBy: 'Sequence ASC',
+                    ResultType: 'simple'
+                }
+            );
+        }
+
+        const [results, isStaff] = await Promise.all([
+            rv.RunViews(queries),
+            CommitteePermissionHelper.IsStaffUser(),
         ]);
 
-        const allCommittees = committeesResult.Success
+        const [committeesResult, peopleResult, govResult, attendeesResult, agendaResult, motionsResult] = results;
+
+        const allCommittees = committeesResult?.Success
             ? committeesResult.Results as { ID: string; Name: string }[]
             : [];
 
-        const isStaff = await CommitteePermissionHelper.IsStaffUser();
         if (isStaff) {
             this.Committees = allCommittees;
         } else {
@@ -398,73 +408,88 @@ export class MeetingEditDialogComponent implements OnInit {
                 : allCommittees;
         }
 
-        if (peopleResult.Success) {
+        if (peopleResult?.Success) {
             this.AllPeople = peopleResult.Results as { ID: string; DisplayName: string }[];
         }
-
-        if (providerResult.Success && providerResult.Results.length > 0) {
-            this.DefaultProvider = providerResult.Results[0] as { ID: string; Name: string };
+        if (govResult?.Success && govResult.Results.length > 0) {
+            const govRow = govResult.Results[0] as { ID: string; CommitteeID: string };
+            this.SelectedCommitteeID = govRow.CommitteeID;
         }
-    }
-
-
-    private async loadAttendees(): Promise<void> {
-        const rv = new RunView();
-        const result = await rv.RunView({
-            EntityName: 'Committees: Attendances',
-            Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus'],
-            ExtraFilter: `MeetingID = '${this.MeetingID}'`,
-            OrderBy: 'Person ASC',
-            ResultType: 'simple'
-        });
-        if (result.Success) {
-            this.Attendees = result.Results.map((r: Record<string, unknown>) => ({
+        if (attendeesResult?.Success) {
+            this.Attendees = attendeesResult.Results.map((r: Record<string, unknown>) => ({
                 ID: r['ID'] as string,
                 PersonID: r['PersonID'] as string,
                 DisplayName: (r['Person'] as string) || '',
-                Status: r['AttendanceStatus'] as AttendeeRow['Status'],
+                Status: (r['AttendanceStatus'] as AttendeeRow['Status']) || 'Unknown',
                 IsNew: false,
                 IsRemoved: false
             }));
         }
+        if (agendaResult?.Success) {
+            this.AgendaItems = agendaResult.Results;
+        }
+        if (motionsResult?.Success) {
+            this.Motions = motionsResult.Results;
+        }
+    }
+
+    private async ensureCommitteeLinkAndGovernance(): Promise<void> {
+        if (!this.Meeting || !this.SelectedCommitteeID) return;
+        const md = new Metadata();
+        const rv = new RunView();
+        const committeeEntityId = md.EntityByName('Committees: Committees')?.ID ?? COMMITTEES_ENTITY_ID;
+
+        const [linksR, govsR] = await rv.RunViews([
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `MeetingID = '${this.Meeting.ID}' AND EntityID = '${committeeEntityId}' AND RecordID = '${this.SelectedCommitteeID}'`,
+                Fields: ['ID'],
+                MaxRows: 1,
+                ResultType: 'simple'
+            },
+            {
+                EntityName: 'Committees: Meeting Governances',
+                ExtraFilter: `MeetingID = '${this.Meeting.ID}'`,
+                ResultType: 'entity_object'
+            }
+        ]);
+
+        if (linksR.Success && (linksR.Results?.length ?? 0) === 0) {
+            const link = await md.GetEntityObject<mjBizAppsTasksMeetingLinkEntity>('MJ_BizApps_Tasks: Meeting Links');
+            link.NewRecord();
+            link.MeetingID = this.Meeting.ID;
+            link.EntityID = committeeEntityId;
+            link.RecordID = this.SelectedCommitteeID;
+            await link.Save();
+        }
+
+        const existingGov = govsR.Success && govsR.Results?.length > 0
+            ? (govsR.Results[0] as mjBizAppsCommitteesMeetingGovernanceEntity)
+            : await md.GetEntityObject<mjBizAppsCommitteesMeetingGovernanceEntity>('Committees: Meeting Governances');
+        if (!existingGov.IsSaved) {
+            existingGov.NewRecord();
+            existingGov.MeetingID = this.Meeting.ID;
+        }
+        existingGov.CommitteeID = this.SelectedCommitteeID;
+        await existingGov.Save();
     }
 
     private async saveAttendees(): Promise<void> {
         const md = new Metadata();
 
-        // Delete removed attendees
         for (const attendee of this.Attendees.filter(a => a.IsRemoved && !a.IsNew)) {
-            const entity = await md.GetEntityObject<mjBizAppsCommitteesAttendanceEntity>('Committees: Attendances');
+            const entity = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
             await entity.Load(attendee.ID!);
             await entity.Delete();
         }
 
-        // Create new attendees
         for (const attendee of this.Attendees.filter(a => a.IsNew && !a.IsRemoved)) {
-            const entity = await md.GetEntityObject<mjBizAppsCommitteesAttendanceEntity>('Committees: Attendances');
+            const entity = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
+            entity.NewRecord();
             entity.MeetingID = this.Meeting!.ID;
             entity.PersonID = attendee.PersonID;
             entity.AttendanceStatus = attendee.Status;
             await entity.Save();
-        }
-    }
-
-    private async provisionVideoMeeting(meetingID: string): Promise<void> {
-        const gqlProvider = Metadata.Provider as GraphQLDataProvider;
-        const mutation = `mutation ProvisionVideo($MeetingID: String!) {
-            ProvisionVideoMeeting(MeetingID: $MeetingID) {
-                Success ErrorMessage JoinURL ProviderMeetingID
-            }
-        }`;
-        try {
-            const result = await gqlProvider.ExecuteGQL(mutation, { MeetingID: meetingID });
-            const payload = (result as Record<string, Record<string, unknown>>)?.['ProvisionVideoMeeting'];
-            if (payload?.['Success'] && payload['JoinURL']) {
-                this.Meeting!.VideoJoinURL = payload['JoinURL'] as string;
-                this.Meeting!.VideoMeetingID = payload['ProviderMeetingID'] as string | null;
-            }
-        } catch (err) {
-            console.error('[MeetingEditDialog] Video provisioning failed:', err);
         }
     }
 

@@ -83,31 +83,64 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         try {
             const rv = new RunView();
 
-            // Run views in parallel for memberships and meeting attendance
-            const results = await rv.RunViews([
+            // Stage 1: batch committee terms and meeting links (RLS-safe two-step read)
+            const [termsResult, linksResult] = await rv.RunViews([
                 {
-                    EntityName: 'Committees: Committee Memberships',
-                    ExtraFilter: `CommitteeID='${this.CommitteeID}'`,
-                    OrderBy: 'Role ASC, Person ASC',
+                    EntityName: 'Committees: Terms',
+                    ExtraFilter: `ParentID='${this.CommitteeID}'`,
+                    Fields: ['ID'],
                     ResultType: 'simple'
                 },
                 {
-                    EntityName: 'Committees: Meeting Attendance',
-                    ExtraFilter: `Meeting IN (SELECT ID FROM [__mj_BizAppsCommittees].[vwMeetings] WHERE CommitteeID='${this.CommitteeID}')`,
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                    ExtraFilter: `EntityID='A5DA88A1-AA21-4A3F-B1C4-42652FB440CE' AND RecordID='${this.CommitteeID}'`,
+                    Fields: ['MeetingID'],
                     ResultType: 'simple'
                 }
             ]);
 
-            const membershipResult = results[0];
-            const attendanceResult = results[1];
+            const termIDs = termsResult?.Success
+                ? ((termsResult.Results as { ID: string }[]) || []).map(t => t.ID).filter(Boolean)
+                : [];
+            const meetingIDs = linksResult?.Success
+                ? [...new Set(((linksResult.Results as { MeetingID: string }[]) || []).map(m => m.MeetingID).filter(Boolean))]
+                : [];
+
+            const stage2Queries = [];
+            if (termIDs.length > 0) {
+                stage2Queries.push({
+                    EntityName: 'Committees: Memberships',
+                    ExtraFilter: `TermID IN (${termIDs.map(id => `'${id}'`).join(',')})`,
+                    OrderBy: 'Role ASC, Person ASC',
+                    ResultType: 'simple' as const,
+                });
+            }
+            if (meetingIDs.length > 0) {
+                stage2Queries.push({
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                    ExtraFilter: `MeetingID IN (${meetingIDs.map(id => `'${id}'`).join(',')})`,
+                    Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus'],
+                    ResultType: 'simple' as const,
+                });
+            }
+
+            const stage2 = stage2Queries.length > 0 ? await rv.RunViews(stage2Queries) : [];
+            const membershipResult: { Success: boolean; ErrorMessage?: string; Results: Record<string, unknown>[] } =
+                termIDs.length > 0
+                    ? (stage2[0] as { Success: boolean; ErrorMessage?: string; Results: Record<string, unknown>[] })
+                    : { Success: true, Results: [] };
+            const attendanceResult: { Success: boolean; Results: Record<string, unknown>[] } =
+                meetingIDs.length > 0
+                    ? (stage2[termIDs.length > 0 ? 1 : 0] as { Success: boolean; Results: Record<string, unknown>[] })
+                    : { Success: true, Results: [] };
 
             if (!membershipResult?.Success) {
                 this.ErrorMessage = membershipResult?.ErrorMessage || 'Failed to load committee memberships.';
                 return;
             }
 
-            const rawMemberships = (membershipResult.Results as Record<string, unknown>[]) || [];
-            const rawAttendance = attendanceResult?.Success ? (attendanceResult.Results as Record<string, unknown>[]) || [] : [];
+            const rawMemberships = membershipResult.Results || [];
+            const rawAttendance = attendanceResult?.Success ? (attendanceResult.Results ?? []) : [];
 
             // Compute attendance metrics map by PersonID
             const attendanceMap = new Map<string, { total: number; attended: number }>();
@@ -273,26 +306,36 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         this.cdr.detectChanges();
     }
 
-    public navigateToPerson(member: RosterMemberItem, event: MouseEvent): void {
+    public navigateToPerson(member: RosterMemberItem, event: Event): void {
         event.stopPropagation();
         if (!member.PersonID) return;
+
+        const openInNewTab =
+            event instanceof MouseEvent || event instanceof KeyboardEvent
+                ? event.ctrlKey || event.metaKey
+                : false;
 
         const navEvent: RecordNavigationEvent = {
             Kind: 'record',
             EntityName: 'MJ_BizApps_Common: Persons',
             PrimaryKey: CompositeKey.FromKeyValuePair('ID', member.PersonID),
-            OpenInNewTab: event.ctrlKey || event.metaKey
+            OpenInNewTab: openInNewTab
         };
         this.Navigate.emit(navEvent);
     }
 
-    public navigateToMembership(member: RosterMemberItem, event: MouseEvent): void {
+    public navigateToMembership(member: RosterMemberItem, event: Event): void {
         event.stopPropagation();
+        const openInNewTab =
+            event instanceof MouseEvent || event instanceof KeyboardEvent
+                ? event.ctrlKey || event.metaKey
+                : false;
+
         const navEvent: RecordNavigationEvent = {
             Kind: 'record',
             EntityName: 'Committees: Committee Memberships',
             PrimaryKey: CompositeKey.FromKeyValuePair('ID', member.ID),
-            OpenInNewTab: event.ctrlKey || event.metaKey
+            OpenInNewTab: openInNewTab
         };
         this.Navigate.emit(navEvent);
     }

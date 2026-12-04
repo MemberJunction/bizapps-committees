@@ -42,36 +42,11 @@ export class MembershipListComponent extends BaseResourceComponent implements On
     }
 
     private async loadMyCommittees(): Promise<void> {
-        const rv = new RunView();
-
-        // User → Person
-        const personID = await CommitteePermissionHelper.GetCurrentPersonID();
-        if (!personID) return;
-
-        // Person → Memberships → Terms
-        const memberResult = await rv.RunView<{ TermID: string }>({
-            EntityName: 'Committees: Memberships',
-            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active'`,
-            Fields: ['TermID'],
-            ResultType: 'simple'
-        });
-        if (!memberResult.Success || !memberResult.Results || memberResult.Results.length === 0) return;
-
-        const termIDs = [...new Set(memberResult.Results.map(m => m.TermID))];
-        const termIDsStr = termIDs.map(id => `'${id}'`).join(',');
-
-        // Terms → Committees
-        const termResult = await rv.RunView<{ CommitteeID: string }>({
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `ID IN (${termIDsStr})`,
-            Fields: ['CommitteeID'],
-            ResultType: 'simple'
-        });
-        if (!termResult.Success || !termResult.Results) return;
-
-        const committeeIDs = [...new Set(termResult.Results.map(t => t.CommitteeID))];
+        const memberships = await CommitteePermissionHelper.GetCurrentUserMemberships();
+        const committeeIDs = [...new Set(memberships.map(m => m.CommitteeID).filter(Boolean))];
         if (committeeIDs.length === 0) return;
 
+        const rv = new RunView();
         const committeeIDsStr = committeeIDs.map(id => `'${id}'`).join(',');
         const committeesResult = await rv.RunView<{ ID: string; Name: string }>({
             EntityName: 'Committees: Committees',

@@ -1,4 +1,17 @@
+<mj-page-layout>
 <div class="cc-page">
+    @if (AccessDenied) {
+        <mj-card class="cc-empty-card" Level="elevated" Elevation="sm" Padding="lg" role="status" aria-live="polite">
+            <div mjCardBody class="empty">
+                <span class="eicon"><i class="fa-solid fa-shield-halved"></i></span>
+                <b>Internal Staff Access Required</b>
+                <p>Command Center is restricted to committee administrators and internal staff. Redirecting to My Committees…</p>
+                <button type="button" class="btn primary" (click)="RedirectToMyCommittees()">
+                    <i class="fa-solid fa-user"></i> Go to My Committees
+                </button>
+            </div>
+        </mj-card>
+    } @else {
     <!-- Page header -->
     <header class="page-header">
         <div class="ph-row">
@@ -8,17 +21,15 @@
                 <div class="sub">Governance portfolio &middot; {{ Today | date:'EEEE, MMMM d, y' }}</div>
                 @if (!IsLoading && Portfolio) {
                     <div class="ph-meta">
-                        <span class="badge warning">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        <mj-badge Tone="warning" Variant="subtle" Size="sm" Pill Icon="alert-triangle">
                             {{ Portfolio.Summary.NeedsAttentionCount }} committees need attention
-                        </span>
-                        <span class="badge neutral">
+                        </mj-badge>
+                        <mj-badge Tone="neutral" Variant="subtle" Size="sm" Pill>
                             {{ Portfolio.Summary.ActiveCommittees }} of {{ Portfolio.Summary.TotalCommittees }} active
-                        </span>
-                        <span class="badge info">
-                            <i class="fa-regular fa-calendar"></i>
+                        </mj-badge>
+                        <mj-badge Tone="info" Variant="subtle" Size="sm" Pill Icon="info">
                             {{ Portfolio.Summary.MeetingsThisWeek }} meetings this week
-                        </span>
+                        </mj-badge>
                     </div>
                 }
             </div>
@@ -89,8 +100,8 @@
             </div>
         } @else if (!HasCommittees) {
             <!-- Empty state: no committees exist yet -->
-            <div class="card cc-empty-card">
-                <div class="empty">
+            <mj-card class="cc-empty-card" Level="elevated" Elevation="sm" Padding="lg">
+                <div mjCardBody class="empty">
                     <span class="eicon"><i class="fa-solid fa-users"></i></span>
                     <b>No committees yet</b>
                     <p>Create your first committee to start tracking governance health, meetings, and action items.</p>
@@ -98,7 +109,7 @@
                         <i class="fa-solid fa-plus"></i> New Committee
                     </button>
                 </div>
-            </div>
+            </mj-card>
         } @else if (Portfolio) {
             <command-center-stats [Summary]="Portfolio.Summary"></command-center-stats>
 
@@ -122,4 +133,6 @@
             </div>
         }
     </div>
+    }
 </div>
+</mj-page-layout>

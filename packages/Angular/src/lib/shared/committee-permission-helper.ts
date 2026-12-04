@@ -1,5 +1,10 @@
 import { UUIDsEqual } from '@memberjunction/global';
+<<<<<<< HEAD
+import { LogError, Metadata, RunView } from '@memberjunction/core';
+import { ResolvePersonIDForUser } from '@mj-biz-apps/committees-core';
+=======
 import { Metadata, RunView, type UserInfo } from '@memberjunction/core';
+>>>>>>> origin/next
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 
 /**
@@ -71,7 +76,7 @@ export function IsExternalSpaceParticipant(user: CommitteeUserIdentityLike | nul
 
 /**
  * Client-side permission helper for committee role-based access control.
- * Resolves: User -> Person (LinkedUserID) -> Membership (active) -> Term (ParentID) -> Committee -> Role
+ * Resolves: User → Person (the user's People link, else LinkedUserID) → Membership (active) → Term (ParentID) → Committee → Role
  *
  * Caches results per user session to avoid redundant queries, resets automatically
  * on user/impersonation changes, and deduplicates concurrent in-flight promises.
@@ -100,7 +105,7 @@ export class CommitteePermissionHelper {
     }
 
     /**
-     * Returns the current user's PersonID, resolved via LinkedUserID.
+     * Returns the current user's PersonID, resolved through the user's People link (see ResolvePersonIDForUser).
      * Cached after first call with in-flight deduplication.
      */
     static async GetCurrentPersonID(): Promise<string | null> {
@@ -112,18 +117,15 @@ export class CommitteePermissionHelper {
         }
         if (this.personIDInFlight) return this.personIDInFlight;
 
+        const md = new Metadata();
         const request = (async (): Promise<string | null> => {
-            const rv = new RunView();
-            const result = await rv.RunView<{ ID: string }>({
-                EntityName: 'MJ_BizApps_Common: People',
-                ExtraFilter: `LinkedUserID = '${userID}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            });
-            const resolved = result.Success && result.Results && result.Results.length > 0
-                ? result.Results[0].ID
-                : null;
+            let resolved: string | null = null;
+            try {
+                resolved = await ResolvePersonIDForUser(md.CurrentUser, Metadata.Provider);
+            } catch (error) {
+                LogError(`Committee permissions: ${error instanceof Error ? error.message : String(error)}`);
+                resolved = null;
+            }
             if (this.lastUserID === userID) {
                 this.personID = resolved;
             }

@@ -406,13 +406,8 @@ function parseMentionedPersonIDs(json: string): string[] {
 // ---------------------------------------------------------------------------
 
 /**
-<<<<<<< HEAD
- * Returns the MJ UserIDs for all active members of a committee.
- * Two-step: get PersonIDs from Memberships, then resolve each Person's user.
-=======
  * Returns MJ UserIDs for all active members in open Terms of a committee.
  * Three-step RLS-safe resolution (Terms -> Memberships -> People).
->>>>>>> origin/next
  */
 async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserInfo): Promise<string[]> {
     if (!GUID_PATTERN.test(committeeID)) return [];

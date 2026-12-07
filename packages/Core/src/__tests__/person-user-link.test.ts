@@ -111,13 +111,15 @@ describe('ResolveUserIDsForPeople', () => {
         expect(await ResolveUserIDForPerson(PERSON_A, provider)).toBe(USER_ID);
         expect(calls).toHaveLength(1);
     });
-    it('keeps the first user per Person, which the read orders active first', async () => {
-        const { provider } = providerOver((p) =>
+    it('keeps the first user per Person, orders active/oldest first, and matches both UUID cases', async () => {
+        const { provider, calls } = providerOver((p) =>
             p.EntityName === 'MJ: Users'
                 ? [{ ID: USER_ID, LinkedEntityRecordID: PERSON_A }, { ID: OTHER_USER_ID, LinkedEntityRecordID: PERSON_A }]
                 : [],
         );
         expect(await ResolveUserIDForPerson(PERSON_A, provider)).toBe(USER_ID);
+        expect(calls[0].OrderBy).toBe('IsActive DESC, __mj_CreatedAt ASC');
+        expect(calls[0].ExtraFilter).toContain(`'${PERSON_A.toLowerCase()}', '${PERSON_A.toUpperCase()}'`);
     });
     it('reads nothing for an empty or invalid list, and throws when a read fails', async () => {
         const empty = providerOver(() => []);

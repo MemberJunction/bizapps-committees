@@ -1,10 +1,6 @@
 import { UUIDsEqual } from '@memberjunction/global';
-<<<<<<< HEAD
-import { LogError, Metadata, RunView } from '@memberjunction/core';
+import { LogError, Metadata, RunView, type UserInfo } from '@memberjunction/core';
 import { ResolvePersonIDForUser } from '@mj-biz-apps/committees-core';
-=======
-import { Metadata, RunView, type UserInfo } from '@memberjunction/core';
->>>>>>> origin/next
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 
 /**

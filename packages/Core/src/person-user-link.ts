@@ -1,7 +1,10 @@
 import { RunView, type EntityInfo, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { IsValidUUID } from '@memberjunction/global';
 
-/** bizapps-common's People entity. */
+/**
+ * bizapps-common's People entity.
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
+ */
 export const PEOPLE_ENTITY = 'MJ_BizApps_Common: People';
 const USERS_ENTITY = 'MJ: Users';
 
@@ -18,6 +21,7 @@ const USERS_ENTITY = 'MJ: Users';
 /**
  * The user fields this module reads. `UserInfo` and the `MJ: Users` entity both fit; `UserInfo`
  * types the two link fields as numbers although they hold UUIDs.
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
  */
 export interface PersonLinkedUser {
     ID: string;
@@ -25,13 +29,19 @@ export interface PersonLinkedUser {
     LinkedEntityRecordID?: string | number | null;
 }
 
-/** True when the entity is People or an IS-A subtype of it, at any depth. */
+/**
+ * True when the entity is People or an IS-A subtype of it, at any depth.
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
+ */
 export function IsPeopleEntity(entity: EntityInfo | null | undefined): boolean {
     if (!entity) return false;
     return entity.Name === PEOPLE_ENTITY || (entity.ParentChain ?? []).some((parent) => parent.Name === PEOPLE_ENTITY);
 }
 
-/** The Person ID the user record links to, or null when it links to no People record. */
+/**
+ * The Person ID the user record links to, or null when it links to no People record.
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
+ */
 export function LinkedPersonRecordID(user: PersonLinkedUser, provider: IMetadataProvider): string | null {
     const entityID = user.LinkedEntityID != null ? String(user.LinkedEntityID) : '';
     const recordID = user.LinkedEntityRecordID != null ? String(user.LinkedEntityRecordID) : '';
@@ -43,6 +53,7 @@ export function LinkedPersonRecordID(user: PersonLinkedUser, provider: IMetadata
  * The Person a user is bound to: the user's own People link first, else the Person whose
  * deprecated `LinkedUserID` names the user.
  *
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
  * @param options.ActiveOnly only return a Person whose Status is Active.
  * @returns the Person ID, or null when the user has no (active) Person.
  * @throws when the lookup fails, so a caller can tell an error from a missing link.
@@ -72,6 +83,7 @@ export async function ResolvePersonIDForUser(
  * The Person each user is bound to, for many users at once, by the same rule as
  * {@link ResolvePersonIDForUser}: a user's own People link first, else `LinkedUserID`.
  *
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
  * @param options.ActiveOnly only return Persons whose Status is Active.
  * @returns a map from lower-cased user ID to Person ID; users with no (active) Person are absent.
  * @throws when a lookup fails.
@@ -134,6 +146,7 @@ export async function ResolvePersonIDsForUsers(
  * `LinkedEntityRecordID` is the Person ID, else the Person's deprecated `LinkedUserID`.
  * When several users link one Person, an active user is taken first.
  *
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
  * @returns a map from lower-cased Person ID to user ID; Persons with no user are absent.
  * @throws when a lookup fails.
  */
@@ -181,7 +194,10 @@ export async function ResolveUserIDsForPeople(
     return found;
 }
 
-/** The user bound to one Person, or null. See {@link ResolveUserIDsForPeople}. */
+/**
+ * The user bound to one Person, or null. See {@link ResolveUserIDsForPeople}.
+ * @deprecated Import from `@mj-biz-apps/common-entities` instead.
+ */
 export async function ResolveUserIDForPerson(personID: string, provider: IMetadataProvider, contextUser?: UserInfo): Promise<string | null> {
     if (!IsValidUUID(personID)) return null;
     const found = await ResolveUserIDsForPeople([personID], provider, contextUser);

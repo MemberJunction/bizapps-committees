@@ -5,7 +5,9 @@
     },
     "fields": {
       "AllowUserSearchAPI": true,
-      "AutoUpdateAllowUserSearchAPI": false
+      "AutoUpdateAllowUserSearchAPI": false,
+      "BaseViewGenerated": false,
+      "GeneratedBaseViewName": "vwCommitteesGenerated"
     },
     "relatedEntities": {
       "MJ: Entity Fields": [

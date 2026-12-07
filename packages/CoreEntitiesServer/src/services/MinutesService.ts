@@ -333,7 +333,7 @@ export class MinutesService {
         const locationLine = [
             meeting.LocationType,
             meeting.Location ?? null,
-            meeting.VideoProvider ? `via ${meeting.VideoProvider}` : null,
+            meeting.MeetingProvider ? `via ${meeting.MeetingProvider}` : null,
         ].filter(Boolean).join(' — ');
 
         const quorumLine = governance?.QuorumRequired != null

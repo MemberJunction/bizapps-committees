@@ -299,12 +299,6 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: Committees: Types (vwTypes.ID)
         * * Description: Foreign key to committee type classification.`),
-    OrganizationID: z.string().nullable().describe(`
-        * * Field Name: OrganizationID
-        * * Display Name: Organization ID
-        * * SQL Data Type: uniqueidentifier
-        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
-        * * Description: Foreign key to the sponsoring organization in BizAppsCommon.`),
     CharterDocumentURL: z.string().nullable().describe(`
         * * Field Name: CharterDocumentURL
         * * Display Name: Charter Document URL
@@ -345,25 +339,23 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * Default Value: getutcdate()`),
     SpaceTypeID: z.string().describe(`
         * * Field Name: SpaceTypeID
-        * * Display Name: Space Type ID
+        * * Display Name: Space Type
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Types (vwSpaceTypes.ID)`),
     ParentID: z.string().nullable().describe(`
         * * Field Name: ParentID
-        * * Display Name: Parent ID
+        * * Display Name: Parent
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)`),
     Name: z.string().describe(`
         * * Field Name: Name
-        * * Display Name: Name
         * * SQL Data Type: nvarchar(200)`),
     Description: z.string().nullable().describe(`
         * * Field Name: Description
-        * * Display Name: Description
         * * SQL Data Type: nvarchar(MAX)`),
     OwnerID: z.string().describe(`
         * * Field Name: OwnerID
-        * * Display Name: Owner ID
+        * * Display Name: Owner
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)`),
     InheritsMembership: z.boolean().describe(`
@@ -396,7 +388,6 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * SQL Data Type: nvarchar(100)`),
     Color: z.string().nullable().describe(`
         * * Field Name: Color
-        * * Display Name: Color
         * * SQL Data Type: nvarchar(50)`),
     BackgroundImageURL: z.string().nullable().describe(`
         * * Field Name: BackgroundImageURL
@@ -404,13 +395,17 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * SQL Data Type: nvarchar(1000)`),
     Configuration: z.string().nullable().describe(`
         * * Field Name: Configuration
-        * * Display Name: Configuration
         * * SQL Data Type: nvarchar(MAX)`),
     StatusID: z.string().nullable().describe(`
         * * Field Name: StatusID
-        * * Display Name: Status ID
+        * * Display Name: Status
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)`),
+    OrganizationID: z.string().nullable().describe(`
+        * * Field Name: OrganizationID
+        * * Display Name: Organization
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
     ImageURL: z.string().nullable().describe(`
         * * Field Name: ImageURL
         * * Display Name: Image URL
@@ -964,6 +959,11 @@ export const mjBizAppsCommitteesTermSchema = z.object({
         * * Display Name: Status ID
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)`),
+    OrganizationID: z.string().nullable().describe(`
+        * * Field Name: OrganizationID
+        * * Display Name: Organization
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
     ImageURL: z.string().nullable().describe(`
         * * Field Name: ImageURL
         * * Display Name: Image URL

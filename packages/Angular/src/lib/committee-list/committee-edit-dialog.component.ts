@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { BaseEngine, Metadata, RunView, type IMetadataProvider } from '@memberjunction/core';
+import { Metadata, RunView, type IMetadataProvider } from '@memberjunction/core';
 import { CreateCommitteeOperation } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
@@ -234,11 +234,9 @@ export class CommitteeEditDialogComponent implements OnInit {
         await Promise.all([this.loadTypes(), this.loadOrganizationsAndParents()]);
     }
 
-    /** Types come from the lookup engine of the provider in use — no per-open query. */
+    /** Types come from the lookup engine, configured for the provider in use — no per-open query. */
     private async loadTypes(): Promise<void> {
-        const engine = this.Provider == null
-            ? CommitteesLookupEngine.Instance
-            : BaseEngine.GetProviderInstance(this.Provider, CommitteesLookupEngine) as CommitteesLookupEngine;
+        const engine = CommitteesLookupEngine.Instance;
         await engine.Config(false, undefined, this.providerToUse);
         this.Types = CommitteeEditOptions.FilterTypes(engine.CommitteeTypes, this.AllowedTypeIDs);
     }

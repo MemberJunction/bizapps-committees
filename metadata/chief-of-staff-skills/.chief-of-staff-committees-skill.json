@@ -1,0 +1,55 @@
+[
+  {
+    "fields": {
+      "Name": "Committees & Governance",
+      "Description": "Understand and query the BizApps Committees governance app — Collaboration-backed committees and terms, memberships, Tasks meetings and agenda items, Meeting Governance quorum/gavel tracking, motions, BizApps Voting elections, minutes approvals, and committee artifacts — respecting ballot secrecy and Collaboration row-level security through RunView. Installed by the BizApps Committees app.",
+      "Instructions": "@file:templates/committees-chief-of-staff.skill.md",
+      "Status": "Active",
+      "ActivationMode": "Auto",
+      "Category": "Governance",
+      "IconClass": "fa-solid fa-users-rectangle",
+      "CreatedByUserID": "@lookup:MJ: Users.Name=System"
+    },
+    "relatedEntities": {
+      "MJ: AI Agent Skills": [
+        {
+          "fields": {
+            "AgentID": "@lookup:MJ: AI Agents.Name=Chief of Staff",
+            "SkillID": "@parent:ID",
+            "Status": "Active"
+          },
+          "primaryKey": {
+            "ID": "CC0F53F2-E7FA-43EF-B7D7-DF7109CB817D"
+          }
+        }
+      ],
+      "MJ: AI Skill Actions": [
+        {
+          "fields": {
+            "SkillID": "@parent:ID",
+            "ActionID": "@lookup:MJ: Actions.Name=Get Records",
+            "Role": "Tool",
+            "ExposeToModel": true
+          },
+          "primaryKey": {
+            "ID": "7B4C9E21-6A3F-4D82-9F11-4E8A6C2B9031"
+          }
+        },
+        {
+          "fields": {
+            "SkillID": "@parent:ID",
+            "ActionID": "@lookup:MJ: Actions.Name=Get Record",
+            "Role": "Tool",
+            "ExposeToModel": true
+          },
+          "primaryKey": {
+            "ID": "9E2F4A73-8C1D-4B56-A329-7F5D8E1C4092"
+          }
+        }
+      ]
+    },
+    "primaryKey": {
+      "ID": "E68829E4-8B63-444A-8706-42BC37E24663"
+    }
+  }
+]

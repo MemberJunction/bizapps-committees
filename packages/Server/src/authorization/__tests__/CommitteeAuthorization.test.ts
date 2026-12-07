@@ -24,10 +24,12 @@ vi.mock('@mj-biz-apps/common-entities', () => ({
     },
 }));
 vi.mock('@memberjunction/server', () => ({
+    BaseServerMiddleware: class BaseServerMiddleware {},
     GetReadWriteProvider: (providers: Array<{ provider: IMetadataProvider }>) => providers[0]?.provider ?? null,
 }));
 
 const { CommitteeAuthorization } = await import('../CommitteeAuthorization.js');
+const { CommitteesLookupEngine } = await import('@mj-biz-apps/committees-core');
 
 function ok(rows: object[]): RunViewResult {
     return { Success: true, Results: rows, RowCount: rows.length, TotalRowCount: rows.length, ExecutionTime: 0, ErrorMessage: '', UserViewRunID: '' };
@@ -43,7 +45,7 @@ function rowsOf(p: RunViewParams): object[] {
         case 'MJ: User Applications':
             return [{ ID: 'install' }];
         case 'Committees: Terms':
-            return [{ ID: 'term' }];
+            return [{ ID: '0f000000-0000-4000-8000-00000000000f' }];
         case 'Committees: Memberships':
             return [{ RoleID: 'member-role' }];
         default:
@@ -58,12 +60,18 @@ beforeEach(() => {
     personProviders.length = 0;
     state.staff = false;
     vi.restoreAllMocks();
+    vi.spyOn(CommitteesLookupEngine.Instance, 'Config').mockResolvedValue();
+    vi.spyOn(CommitteesLookupEngine.Instance, 'IsOfficerRole').mockReturnValue(false);
     vi.spyOn(RunView, 'FromMetadataProvider').mockImplementation((provider: IMetadataProvider) => {
         viewProviders.push(provider);
         return {
             RunView: async (p: RunViewParams) => {
                 reads.push(p);
                 return ok(rowsOf(p));
+            },
+            RunViews: async (ps: RunViewParams[]) => {
+                reads.push(...ps);
+                return ps.map((p) => ok(rowsOf(p)));
             },
         } as object as RunView;
     });

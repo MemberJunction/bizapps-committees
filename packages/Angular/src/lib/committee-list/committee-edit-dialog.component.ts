@@ -145,7 +145,7 @@ export class CommitteeEditDialogComponent implements OnInit {
 
     OnParentCommitteeChanged(parentID: string | null): void {
         if (this.Committee) {
-            this.Committee.ParentCommitteeID = parentID ?? null;
+            this.Committee.ParentID = parentID ?? null;
         }
     }
 

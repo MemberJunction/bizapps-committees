@@ -13,7 +13,7 @@
  */
 import { BaseRemotableOperation, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import type { mjBizAppsCommitteesMembershipEntity, mjBizAppsCommitteesTermEntity } from '@mj-biz-apps/committees-entities';
+import type { mjBizAppsCommitteesMembershipEntity, TermEntityCustom } from '@mj-biz-apps/committees-entities';
 import {
     CommitteeOperationRules,
     CommitteesOperation,
@@ -167,7 +167,8 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
      */
     private async ensureActiveTerm(committee: CommitteeRow, provider: IMetadataProvider, system: UserInfo): Promise<ActiveTerm> {
         const [terms, types] = await CommitteeOperationSupport.Read<TermRow | TypeRow>([
-            { EntityName: TERMS_ENTITY, ExtraFilter: `CommitteeID = '${committee.ID}'`, Fields: ['ID', 'Name', 'Status'], OrderBy: 'StartDate ASC', ResultType: 'simple' },
+            // A term is a Collaboration Space whose ParentID is its committee (CommitteeID/StartDate are entity-only aliases).
+            { EntityName: TERMS_ENTITY, ExtraFilter: `ParentID = '${committee.ID}'`, Fields: ['ID', 'Name', 'Status'], OrderBy: 'StartedAt ASC', ResultType: 'simple' },
             { EntityName: 'Committees: Types', ExtraFilter: `ID = '${committee.TypeID}'`, Fields: ['ID', 'DefaultTermMonths'], MaxRows: 1, ResultType: 'simple' },
         ], provider, system, 'committee terms');
         const allTerms = terms as TermRow[];
@@ -175,7 +176,7 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         if (active != null) return { ID: active.ID, Created: false };
 
         const dates = CommitteeOperationRules.DefaultTermDates(new Date(), (types as TypeRow[])[0]?.DefaultTermMonths ?? null);
-        const term = await CommitteeOperationSupport.NewRecord<mjBizAppsCommitteesTermEntity>(provider, TERMS_ENTITY, system);
+        const term = await CommitteeOperationSupport.NewRecord<TermEntityCustom>(provider, TERMS_ENTITY, system);
         term.CommitteeID = committee.ID;
         term.Name = CommitteeOperationRules.DefaultTermName(dates, allTerms.map((t) => t.Name));
         term.StartDate = dates.StartDate;
@@ -192,7 +193,7 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         const termsView = `[${termsInfo.SchemaName}].[${termsInfo.BaseView}]`;
         const [memberships] = await CommitteeOperationSupport.Read<mjBizAppsCommitteesMembershipEntity>([{
             EntityName: MEMBERSHIPS_ENTITY,
-            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.CommitteeID = '${committeeID}')`,
+            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.ParentID = '${committeeID}')`,
             ResultType: 'entity_object',
         }], provider, system, 'active memberships');
         const today = CommitteeOperationRules.DefaultTermDates(new Date(), null).StartDate;

@@ -167,56 +167,6 @@
         }
     </mj-collapsible-panel>
 
-    <!-- Votes Section -->
-    <mj-collapsible-panel
-        SectionKey="committeesVotes"
-        SectionName="Votes"
-        Icon="fa fa-table"
-        Variant="related-entity"
-        [Form]="this"
-        [FormContext]="formContext"
-        [BadgeCount]="GetSectionRowCount('committeesVotes')"
-        [DefaultExpanded]="false">
-        @if (record.IsSaved) {
-        <div>
-            <mj-explorer-entity-data-grid
-                [Params]="BuildRelationshipViewParamsByEntityName('Committees: Votes','MembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Votes','MembershipID')"
-                [AllowLoad]="IsSectionExpanded('committeesVotes')"
-                [ShowToolbar]="true"
-                (Navigate)="OnFormNavigate($event)"
-                (AfterDataLoad)="SetSectionRowCount('committeesVotes', $event.totalRowCount)"
-                >
-            </mj-explorer-entity-data-grid>
-        </div>
-        }
-    </mj-collapsible-panel>
-
-    <!-- Ballots Section -->
-    <mj-collapsible-panel
-        SectionKey="committeesBallots"
-        SectionName="Ballots"
-        Icon="fa fa-table"
-        Variant="related-entity"
-        [Form]="this"
-        [FormContext]="formContext"
-        [BadgeCount]="GetSectionRowCount('committeesBallots')"
-        [DefaultExpanded]="false">
-        @if (record.IsSaved) {
-        <div>
-            <mj-explorer-entity-data-grid
-                [Params]="BuildRelationshipViewParamsByEntityName('Committees: Ballots','CreatedByMembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Ballots','CreatedByMembershipID')"
-                [AllowLoad]="IsSectionExpanded('committeesBallots')"
-                [ShowToolbar]="true"
-                (Navigate)="OnFormNavigate($event)"
-                (AfterDataLoad)="SetSectionRowCount('committeesBallots', $event.totalRowCount)"
-                >
-            </mj-explorer-entity-data-grid>
-        </div>
-        }
-    </mj-collapsible-panel>
-
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="after-related" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
 </mj-record-form-container>
         

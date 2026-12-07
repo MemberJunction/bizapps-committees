@@ -1,4 +1,14 @@
-import { BaseEntity, IRunViewProvider, ValidationResult, ValidationErrorInfo, ValidationErrorType, RunView } from '@memberjunction/core';
+import {
+    BaseEntity,
+    IEntityDataProvider,
+    IMetadataProvider,
+    IRunViewProvider,
+    Metadata,
+    ValidationResult,
+    ValidationErrorInfo,
+    ValidationErrorType,
+    RunView,
+} from '@memberjunction/core';
 import { RegisterClass } from '@memberjunction/global';
 import { mjBizAppsCommitteesMembershipEntity } from '../generated/entity_subclasses';
 
@@ -6,6 +16,18 @@ import { mjBizAppsCommitteesMembershipEntity } from '../generated/entity_subclas
 // GUID_PATTERN in MinutesService.ts are non-exported consts in server-only packages, and this
 // shared Entities package must not import from them.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isMetadataProvider(
+    provider: IEntityDataProvider | null | undefined
+): provider is IEntityDataProvider & IMetadataProvider {
+    return provider != null && 'Entities' in provider && 'GetEntityObject' in provider;
+}
+
+function isRunViewProvider(
+    provider: IEntityDataProvider | null | undefined
+): provider is IEntityDataProvider & IRunViewProvider {
+    return provider != null && 'RunView' in provider && typeof provider.RunView === 'function';
+}
 
 /**
  * Custom Membership entity with business rule validation:
@@ -19,14 +41,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 @RegisterClass(BaseEntity, 'Committees: Memberships')
 export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity {
 
-    // Override Status setter to auto-set EndDate when membership is ended.
-    // Get/Set here mirror the generated accessor implementation — using the
-    // typed property inside its own override would recurse.
     override get Status(): mjBizAppsCommitteesMembershipEntity['Status'] {
-        return this.Get('Status');
+        return super.Status;
     }
+
     override set Status(value: mjBizAppsCommitteesMembershipEntity['Status']) {
-        this.Set('Status', value);
+        super.Status = value;
         if (value === 'Ended' && !this.EndDate) {
             this.EndDate = new Date();
         }
@@ -81,27 +101,17 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
 
     /**
      * Validates that no other Active membership exists for the same person + term.
-     * Skipped on updates where PersonID and TermID have not changed.
      */
     private async ValidateNoDuplicateActiveMembership(result: ValidationResult): Promise<void> {
         if (this.Status !== 'Active' || !this.PersonID || !this.TermID) {
             return;
         }
 
-        // SECURITY: PersonID, TermID and (when present) ID are interpolated into the
-        // ExtraFilter below. Every legitimate value is a UUID, so anything else is refused
-        // outright (and the query is skipped) rather than passed into SQL text.
         if (!this.ValidateDuplicateCheckIDs(result)) {
             return;
         }
 
-        // This entity owns a provider — route the query through it and carry the
-        // entity's user context (MJ rule: never reach for the global provider here).
-        // The concrete provider implements both interfaces; the cast bridges the
-        // disjoint IEntityDataProvider/IRunViewProvider declarations.
-        const rv = new RunView(this.ProviderToUse as unknown as IRunViewProvider);
-        // Exclude the record itself only when it already has an ID (an unsaved record with
-        // an empty ID has no persisted row to exclude and must not interpolate an empty literal).
+        const rv = this.resolveRunView();
         const selfExclusion = this.ID ? ` AND ID<>'${this.ID}'` : '';
         const dupeCheck = await rv.RunView<mjBizAppsCommitteesMembershipEntity>({
             EntityName: 'Committees: Memberships',
@@ -117,6 +127,16 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
                 ValidationErrorType.Failure
             ));
         }
+    }
+
+    private resolveRunView(): RunView {
+        if (isMetadataProvider(this.ProviderToUse)) {
+            return RunView.FromMetadataProvider(this.ProviderToUse);
+        }
+        if (isRunViewProvider(this.ProviderToUse)) {
+            return new RunView(this.ProviderToUse);
+        }
+        return RunView.FromMetadataProvider(Metadata.Provider);
     }
 
     /**
@@ -141,4 +161,4 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     }
 }
 
-export function LoadCustomMembershipEntity() { }
+export function LoadCustomMembershipEntity(): void {}

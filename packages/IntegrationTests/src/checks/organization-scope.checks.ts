@@ -5,7 +5,7 @@
  * Setup reads, from BizApps Common, a person with an Active `Member`/`Employee`/`Board Member`/`Volunteer`
  * relationship to an organization (IN) and that person's MJ user, and an organization the person has no such
  * relationship to (OUT). It creates, as the harness's user, a committee in each with a term, a membership, a
- * meeting, an agenda item, a motion and a document, and removes them all in teardown. The role-holder is a UserInfo
+ * Tasks meeting with its Committees meeting governance, a motion and a document, and removes them all in teardown. The role-holder is a UserInfo
  * built from the real user with only the role under test, so nothing is written to the user's roles.
  */
 import {
@@ -16,23 +16,25 @@ import {
 } from '@memberjunction/testing-integration/registry';
 import { BaseEntity, UserInfo } from '@memberjunction/core';
 import type {
-    mjBizAppsCommitteesAgendaItemEntity,
+    CommitteeEntityCustom,
     mjBizAppsCommitteesArtifactEntity,
-    mjBizAppsCommitteesCommitteeEntity,
-    mjBizAppsCommitteesMeetingEntity,
+    mjBizAppsCommitteesMeetingGovernanceEntity,
     mjBizAppsCommitteesMembershipEntity,
     mjBizAppsCommitteesMotionEntity,
-    mjBizAppsCommitteesTermEntity,
+    TermEntityCustom,
 } from '@mj-biz-apps/committees-entities';
+import type { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
 import {
     DeleteRow,
-    E_AGENDA,
+    E_ARTIFACT,
+    E_ARTIFACT_TYPE,
     E_COMMITTEE,
-    E_MEETING,
+    E_MEETING_GOVERNANCE,
     E_MEMBERSHIP,
     E_MJ_ROLE,
     E_MOTION,
     E_ROLE,
+    E_TASK_MEETING,
     E_TERM,
     E_TYPE,
     FindRows,
@@ -46,8 +48,6 @@ import {
 
 const MANAGER = 'Committees Organization Manager';
 const VIEWER = 'Committees Organization Viewer';
-const E_ARTIFACT = 'Committees: Artifacts';
-const E_ARTIFACT_TYPE = 'Committees: Artifact Types';
 const MEMBERSHIP_TYPES = `'Member', 'Employee', 'Board Member', 'Volunteer'`;
 
 interface IDRow { ID: string; }
@@ -57,8 +57,9 @@ interface CommitteeTree {
     CommitteeID: string;
     TermID: string;
     MembershipID: string;
+    /** The MJ_BizApps_Tasks meeting. */
     MeetingID: string;
-    AgendaItemID: string;
+    MeetingGovernanceID: string;
     MotionID: string;
     ArtifactID: string;
 }
@@ -118,30 +119,31 @@ async function findPersonAndOrganizations(ctx: IntegrationCheckContext): Promise
     throw new Error('unreachable');
 }
 
-/** A committee of `organizationID` with a term, membership, meeting, agenda item, motion and document. */
+/** A committee of `organizationID` with a term, membership, Tasks meeting and its governance, motion and document. */
 async function buildTree(ctx: IntegrationCheckContext, organizationID: string, label: string, typeID: string, memberRoleID: string, personID: string, artifactTypeID: string): Promise<CommitteeTree> {
-    const committee = await newRow<mjBizAppsCommitteesCommitteeEntity>(ctx, E_COMMITTEE);
+    const committee = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE);
     committee.Name = `Scope Check ${label} ${Date.now()}`; committee.TypeID = typeID; committee.OrganizationID = organizationID; committee.Status = 'Active'; committee.IsPublic = false;
     await RequireSave(committee, `${label} committee`);
-    const term = await newRow<mjBizAppsCommitteesTermEntity>(ctx, E_TERM);
+    const term = await newRow<TermEntityCustom>(ctx, E_TERM);
     term.CommitteeID = committee.ID; term.Name = 'Scope'; term.StartDate = UtcDay(0); term.Status = 'Active';
     await RequireSave(term, `${label} term`);
     const membership = await newRow<mjBizAppsCommitteesMembershipEntity>(ctx, E_MEMBERSHIP);
     membership.TermID = term.ID; membership.PersonID = personID; membership.RoleID = memberRoleID; membership.StartDate = UtcDay(0); membership.Status = 'Active';
     await RequireSave(membership, `${label} membership`);
-    const meeting = await newRow<mjBizAppsCommitteesMeetingEntity>(ctx, E_MEETING);
-    meeting.CommitteeID = committee.ID; meeting.Name = 'Scope meeting'; meeting.StartDateTime = UtcDay(7); meeting.TimeZone = 'UTC'; meeting.LocationType = 'Virtual'; meeting.Status = 'Scheduled';
+    const meeting = await newRow<mjBizAppsTasksMeetingEntity>(ctx, E_TASK_MEETING);
+    meeting.Name = 'Scope meeting'; meeting.StartsAt = UtcDay(7); meeting.EndsAt = new Date(UtcDay(7).getTime() + 60 * 60_000); meeting.TimeZone = 'UTC';
+    meeting.LocationType = 'Virtual'; meeting.Status = 'Scheduled'; meeting.OrganizerPersonID = personID; meeting.Visibility = 'Standard';
     await RequireSave(meeting, `${label} meeting`);
-    const item = await newRow<mjBizAppsCommitteesAgendaItemEntity>(ctx, E_AGENDA);
-    item.MeetingID = meeting.ID; item.Sequence = 1; item.Name = 'Scope item'; item.ItemType = 'Discussion'; item.Status = 'Pending';
-    await RequireSave(item, `${label} agenda item`);
+    const governance = await newRow<mjBizAppsCommitteesMeetingGovernanceEntity>(ctx, E_MEETING_GOVERNANCE);
+    governance.MeetingID = meeting.ID; governance.CommitteeID = committee.ID;
+    await RequireSave(governance, `${label} meeting governance`);
     const motion = await newRow<mjBizAppsCommitteesMotionEntity>(ctx, E_MOTION);
-    motion.MeetingID = meeting.ID; motion.AgendaItemID = item.ID; motion.Sequence = 1; motion.Name = 'Scope motion'; motion.Result = 'Pending';
+    motion.MeetingID = meeting.ID; motion.CommitteeID = committee.ID; motion.Sequence = 1; motion.Name = 'Scope motion'; motion.Result = 'Pending';
     await RequireSave(motion, `${label} motion`);
     const artifact = await newRow<mjBizAppsCommitteesArtifactEntity>(ctx, E_ARTIFACT);
     artifact.CommitteeID = committee.ID; artifact.Name = 'Scope document'; artifact.ArtifactTypeID = artifactTypeID; artifact.Provider = 'URL'; artifact.URL = 'https://example.com/scope.pdf';
     await RequireSave(artifact, `${label} document`);
-    return { CommitteeID: committee.ID, TermID: term.ID, MembershipID: membership.ID, MeetingID: meeting.ID, AgendaItemID: item.ID, MotionID: motion.ID, ArtifactID: artifact.ID };
+    return { CommitteeID: committee.ID, TermID: term.ID, MembershipID: membership.ID, MeetingID: meeting.ID, MeetingGovernanceID: governance.ID, MotionID: motion.ID, ArtifactID: artifact.ID };
 }
 
 async function setup(ctx: IntegrationCheckContext): Promise<void> {
@@ -161,9 +163,9 @@ async function setup(ctx: IntegrationCheckContext): Promise<void> {
 async function removeTree(ctx: IntegrationCheckContext, tree: CommitteeTree): Promise<void> {
     await DeleteRow(ctx, E_ARTIFACT, tree.ArtifactID);
     for (const motion of await FindRows<IDRow>(ctx, E_MOTION, `MeetingID = '${tree.MeetingID}'`, ['ID'])) await DeleteRow(ctx, E_MOTION, motion.ID);
-    await DeleteRow(ctx, E_AGENDA, tree.AgendaItemID);
-    await DeleteRow(ctx, E_MEETING, tree.MeetingID);
-    for (const term of await FindRows<IDRow>(ctx, E_TERM, `CommitteeID = '${tree.CommitteeID}'`, ['ID'])) {
+    await DeleteRow(ctx, E_MEETING_GOVERNANCE, tree.MeetingGovernanceID);
+    await DeleteRow(ctx, E_TASK_MEETING, tree.MeetingID);
+    for (const term of await FindRows<IDRow>(ctx, E_TERM, `ParentID = '${tree.CommitteeID}'`, ['ID'])) {
         for (const m of await FindRows<IDRow>(ctx, E_MEMBERSHIP, `TermID = '${term.ID}'`, ['ID'])) await DeleteRow(ctx, E_MEMBERSHIP, m.ID);
         await DeleteRow(ctx, E_TERM, term.ID);
     }
@@ -189,8 +191,8 @@ async function assertScopedReads(ctx: IntegrationCheckContext, roleName: string)
     const f = F();
     const user = await holderOf(ctx, roleName);
     const pairs: [string, keyof CommitteeTree][] = [
-        [E_COMMITTEE, 'CommitteeID'], [E_TERM, 'TermID'], [E_MEMBERSHIP, 'MembershipID'], [E_MEETING, 'MeetingID'],
-        [E_AGENDA, 'AgendaItemID'], [E_MOTION, 'MotionID'], [E_ARTIFACT, 'ArtifactID'],
+        [E_COMMITTEE, 'CommitteeID'], [E_TERM, 'TermID'], [E_MEMBERSHIP, 'MembershipID'],
+        [E_MEETING_GOVERNANCE, 'MeetingGovernanceID'], [E_MOTION, 'MotionID'], [E_ARTIFACT, 'ArtifactID'],
     ];
     for (const [entityName, key] of pairs) {
         const seen = await visible(ctx, user, entityName, f.In[key], f.Out[key]);
@@ -210,7 +212,7 @@ async function assertRefused(row: BaseEntity, what: string): Promise<void> {
 export const OrganizationScopeChecks: NamedCheck[] = [
     {
         Id: 'organization-scope.OS1',
-        Name: 'OS1 — Viewer reads its organization\'s committee, term, membership, meeting, agenda item, motion and document, and none of another organization\'s',
+        Name: 'OS1 — Viewer reads its organization\'s committee, term, membership, meeting governance, motion and document, and none of another organization\'s',
         RequiresMutation: false,
         Fn: async (ctx: IntegrationCheckContext) => assertScopedReads(ctx, VIEWER),
     },
@@ -226,7 +228,7 @@ export const OrganizationScopeChecks: NamedCheck[] = [
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
-            const term = await newRow<mjBizAppsCommitteesTermEntity>(ctx, E_TERM, await holderOf(ctx, VIEWER));
+            const term = await newRow<TermEntityCustom>(ctx, E_TERM, await holderOf(ctx, VIEWER));
             term.CommitteeID = f.In.CommitteeID; term.Name = 'Viewer term'; term.StartDate = UtcDay(0); term.Status = 'Upcoming';
             await assertRefused(term, 'a Viewer creating a term, even on its own organization\'s committee,');
         },
@@ -238,17 +240,17 @@ export const OrganizationScopeChecks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
             const manager = await holderOf(ctx, MANAGER);
-            const own = await newRow<mjBizAppsCommitteesCommitteeEntity>(ctx, E_COMMITTEE, manager);
+            const own = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE, manager);
             own.Name = `Scope Check Manager ${Date.now()}`; own.TypeID = f.TypeID; own.OrganizationID = f.InOrganizationID; own.Status = 'Active'; own.IsPublic = false;
             await RequireSave(own, 'Manager creates a committee in its organization');
             f.Extra.push(own.ID);
-            const other = await newRow<mjBizAppsCommitteesCommitteeEntity>(ctx, E_COMMITTEE, manager);
+            const other = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE, manager);
             other.Name = `Scope Check Manager Other ${Date.now()}`; other.TypeID = f.TypeID; other.OrganizationID = f.OutOrganizationID; other.Status = 'Active'; other.IsPublic = false;
             await assertRefused(other, 'Manager creating a committee in another organization');
-            const term = await newRow<mjBizAppsCommitteesTermEntity>(ctx, E_TERM, manager);
+            const term = await newRow<TermEntityCustom>(ctx, E_TERM, manager);
             term.CommitteeID = f.In.CommitteeID; term.Name = 'Manager term'; term.StartDate = UtcDay(0); term.Status = 'Upcoming';
             await RequireSave(term, 'Manager creates a term on its organization\'s committee');
-            const outTerm = await newRow<mjBizAppsCommitteesTermEntity>(ctx, E_TERM, manager);
+            const outTerm = await newRow<TermEntityCustom>(ctx, E_TERM, manager);
             outTerm.CommitteeID = f.Out.CommitteeID; outTerm.Name = 'Manager term'; outTerm.StartDate = UtcDay(0); outTerm.Status = 'Upcoming';
             await assertRefused(outTerm, 'Manager creating a term on another organization\'s committee');
         },
@@ -259,7 +261,7 @@ export const OrganizationScopeChecks: NamedCheck[] = [
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
-            const committee = await ProviderOf(ctx).GetEntityObject<mjBizAppsCommitteesCommitteeEntity>(E_COMMITTEE, await holderOf(ctx, MANAGER));
+            const committee = await ProviderOf(ctx).GetEntityObject<CommitteeEntityCustom>(E_COMMITTEE, await holderOf(ctx, MANAGER));
             Assert(await committee.Load(f.In.CommitteeID), 'Manager loads its organization\'s committee');
             committee.OrganizationID = f.OutOrganizationID;
             await assertRefused(committee, 'moving the committee to another organization');

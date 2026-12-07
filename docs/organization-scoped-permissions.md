@@ -7,11 +7,16 @@ belong to.
 
 | Role | Grants |
 |---|---|
-| `Committees Organization Manager` | Read, create, update and delete committees, terms, memberships, meetings, agenda items, attendance, motions, ballots, votes, documents (artifacts), minutes and comments of their organizations' committees. |
+| `Committees Organization Manager` | Read, create, update and delete committees, terms, memberships, meeting governance, motions, documents (artifacts), minutes and comments of their organizations' committees. |
 | `Committees Organization Viewer` | Read the same rows. |
 
-Both read the catalogs (`Committees: Types`, `Roles`, `Artifact Types`, `Video Providers`) unfiltered; they hold
-no organization's data.
+Both read the catalogs (`Committees: Types`, `Roles`, `Artifact Types`) unfiltered; they hold no organization's
+data.
+
+Committees and terms are Collaboration Spaces (a term's `ParentID` is its committee); meetings, agenda items and
+attendance are BizApps Tasks rows, and a committee's meetings are the ones its `Committees: Meeting Governances`
+rows name; ballots and votes are BizApps Voting elections. These roles filter only Committees' own entities: a
+host that needs Tasks meetings or Voting elections scoped by organization grants those apps' permissions itself.
 
 ## Who belongs to an organization
 
@@ -28,15 +33,13 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 | Filter | Attached to |
 |---|---|
 | `Committees: Organization Committees` | Committees (every operation) |
-| `Committees: Organization Committee Records` | Terms, Meetings, Ballots, Comments (`CommitteeID`) |
+| `Committees: Organization Terms` | Terms (`ParentID`) |
+| `Committees: Organization Committee Records` | Comments, Meeting Governances (`CommitteeID`) |
 | `Committees: Organization Memberships` | Memberships (through the term) |
-| `Committees: Organization Meeting Records` | Agenda Items, Attendances (`MeetingID`) |
-| `Committees: Organization Motions` | Motions (read, update, delete): in a meeting or on an agenda item of the organization's committee, or put to one of its e-ballots |
-| `Committees: Organization New Motions` | Motions (create): as above, or with neither a meeting nor an agenda item (an e-ballot motion, readable once its ballot names it) |
-| `Committees: Organization Documents` | Artifacts (a committee, meeting or agenda item of the organization) |
+| `Committees: Organization Motions` | Motions (read, update, delete): of the organization's committee (`CommitteeID`) or of one of its meetings |
+| `Committees: Organization New Motions` | Motions (create): as above, or with no committee, meeting or agenda item yet |
+| `Committees: Organization Documents` | Artifacts (a committee, meeting or meeting agenda item of the organization) |
 | `Committees: Organization Minutes` | Minutes (a meeting, or a document, of the organization) |
-| `Committees: Organization Votes` | Votes (create, update) |
-| `Committees: Organization Visible Votes` | Votes (read): the organization's votes that `Committees: Visible Votes` lets the user see, so a sealed ballot stays sealed |
 
 Create and update filters are checked against the new values, so a manager cannot create a row for another
 organization's committee or move a committee to another organization.

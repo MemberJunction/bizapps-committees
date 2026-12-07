@@ -1,18 +1,18 @@
 /**
- * Committee Notification Handler
+ * Committee Notification & Governance Sync Handler
  *
- * Subscribes to MJGlobal entity events and creates in-app notifications
- * (MJ: User Notifications) for key committee events:
- *
- * - Meeting scheduled → notify all active committee members
- * - Comment created → notify parent comment author (replies) and @mentioned people
- *
- * Task notifications (assignment, completion, blocked) are handled by the
- * BizAppsTasks app's own TaskNotificationHandler (@mj-biz-apps/tasks-server).
+ * Subscribes to MJGlobal entity events for:
+ * - MJ_BizApps_Tasks: Meeting Links (create) -> notify active committee members when linked meeting is Scheduled
+ * - Committees: Comments (create)            -> notify parent comment author + @mentioned people
+ * - Committees: Memberships (save/delete)    -> sync Committee Space seats via CommitteeSpaceServerDriver
+ * - Committees: Terms (save)                 -> sync parent Committee Space seats when Term changes
+ * - MJ_BizApps_Voting: Elections (save)      -> auto-sync Committees: Motions tally when Election reaches Closed/Tallied/Certified
  */
 import {
     BaseEntity,
     BaseEntityEvent,
+    DatabaseProviderBase,
+    type IMetadataProvider,
     LogError,
     LogStatus,
     Metadata,
@@ -21,27 +21,53 @@ import {
 } from '@memberjunction/core';
 import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
+import { MJEvent, MJEventType, MJGlobal, UUIDsEqual } from '@memberjunction/global';
+import { mjBizAppsTasksMeetingEntity, mjBizAppsTasksMeetingLinkEntity } from '@mj-biz-apps/tasks-entities';
+import { mjBizAppsVotingElectionEntity } from '@mj-biz-apps/voting-entities';
+import { MotionService } from '@mj-biz-apps/committees-core';
 import {
-    mjBizAppsCommitteesMeetingEntity,
     mjBizAppsCommitteesCommentEntity,
+    mjBizAppsCommitteesMembershipEntity,
+    mjBizAppsCommitteesTermEntity,
 } from '@mj-biz-apps/committees-entities';
-import { MJEventType, MJGlobal, MJEvent , UUIDsEqual } from '@memberjunction/global';
+import { BaseSpaceTypeServerDriver } from '@mj-biz-apps/collaboration-core-entities-server';
 import { Subscription } from 'rxjs';
+import { CommitteeSpaceServerDriver } from '../drivers/CommitteeSpaceServerDriver.js';
+import {
+    chunkArray,
+    COMMITTEES_ENTITY_ID,
+    extractValidGuids,
+    GUID_PATTERN,
+} from '../drivers/committee-driver-helpers.js';
 
-/** Entity names we listen for */
-const MEETINGS_ENTITY = 'Committees: Meetings';
+const MEETING_LINKS_ENTITY = 'MJ_BizApps_Tasks: Meeting Links';
 const COMMENTS_ENTITY = 'Committees: Comments';
+const MEMBERSHIPS_ENTITY = 'Committees: Memberships';
+const TERMS_ENTITY = 'Committees: Terms';
+const ELECTIONS_ENTITY = 'MJ_BizApps_Voting: Elections';
+const MAX_ROWS = 500;
 
+interface TermParentRow {
+    ID: string;
+    ParentID: string | null;
+}
+
+interface MotionSyncRow {
+    ID: string;
+}
+
+interface CommitteeNameRow {
+    Name: string;
+}
 
 /**
- * Initializes the global event subscription for committee notifications.
+ * Initializes the global event subscription for committee notifications and space/voting sync.
  * Call once at server startup (from LoadCommitteesServer).
  */
 export function InitCommitteeNotificationHandler(): void {
     const storeKey = '___Committees___NotificationHandler___Subscription';
     const store = MJGlobal.Instance.GetGlobalObjectStore();
 
-    // Guard against double-subscription (bundler duplication / hot-reload)
     if (store[storeKey]) {
         return;
     }
@@ -59,104 +85,250 @@ export function InitCommitteeNotificationHandler(): void {
     );
 
     store[storeKey] = subscription;
-    LogStatus('[Committees] Notification handler initialized');
+    LogStatus('[Committees] Notification & governance handler initialized');
 }
 
-// ---------------------------------------------------------------------------
-// Event Router
-// ---------------------------------------------------------------------------
+/** Per-committee serialization tail so burst Membership/Term saves never race on SpaceMember inserts. */
+const committeeSeatSyncQueue = new Map<string, Promise<void>>();
+
+function enqueueCommitteeSeatSync(committeeId: string, fn: () => Promise<void>): Promise<void> {
+    const key = committeeId.toLowerCase();
+    const prev = committeeSeatSyncQueue.get(key) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    const tracked = next.finally(() => {
+        if (committeeSeatSyncQueue.get(key) === tracked) {
+            committeeSeatSyncQueue.delete(key);
+        }
+    });
+    committeeSeatSyncQueue.set(key, tracked);
+    return tracked;
+}
+
+function schedulePostCommit(entity: BaseEntity, label: string, task: () => Promise<void>): void {
+    const md = resolveMetadataProvider(entity);
+    const wrapped = (): Promise<void> => task().catch(logHandlerError(label));
+    if (md instanceof DatabaseProviderBase && typeof md.RunAfterCommit === 'function') {
+        md.RunAfterCommit(wrapped, `Committees:${label}`);
+        return;
+    }
+    void wrapped();
+}
 
 function handleEntityEvent(event: BaseEntityEvent): void {
-    if (event.type !== 'save' || !event.baseEntity) {
+    if (!event.baseEntity) {
+        return;
+    }
+    const entity = event.baseEntity;
+    const entityName = entity.EntityInfo.Name;
+
+    if (event.type === 'save') {
+        switch (entityName) {
+            case MEETING_LINKS_ENTITY:
+                schedulePostCommit(entity, 'MeetingLinkSave', () => handleMeetingLinkSave(event));
+                break;
+            case COMMENTS_ENTITY:
+                schedulePostCommit(entity, 'CommentSave', () => handleCommentSave(event));
+                break;
+            case MEMBERSHIPS_ENTITY:
+                schedulePostCommit(entity, 'MembershipSeatSync', () => handleMembershipChanged(event));
+                break;
+            case TERMS_ENTITY:
+                schedulePostCommit(entity, 'TermSeatSync', () => handleTermSave(event));
+                break;
+            case ELECTIONS_ENTITY:
+                schedulePostCommit(entity, 'VotingElectionSync', () => handleVotingElectionSave(event));
+                break;
+        }
         return;
     }
 
-    const entityName = event.baseEntity.EntityInfo.Name;
-
-    switch (entityName) {
-        case MEETINGS_ENTITY:
-            handleMeetingSave(event).catch(logHandlerError('MeetingSave'));
-            break;
-        case COMMENTS_ENTITY:
-            handleCommentSave(event).catch(logHandlerError('CommentSave'));
-            break;
+    if (event.type === 'delete' && entityName === MEMBERSHIPS_ENTITY) {
+        schedulePostCommit(entity, 'MembershipDeleteSeatSync', () => handleMembershipChanged(event));
     }
 }
 
 function logHandlerError(handler: string): (err: unknown) => void {
     return (err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
-        LogError(`[Committees] ${handler} notification error: ${msg}`);
+        LogError(`[Committees] ${handler} error: ${msg}`);
     };
 }
 
-// ---------------------------------------------------------------------------
-// Meeting Notifications
-// ---------------------------------------------------------------------------
+function isMetadataProvider(provider: unknown): provider is IMetadataProvider {
+    if (!provider || typeof provider !== 'object') return false;
+    return 'GetEntityObject' in provider && 'EntityByName' in provider;
+}
 
-/**
- * When a NEW meeting is created with Status=Scheduled, notify all
- * active committee members who have a linked MJ User.
- *
- * Note: We only notify on create (not update) because BaseEntity's
- * finalizeSave() resets dirty flags before the 'save' event fires,
- * making field-level change detection impossible from this event.
- */
-async function handleMeetingSave(event: BaseEntityEvent): Promise<void> {
-    // Only notify on create, not every update
+function resolveMetadataProvider(entity: BaseEntity): IMetadataProvider {
+    if (isMetadataProvider(entity.ProviderToUse)) {
+        return entity.ProviderToUse;
+    }
+    return Metadata.Provider;
+}
+
+async function handleMeetingLinkSave(event: BaseEntityEvent): Promise<void> {
     if (event.saveSubType !== 'create') {
         return;
     }
-
-    const meeting = event.baseEntity! as mjBizAppsCommitteesMeetingEntity;
-    const status = meeting.Status;
-
-    // Only notify when meeting is actively scheduled
-    if (status !== 'Scheduled') {
+    const link = event.baseEntity as mjBizAppsTasksMeetingLinkEntity;
+    if (!UUIDsEqual(link.EntityID, COMMITTEES_ENTITY_ID) || !GUID_PATTERN.test(link.RecordID)) {
+        return;
+    }
+    const contextUser = link.ContextCurrentUser;
+    if (!contextUser || !GUID_PATTERN.test(link.MeetingID)) {
         return;
     }
 
-    const contextUser = meeting.ContextCurrentUser;
-    if (!contextUser) {
+    const md = resolveMetadataProvider(link);
+    const meeting = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings', contextUser);
+    if (!(await meeting.Load(link.MeetingID)) || meeting.Status !== 'Scheduled') {
         return;
     }
 
-    const committeeID = meeting.CommitteeID;
-    const title = meeting.Name;
-    const startDateTime = meeting.StartDateTime;
-    const committeeName = meeting.Committee ?? '';
+    const committeeID = link.RecordID;
+    const rv = RunView.FromMetadataProvider(md);
+    const commRes = await rv.RunView<CommitteeNameRow>(
+        {
+            EntityName: 'Committees: Committees',
+            ExtraFilter: `ID = '${committeeID}'`,
+            Fields: ['Name'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        },
+        contextUser
+    );
+    const committeeName = commRes.Success ? (commRes.Results?.[0]?.Name ?? 'Committee') : 'Committee';
 
-    // Get all active members of this committee who have a linked User
     const userIDs = await getCommitteeMemberUserIDs(committeeID, contextUser);
     if (userIDs.length === 0) {
         return;
     }
 
-    const dateStr = formatDate(startDateTime);
-    const notifTitle = `Meeting Scheduled: ${title}`;
-    const notifMessage = `A meeting "${title}" has been scheduled for ${dateStr} in ${committeeName}.`;
+    const dateStr = formatDate(meeting.StartsAt);
+    const notifTitle = `Meeting Scheduled: ${meeting.Name}`;
+    const notifMessage = `A meeting "${meeting.Name}" has been scheduled for ${dateStr} in ${committeeName}.`;
 
     await createNotificationsForUsers(userIDs, notifTitle, notifMessage, contextUser);
-    LogStatus(`[Committees] Sent meeting notification to ${userIDs.length} member(s) for "${title}"`);
+    LogStatus(`[Committees] Sent meeting notification to ${userIDs.length} member(s) for "${meeting.Name}"`);
+}
+
+// ---------------------------------------------------------------------------
+// Space Seat Sync (Memberships & Terms -> CommitteeSpaceServerDriver)
+// ---------------------------------------------------------------------------
+
+async function handleMembershipChanged(event: BaseEntityEvent): Promise<void> {
+    const membership = event.baseEntity as mjBizAppsCommitteesMembershipEntity;
+    const contextUser = membership.ContextCurrentUser;
+    if (!contextUser || !GUID_PATTERN.test(membership.TermID)) {
+        return;
+    }
+
+    const md = resolveMetadataProvider(membership);
+    const rv = RunView.FromMetadataProvider(md);
+    const termRes = await rv.RunView<TermParentRow>(
+        {
+            EntityName: 'Committees: Terms',
+            ExtraFilter: `ID = '${membership.TermID}'`,
+            Fields: ['ID', 'ParentID'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        },
+        contextUser
+    );
+    const committeeId = termRes.Success ? termRes.Results?.[0]?.ParentID ?? null : null;
+    if (!committeeId || !GUID_PATTERN.test(committeeId)) {
+        return;
+    }
+
+    const driver = resolveCommitteeDriver();
+    await enqueueCommitteeSeatSync(committeeId, async () => {
+        const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
+        if (syncRes.errors.length > 0) {
+            LogError(`[Committees] Seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
+        }
+    });
+}
+
+async function handleTermSave(event: BaseEntityEvent): Promise<void> {
+    const term = event.baseEntity as mjBizAppsCommitteesTermEntity;
+    const contextUser = term.ContextCurrentUser;
+    const committeeId = term.ParentID;
+    if (!contextUser || !committeeId || !GUID_PATTERN.test(committeeId)) {
+        return;
+    }
+
+    const md = resolveMetadataProvider(term);
+    const driver = resolveCommitteeDriver();
+    await enqueueCommitteeSeatSync(committeeId, async () => {
+        const syncRes = await driver.SyncCommitteeSeats(committeeId, contextUser, md);
+        if (syncRes.errors.length > 0) {
+            LogError(`[Committees] Term-save seat sync reported errors for committee ${committeeId}: ${syncRes.errors.join('; ')}`);
+        }
+    });
+}
+
+function resolveCommitteeDriver(): CommitteeSpaceServerDriver {
+    const created = MJGlobal.Instance.ClassFactory.CreateInstance<CommitteeSpaceServerDriver>(
+        BaseSpaceTypeServerDriver,
+        'committee'
+    );
+    return created ?? new CommitteeSpaceServerDriver();
+}
+
+// ---------------------------------------------------------------------------
+// Voting Election Tally Hook (MJ_BizApps_Voting: Elections -> MotionService)
+// ---------------------------------------------------------------------------
+
+async function handleVotingElectionSave(event: BaseEntityEvent): Promise<void> {
+    const election = event.baseEntity as mjBizAppsVotingElectionEntity;
+    if (
+        election.Status !== 'Closed' &&
+        election.Status !== 'Tallied' &&
+        election.Status !== 'Certified'
+    ) {
+        return;
+    }
+    const contextUser = election.ContextCurrentUser;
+    if (!contextUser || !GUID_PATTERN.test(election.ID)) {
+        return;
+    }
+
+    const md = resolveMetadataProvider(election);
+    const rv = RunView.FromMetadataProvider(md);
+    const motionRes = await rv.RunView<MotionSyncRow>(
+        {
+            EntityName: 'Committees: Motions',
+            ExtraFilter: `VotingElectionID = '${election.ID}'`,
+            Fields: ['ID'],
+            MaxRows: 20,
+            ResultType: 'simple',
+        },
+        contextUser
+    );
+    if (!motionRes.Success || !motionRes.Results || motionRes.Results.length === 0) {
+        return;
+    }
+
+    const motionService = new MotionService();
+    for (const row of motionRes.Results) {
+        if (!GUID_PATTERN.test(row.ID)) continue;
+        const sync = await motionService.SyncMotionResultsFromVoting(row.ID, contextUser, md);
+        if (!sync.Success) {
+            LogError(`[Committees] Voting tally sync failed for motion ${row.ID}: ${sync.ErrorMessage ?? 'unknown error'}`);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Comment Notifications
 // ---------------------------------------------------------------------------
 
-/**
- * When a NEW comment is created, notify:
- * 1. The author of the parent comment (if this is a reply)
- * 2. Any @mentioned people (via MentionedPersonIDs JSON array)
- *
- * Skips notifying the comment author themselves.
- */
 async function handleCommentSave(event: BaseEntityEvent): Promise<void> {
     if (event.saveSubType !== 'create') {
         return;
     }
 
-    const comment = event.baseEntity! as mjBizAppsCommitteesCommentEntity;
+    const comment = event.baseEntity as mjBizAppsCommitteesCommentEntity;
     const contextUser = comment.ContextCurrentUser;
     if (!contextUser) {
         return;
@@ -167,26 +339,28 @@ async function handleCommentSave(event: BaseEntityEvent): Promise<void> {
     const committeeName = comment.Committee ?? '';
     const preview = commentText.length > 80 ? commentText.substring(0, 80) + '...' : commentText;
 
-    const userIDsToNotify = new Set<string>();
+    const personIDsToResolve = new Set<string>();
 
-    // 1. Notify parent comment author on replies
     const parentCommentID = comment.ParentCommentID;
-    if (parentCommentID) {
+    if (parentCommentID && GUID_PATTERN.test(parentCommentID)) {
         const parentAuthorPersonID = await getCommentAuthorPersonID(parentCommentID, contextUser);
         if (parentAuthorPersonID && !UUIDsEqual(parentAuthorPersonID, authorPersonID)) {
-            const userID = await getPersonLinkedUserID(parentAuthorPersonID, contextUser);
-            if (userID) userIDsToNotify.add(userID);
+            personIDsToResolve.add(parentAuthorPersonID);
         }
     }
 
-    // 2. Notify @mentioned people (one batched lookup — RunView is expensive)
     const mentionedJSON = comment.MentionedPersonIDs;
     if (mentionedJSON) {
-        const mentionedIDs = parseMentionedPersonIDs(mentionedJSON).filter(id => !UUIDsEqual(id, authorPersonID));
-        for (const userID of await getLinkedUserIDsForPeople(mentionedIDs, contextUser)) {
-            userIDsToNotify.add(userID);
+        for (const id of parseMentionedPersonIDs(mentionedJSON)) {
+            if (!UUIDsEqual(id, authorPersonID)) {
+                personIDsToResolve.add(id);
+            }
         }
     }
+
+    const userIDsToNotify = new Set<string>(
+        await getLinkedUserIDsForPeople([...personIDsToResolve], contextUser)
+    );
 
     if (userIDsToNotify.size === 0) {
         return;
@@ -200,9 +374,6 @@ async function handleCommentSave(event: BaseEntityEvent): Promise<void> {
     LogStatus(`[Committees] Sent comment notification to ${userIDsToNotify.size} user(s)`);
 }
 
-/**
- * Gets the PersonID of the author of a given comment.
- */
 async function getCommentAuthorPersonID(commentID: string, contextUser: UserInfo): Promise<string | null> {
     const rv = new RunView();
     const result = await rv.RunView<{ PersonID: string }>({
@@ -219,16 +390,10 @@ async function getCommentAuthorPersonID(commentID: string, contextUser: UserInfo
     return result.Results[0].PersonID;
 }
 
-/**
- * Safely parses the MentionedPersonIDs JSON array.
- */
-const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function parseMentionedPersonIDs(json: string): string[] {
     try {
         const parsed: unknown = JSON.parse(json);
         if (Array.isArray(parsed)) {
-            // Client-authored payload: only well-formed GUIDs may reach a SQL filter.
             return parsed.filter((id): id is string => typeof id === 'string' && GUID_PATTERN.test(id));
         }
     } catch {
@@ -242,30 +407,58 @@ function parseMentionedPersonIDs(json: string): string[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the MJ UserIDs for all active members of a committee.
- * Two-step: get PersonIDs from Memberships, then resolve their users through BizApps Common.
+ * Returns MJ UserIDs for all active members in open Terms of a committee.
+ * Three-step RLS-safe resolution (Terms -> Memberships -> users through BizApps Common's resolver).
  */
 async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserInfo): Promise<string[]> {
+    if (!GUID_PATTERN.test(committeeID)) return [];
     const rv = new RunView();
 
-    // Step 1: Get all active member PersonIDs
-    const memberships = await rv.RunView<{ PersonID: string }>({
-        EntityName: 'Committees: Memberships',
-        ExtraFilter: `CommitteeID='${committeeID}' AND Status='Active'`,
-        Fields: ['ID', 'PersonID'],
+    const termsRes = await rv.RunView<{ ID: string }>({
+        EntityName: 'Committees: Terms',
+        ExtraFilter: `ParentID = '${committeeID}' AND ClosedAt IS NULL`,
+        Fields: ['ID'],
+        MaxRows: MAX_ROWS,
         ResultType: 'simple',
     }, contextUser);
-
-    if (!memberships.Success || memberships.Results.length === 0) {
-        if (!memberships.Success) {
-            LogError(`[Committees] Failed to load memberships for committee ${committeeID}: ${memberships.ErrorMessage}`);
-        }
+    if (!termsRes.Success) {
+        LogError(`[Committees] Failed to load open terms for committee ${committeeID}: ${termsRes.ErrorMessage}`);
         return [];
     }
 
-    const personIDs = memberships.Results.map(m => m.PersonID);
+    const termIDs = extractValidGuids((termsRes.Results ?? []).map(t => t.ID));
+    if (termIDs.length === 0) {
+        return [];
+    }
 
-    // Step 2: Resolve PersonIDs → users (BizApps Common: the user's own People link, else LinkedUserID)
+    const termChunks = chunkArray(termIDs);
+    const membershipResults = await rv.RunViews(
+        termChunks.map(chunk => ({
+            EntityName: 'Committees: Memberships',
+            ExtraFilter: `TermID IN (${chunk.map(id => `'${id}'`).join(',')}) AND Status = 'Active'`,
+            Fields: ['PersonID'],
+            MaxRows: MAX_ROWS,
+            ResultType: 'simple' as const,
+        })),
+        contextUser
+    );
+
+    const rawPersonIDs: string[] = [];
+    for (const mRes of membershipResults) {
+        if (!mRes.Success) {
+            LogError(`[Committees] Failed to load memberships for committee ${committeeID}: ${mRes.ErrorMessage}`);
+            continue;
+        }
+        for (const row of (mRes.Results ?? []) as Array<{ PersonID: string }>) {
+            rawPersonIDs.push(row.PersonID);
+        }
+    }
+
+    const personIDs = extractValidGuids(rawPersonIDs);
+    if (personIDs.length === 0) {
+        return [];
+    }
+
     return getLinkedUserIDsForPeople(personIDs, contextUser);
 }
 
@@ -275,27 +468,17 @@ async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserI
  * deprecated LinkedUserID. A failed lookup is logged and yields no users.
  */
 async function getLinkedUserIDsForPeople(personIDs: string[], contextUser: UserInfo): Promise<string[]> {
-    if (personIDs.length === 0) return [];
+    const validIDs = extractValidGuids(personIDs);
+    if (validIDs.length === 0) return [];
     try {
-        const users = await ResolveUserIDsForPeople(personIDs, Metadata.Provider, contextUser);
-        return [...new Set(users.values())];
+        const users = await ResolveUserIDsForPeople(validIDs, Metadata.Provider, contextUser);
+        return extractValidGuids([...users.values()]);
     } catch (error) {
         LogError(`[Committees] Failed to resolve users for people: ${error instanceof Error ? error.message : String(error)}`);
         return [];
     }
 }
 
-/**
- * Resolves a PersonID to their MJ UserID (if any), by the same rule as {@link getLinkedUserIDsForPeople}.
- */
-async function getPersonLinkedUserID(personID: string, contextUser: UserInfo): Promise<string | null> {
-    const [userID] = await getLinkedUserIDsForPeople([personID], contextUser);
-    return userID ?? null;
-}
-
-/**
- * Creates an in-app notification for each UserID in the list.
- */
 async function createNotificationsForUsers(
     userIDs: string[],
     title: string,
@@ -323,9 +506,6 @@ async function createNotificationsForUsers(
     await Promise.all(saves);
 }
 
-/**
- * Formats a Date to a readable string like "Mar 12, 2026 at 2:00 PM"
- */
 function formatDate(date: Date): string {
     if (!(date instanceof Date) || isNaN(date.getTime())) {
         return 'TBD';

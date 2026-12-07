@@ -8,7 +8,7 @@
  */
 import { BaseRemotableOperation, DatabaseProviderBase, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
-import type { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
+import type { CommitteeEntityCustom } from '@mj-biz-apps/committees-entities';
 import {
     CommitteeOperationRules,
     CommitteesOperation,
@@ -114,8 +114,8 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
         request: CommitteeRequest,
         provider: IMetadataProvider,
         system: UserInfo,
-    ): Promise<mjBizAppsCommitteesCommitteeEntity> {
-        const committee = await CommitteeOperationSupport.NewRecord<mjBizAppsCommitteesCommitteeEntity>(provider, COMMITTEES_ENTITY, system);
+    ): Promise<CommitteeEntityCustom> {
+        const committee = await CommitteeOperationSupport.NewRecord<CommitteeEntityCustom>(provider, COMMITTEES_ENTITY, system);
         committee.Name = request.Name;
         committee.TypeID = request.TypeID;
         committee.OrganizationID = request.OrganizationID;

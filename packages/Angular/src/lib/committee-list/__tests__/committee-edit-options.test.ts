@@ -111,7 +111,7 @@ describe('CommitteeEditOptions', () => {
                 TypeID: STANDING,
                 Description: '   ',
                 MissionStatement: ' Keep standards current. ',
-                ParentCommitteeID: null,
+                ParentID: null,
                 IsPublic: false,
             });
             expect(input).toEqual({
@@ -131,7 +131,7 @@ describe('CommitteeEditOptions', () => {
                 TypeID: null,
                 Description: null,
                 MissionStatement: null,
-                ParentCommitteeID: AD_HOC,
+                ParentID: AD_HOC,
                 IsPublic: true,
             });
             expect(input.Name).toBe('');

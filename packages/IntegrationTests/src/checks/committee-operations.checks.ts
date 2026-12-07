@@ -106,7 +106,7 @@ async function setup(ctx: IntegrationCheckContext): Promise<void> {
 async function teardown(ctx: IntegrationCheckContext): Promise<void> {
     if (fixture == null) return;
     for (const committeeID of fixture.Created) {
-        const terms = await FindRows<IDRow>(ctx, E_TERM, `CommitteeID = '${committeeID}'`, ['ID']);
+        const terms = await FindRows<IDRow>(ctx, E_TERM, `ParentID = '${committeeID}'`, ['ID']);
         for (const term of terms) {
             for (const membership of await FindRows<IDRow>(ctx, E_MEMBERSHIP, `TermID = '${term.ID}'`, ['ID'])) {
                 await DeleteRow(ctx, E_MEMBERSHIP, membership.ID);
@@ -199,7 +199,9 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const r = await new SetCommitteeMemberServerOperation().Execute({ CommitteeID: f.CommitteeID, PersonID: f.PersonID, Active: true }, { provider: provider(ctx), user: f.Staff });
             Assert(r.Success && r.Output != null, `add: ${r.ResultCode} ${r.ErrorMessage ?? ''}`);
             Assert(r.Output!.TermCreated && r.Output!.MembershipCreated, `output: ${JSON.stringify(r.Output)}`);
-            const [term] = await FindRows<{ Name: string; Status: string; StartDate: Date; EndDate: Date | null }>(ctx, E_TERM, `ID = '${r.Output!.TermID}'`, ['Name', 'Status', 'StartDate', 'EndDate']);
+            // A term is a Collaboration Space: its dates are StartedAt / PlannedCloseAt on the view.
+            const [termRow] = await FindRows<{ Name: string; Status: string; StartedAt: Date; PlannedCloseAt: Date | null }>(ctx, E_TERM, `ID = '${r.Output!.TermID}'`, ['Name', 'Status', 'StartedAt', 'PlannedCloseAt']);
+            const term = { Name: termRow.Name, Status: termRow.Status, StartDate: termRow.StartedAt, EndDate: termRow.PlannedCloseAt };
             const start = UtcToday();
             const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + f.TypeTermMonths, start.getUTCDate() - 1));
             const expectedName = start.getUTCFullYear() === end.getUTCFullYear() ? `${start.getUTCFullYear()}` : `${start.getUTCFullYear()}-${end.getUTCFullYear()}`;
@@ -217,7 +219,7 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const f = F();
             const r = await new SetCommitteeMemberServerOperation().Execute({ CommitteeID: f.CommitteeID, PersonID: f.PersonID, Active: true }, { provider: provider(ctx), user: f.Staff });
             Assert(r.Success && r.Output != null && !r.Output.TermCreated && !r.Output.MembershipCreated, `second add: ${JSON.stringify(r)}`);
-            const terms = await FindRows<IDRow>(ctx, E_TERM, `CommitteeID = '${f.CommitteeID}'`, ['ID']);
+            const terms = await FindRows<IDRow>(ctx, E_TERM, `ParentID = '${f.CommitteeID}'`, ['ID']);
             const memberships = await FindRows<IDRow>(ctx, E_MEMBERSHIP, `TermID = '${terms[0].ID}'`, ['ID']);
             Assert(terms.length === 1 && memberships.length === 1, `terms ${terms.length}, memberships ${memberships.length}`);
         },
@@ -230,7 +232,7 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const f = F();
             const r = await new SetCommitteeMemberServerOperation().Execute({ CommitteeID: f.CommitteeID, PersonID: f.PersonID, Active: false }, { provider: provider(ctx), user: f.Staff });
             Assert(r.Success && r.Output?.EndedCount === 1, `end: ${JSON.stringify(r)}`);
-            const [term] = await FindRows<IDRow>(ctx, E_TERM, `CommitteeID = '${f.CommitteeID}'`, ['ID']);
+            const [term] = await FindRows<IDRow>(ctx, E_TERM, `ParentID = '${f.CommitteeID}'`, ['ID']);
             const [membership] = await FindRows<{ Status: string; EndDate: Date | null }>(ctx, E_MEMBERSHIP, `TermID = '${term.ID}'`, ['Status', 'EndDate']);
             Assert(membership.Status === 'Ended' && membership.EndDate != null && isoDay(new Date(membership.EndDate)) === isoDay(UtcToday()), `membership: ${JSON.stringify(membership)}`);
         },

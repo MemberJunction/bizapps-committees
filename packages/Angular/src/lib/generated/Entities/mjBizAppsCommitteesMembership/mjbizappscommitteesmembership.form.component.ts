@@ -18,9 +18,7 @@ export class mjBizAppsCommitteesMembershipFormComponent extends BaseFormComponen
         this.initSections([
             { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
             { sectionKey: 'committeesMotionsSecondedByMembershipID', sectionName: 'Motions (Seconded By Membership ID)', isExpanded: false },
-            { sectionKey: 'committeesMotionsMovedByMembershipID', sectionName: 'Motions (Moved By Membership ID)', isExpanded: false },
-            { sectionKey: 'committeesVotes', sectionName: 'Votes', isExpanded: false },
-            { sectionKey: 'committeesBallots', sectionName: 'Ballots', isExpanded: false }
+            { sectionKey: 'committeesMotionsMovedByMembershipID', sectionName: 'Motions (Moved By Membership ID)', isExpanded: false }
         ]);
     }
 }

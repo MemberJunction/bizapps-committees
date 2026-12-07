@@ -18,7 +18,8 @@ export interface CommitteeCreateFields {
     TypeID: string | null;
     Description: string | null;
     MissionStatement: string | null;
-    ParentCommitteeID: string | null;
+    /** The parent committee (a committee is a Collaboration Space, so its parent is `ParentID`). */
+    ParentID: string | null;
     IsPublic: boolean;
 }
 
@@ -122,7 +123,7 @@ export class CommitteeEditOptions {
             TypeID: fields.TypeID ?? '',
             Description: CommitteeEditOptions.textOrNull(fields.Description),
             MissionStatement: CommitteeEditOptions.textOrNull(fields.MissionStatement),
-            ParentCommitteeID: fields.ParentCommitteeID ?? null,
+            ParentCommitteeID: fields.ParentID ?? null,
             IsPublic: fields.IsPublic,
         };
     }

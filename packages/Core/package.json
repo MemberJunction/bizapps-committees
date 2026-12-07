@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-core",
   "type": "module",
-  "version": "1.5.0",
+  "version": "6.3.0-edge.1",
   "description": "Core business logic services for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -28,17 +28,28 @@
   "author": "MemberJunction.com",
   "license": "BUSL-1.1",
   "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.1",
+    "@memberjunction/core-entities": "6.3.0-edge.1",
+    "@memberjunction/global": "6.3.0-edge.1",
+    "@mj-biz-apps/collaboration-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "6.3.0-edge.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3",
     "vitest": "1.6.1"
   },
   "peerDependencies": {
     "@memberjunction/core": "^6.3.0-edge.1",
+    "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
-    "@mj-biz-apps/common-entities": "^5.66.0"
+    "@mj-biz-apps/collaboration-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/common-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/tasks-entities": "^6.3.0-edge.1",
+    "@mj-biz-apps/voting-entities": "^6.3.0-edge.1"
   },
   "dependencies": {
-    "@mj-biz-apps/committees-entities": "1.5.0"
+    "@mj-biz-apps/committees-entities": "6.3.0-edge.1"
   },
   "repository": {
     "type": "git",

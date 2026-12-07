@@ -1,7 +1,5 @@
 /**
- * committees-world — commit COM-WORLD and prove it is a living governance book.
- *
- * COMMITS. Re-run updates dates so the Command Center and Member Home stay current.
+ * committees-world — commit COM-WORLD and prove it is a living C4 governance book.
  */
 import {
     Assert,
@@ -10,13 +8,14 @@ import {
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
 import {
-    E_BALLOT,
     E_COMMITTEE,
-    E_MEETING,
+    E_MEETING_GOVERNANCE,
     E_MEMBERSHIP,
     E_MINUTE,
     E_MOTION,
+    E_TASK_MEETING,
     E_TERM,
+    E_VOTING_ELECTION,
     FindRows,
     WORLD_MARK,
 } from '../fixture.js';
@@ -69,21 +68,29 @@ export const CommitteesWorldChecks: NamedCheck[] = [
     },
     {
         Id: 'committees-world.CW3',
-        Name: 'CW3 — this week has Finance, Audit, and Membership meetings',
+        Name: 'CW3 — this week has Finance, Audit, and Membership Tasks meetings with MeetingGovernance',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await LoadWorld(ctx);
-            const meetings = await FindRows<{ Name: string; Status: string; StartDateTime: Date }>(
+            const meetings = await FindRows<{ Name: string; Status: string; StartsAt: Date }>(
                 ctx,
-                E_MEETING,
+                E_TASK_MEETING,
                 `ID IN ('${world.Meetings.financeThu}', '${world.Meetings.auditThu}', '${world.Meetings.membershipWed}')`,
-                ['Name', 'Status', 'StartDateTime'],
+                ['Name', 'Status', 'StartsAt'],
             );
-            Assert(meetings.length === 3, `this-week meetings: ${meetings.length}`);
+            Assert(meetings.length === 3, `this-week Tasks meetings: ${meetings.length}`);
             Assert(
                 meetings.every((m) => m.Status === 'Scheduled'),
                 'this-week meetings should still be Scheduled',
             );
+
+            const govs = await FindRows<{ ID: string; QuorumRequired: number | null; PredictedQuorumRiskBand: string | null }>(
+                ctx,
+                E_MEETING_GOVERNANCE,
+                `MeetingID IN ('${world.Meetings.financeThu}', '${world.Meetings.auditThu}', '${world.Meetings.membershipWed}')`,
+                ['ID', 'QuorumRequired', 'PredictedQuorumRiskBand'],
+            );
+            Assert(govs.length === 3, `expected 3 MeetingGovernance rows for this week's meetings, got ${govs.length}`);
         },
     },
     {
@@ -104,17 +111,24 @@ export const CommitteesWorldChecks: NamedCheck[] = [
     },
     {
         Id: 'committees-world.CW5',
-        Name: 'CW5 — Governance has an Open ballot (the vote Member Home should surface)',
+        Name: 'CW5 — Governance has an Open BizApps Voting election linked from its pending motion',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await LoadWorld(ctx);
-            const rows = await FindRows<{ Status: string; CommitteeID: string }>(
+            const motions = await FindRows<{ ID: string; VotingElectionID: string | null }>(
                 ctx,
-                E_BALLOT,
-                `CommitteeID = '${world.Committees.governance}' AND Status = 'Open'`,
-                ['Status', 'CommitteeID'],
+                E_MOTION,
+                `ID = '${world.Motions.governanceOpen}'`,
+                ['ID', 'VotingElectionID'],
             );
-            Assert(rows.length >= 1, 'Governance should have an open ballot');
+            Assert(motions.length === 1 && !!motions[0].VotingElectionID, 'Governance open motion must link to VotingElectionID');
+            const elections = await FindRows<{ ID: string; Status: string; SecrecyMode: string }>(
+                ctx,
+                E_VOTING_ELECTION,
+                `ID = '${motions[0].VotingElectionID}'`,
+                ['ID', 'Status', 'SecrecyMode'],
+            );
+            Assert(elections.length === 1 && elections[0].Status === 'Open', `Expected Open Governance election, got ${elections[0]?.Status}`);
         },
     },
     {
@@ -132,16 +146,16 @@ export const CommitteesWorldChecks: NamedCheck[] = [
             );
             const termIDs = [...new Set(seats.map((s) => s.TermID))];
             Assert(termIDs.length >= 1, 'Elena has no active seats');
-            const terms = await FindRows<{ CommitteeID: string }>(
+            const terms = await FindRows<{ ParentID: string | null }>(
                 ctx,
                 E_TERM,
                 `ID IN (${termIDs.map((id) => `'${id}'`).join(',')})`,
-                ['ID', 'CommitteeID'],
+                ['ID', 'ParentID'],
             );
-            const committeeIDs = new Set(terms.map((t) => t.CommitteeID));
+            const committeeIDs = new Set(terms.map((t) => t.ParentID).filter((id): id is string => Boolean(id)));
             Assert(
                 committeeIDs.size >= 4,
-                `Elena is on ${committeeIDs.size} committees; expected ≥4 (board + standing)`,
+                `Elena is on ${committeeIDs.size} committees; expected >=4 (board + standing)`,
             );
         },
     },
@@ -183,12 +197,18 @@ export const CommitteesWorldChecks: NamedCheck[] = [
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await LoadWorld(ctx);
             const committee = await FindRows<{ Status: string; Name: string }>(
-                ctx, E_COMMITTEE, `ID = '${world.Committees.pandemic}'`, ['ID', 'Status', 'Name'],
+                ctx,
+                E_COMMITTEE,
+                `ID = '${world.Committees.pandemic}'`,
+                ['ID', 'Status', 'Name'],
             );
             Assert(committee[0]?.Status === 'Dissolved', `pandemic status ${committee[0]?.Status}`);
             for (const key of ['pandemic2020', 'pandemic2021'] as const) {
                 const seats = await FindRows<{ Status: string }>(
-                    ctx, E_MEMBERSHIP, `TermID = '${world.Terms[key]}'`, ['ID', 'Status'],
+                    ctx,
+                    E_MEMBERSHIP,
+                    `TermID = '${world.Terms[key]}'`,
+                    ['ID', 'Status'],
                 );
                 Assert(seats.length >= 5, `${key} too small`);
                 Assert(seats.every((s) => s.Status === 'Ended'), `${key} seats should be Ended`);
@@ -203,10 +223,16 @@ export const CommitteesWorldChecks: NamedCheck[] = [
             const world = await LoadWorld(ctx);
             Assert(!!world.Committees.abstracts && !!world.People.ruth && !!world.People.mina, 'abstracts world missing');
             const live = await FindRows<{ PersonID: string; Status: string }>(
-                ctx, E_MEMBERSHIP, `TermID = '${world.Terms.abstracts}' AND Status = 'Active'`, ['ID', 'PersonID', 'Status'],
+                ctx,
+                E_MEMBERSHIP,
+                `TermID = '${world.Terms.abstracts}' AND Status = 'Active'`,
+                ['ID', 'PersonID', 'Status'],
             );
             const prior = await FindRows<{ PersonID: string }>(
-                ctx, E_MEMBERSHIP, `TermID = '${world.Terms.abstractsPrev}'`, ['ID', 'PersonID'],
+                ctx,
+                E_MEMBERSHIP,
+                `TermID = '${world.Terms.abstractsPrev}'`,
+                ['ID', 'PersonID'],
             );
             Assert(live.length >= 6, `live abstract reviewers: ${live.length}`);
             Assert(prior.length >= 4, `prior abstract reviewers: ${prior.length}`);
@@ -217,12 +243,13 @@ export const CommitteesWorldChecks: NamedCheck[] = [
     },
     {
         Id: 'committees-world.CW10',
-        Name: 'CW10 — meetings vary: postponed, cancelled, in-person, in-progress',
+        Name: 'CW10 — Tasks meetings vary: postponed, cancelled, in-person, in-progress',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const world = await LoadWorld(ctx);
             const rows = await FindRows<{ Status: string; LocationType: string }>(
-                ctx, E_MEETING,
+                ctx,
+                E_TASK_MEETING,
                 `ID IN ('${world.Meetings.programPostponed}', '${world.Meetings.pubsCancelled}', '${world.Meetings.boardPast}', '${world.Meetings.financeLive}')`,
                 ['ID', 'Status', 'LocationType'],
             );
@@ -234,17 +261,18 @@ export const CommitteesWorldChecks: NamedCheck[] = [
     },
     {
         Id: 'committees-world.CW11',
-        Name: 'CW11 — voting varies: open, passed split, unanimous, failed two-thirds, tabled, withdrawn',
+        Name: 'CW11 — motions vary: open election, passed split, unanimous, failed two-thirds, tabled, withdrawn',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             await LoadWorld(ctx);
             const motions = await FindRows<{ Name: string; Result: string }>(
-                ctx, E_MOTION,
+                ctx,
+                E_MOTION,
                 `Name IN ('Adopt revised conflict-of-interest policy','Approve FY27 budget amendment','Adopt double-blind scoring rubric','Engage a second external auditor this cycle','Retire the print newsletter','Move the 2027 conference to a hybrid venue')`,
                 ['ID', 'Name', 'Result'],
             );
             const byName = Object.fromEntries(motions.map((m) => [m.Name, m.Result]));
-            Assert(byName['Adopt revised conflict-of-interest policy'] === 'Pending', 'governance ballot still pending');
+            Assert(byName['Adopt revised conflict-of-interest policy'] === 'Pending', 'governance motion still pending');
             Assert(byName['Approve FY27 budget amendment'] === 'Passed', 'finance amendment should have passed');
             Assert(byName['Adopt double-blind scoring rubric'] === 'Passed', 'abstract rubric should have passed');
             Assert(byName['Engage a second external auditor this cycle'] === 'Failed', 'audit second-auditor should have failed');

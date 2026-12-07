@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
     logError: vi.fn(),
     applications: [] as Array<{ ID: string; Name: string }>,
     applicationRoles: [] as Array<{ ApplicationID: string; RoleID: string; CanAdmin: boolean }>,
+    userInfoConfig: vi.fn(async (): Promise<void> => undefined),
+    lookupConfig: vi.fn(async (): Promise<void> => undefined),
+    officerRoleIDs: new Set<string>(),
     /** Rows each entity's read returns. */
     rows: {} as Record<string, object[]>,
     reads: [] as TestViewParams[],
@@ -48,7 +51,7 @@ vi.mock('@memberjunction/core', () => ({
 vi.mock('@memberjunction/core-entities', () => ({
     UserInfoEngine: {
         Instance: {
-            Config: async () => undefined,
+            Config: state.userInfoConfig,
             get ApplicationRoles() {
                 return state.applicationRoles;
             },
@@ -61,7 +64,12 @@ vi.mock('@mj-biz-apps/common-entities', () => ({
 }));
 
 vi.mock('@mj-biz-apps/committees-core/lookup', () => ({
-    CommitteesLookupEngine: { Instance: { Config: async () => undefined, Roles: [] } },
+    CommitteesLookupEngine: {
+        Instance: {
+            Config: state.lookupConfig,
+            IsOfficerRole: (roleID: string): boolean => state.officerRoleIDs.has(roleID),
+        },
+    },
 }));
 
 import { CommitteePermissionHelper } from '../committee-permission-helper';
@@ -178,5 +186,52 @@ describe('CommitteePermissionHelper staff and organization-manager rules', () =>
         const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
         expect(p.CanManageMembers).toBe(false);
         expect(state.reads.some((r) => r.EntityName === 'MJ_BizApps_Common: Relationships')).toBe(false);
+    });
+});
+
+describe('CommitteePermissionHelper session caching and lookup engine', () => {
+    beforeEach(() => {
+        CommitteePermissionHelper.ClearCache();
+        state.resolve.mockReset();
+        state.resolve.mockResolvedValue(PERSON_ID);
+        state.userInfoConfig.mockClear();
+        state.lookupConfig.mockClear();
+        state.officerRoleIDs = new Set<string>();
+        state.applications = [{ ID: STAFF_APP_ID, Name: 'Committee Management' }];
+        state.applicationRoles = [];
+        state.rows = {};
+        state.reads = [];
+    });
+
+    it('deduplicates concurrent IsStaffUser calls and invalidates on user switch', async () => {
+        signIn([{ RoleID: 'F2000000-0000-4000-8000-000000000002', Role: 'Committees Staff' }]);
+        const [first, second] = await Promise.all([
+            CommitteePermissionHelper.IsStaffUser(),
+            CommitteePermissionHelper.IsStaffUser(),
+        ]);
+        expect(first).toBe(true);
+        expect(second).toBe(true);
+        expect(state.userInfoConfig).toHaveBeenCalledTimes(1);
+
+        // Switching user (impersonation) must invalidate the cached staff flag
+        state.currentUser = { ID: 'D1000000-0000-4000-8000-000000000009', LinkedEntityID: null, LinkedEntityRecordID: null, UserRoles: [{ RoleID: UI_ROLE_ID, Role: 'UI' }] };
+        expect(await CommitteePermissionHelper.IsStaffUser()).toBe(false);
+        expect(state.userInfoConfig).toHaveBeenCalledTimes(2);
+    });
+
+    it('uses CommitteesLookupEngine.IsOfficerRole and Terms.ParentID instead of issuing a Roles RunView', async () => {
+        signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }]);
+        state.officerRoleIDs = new Set(['role-chair']);
+        state.rows = {
+            'Committees: Memberships': [{ RoleID: 'role-chair', TermID: 'term-1' }],
+            'Committees: Terms': [{ ID: 'term-1', ParentID: 'comm-1' }],
+        };
+        const memberships = await CommitteePermissionHelper.GetCurrentUserMemberships();
+        expect(memberships).toEqual([
+            { RoleID: 'role-chair', TermID: 'term-1', CommitteeID: 'comm-1', IsOfficer: true },
+        ]);
+        expect(state.lookupConfig).toHaveBeenCalledTimes(1);
+        // Memberships and Terms only (the Person comes from BizApps Common's resolver; zero Roles RunView)
+        expect(state.reads.map((r) => r.EntityName)).toEqual(['Committees: Memberships', 'Committees: Terms']);
     });
 });

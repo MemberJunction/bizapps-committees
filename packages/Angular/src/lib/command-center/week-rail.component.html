@@ -1,9 +1,9 @@
-<section class="card" aria-labelledby="wk-title">
-    <div class="card-h">
+<mj-card class="rail-card" Level="elevated" Elevation="sm" Padding="none" Gap="none" aria-labelledby="wk-title">
+    <div mjCardHeader class="card-h">
         <i class="fa-regular fa-calendar"></i>
         <h2 id="wk-title">This week</h2>
     </div>
-    <div class="card-b rail-body">
+    <div mjCardBody class="card-b rail-body">
         @if (Meetings.length === 0) {
             <div class="empty rail-empty">
                 <b>No meetings this week</b>
@@ -12,12 +12,16 @@
         }
         @for (meeting of Meetings; track meeting.MeetingID) {
             @let forecast = ForecastBadge(meeting);
-            <button type="button" class="upc clickable" (click)="MeetingSelected.emit(meeting.MeetingID)">
-                <div class="date">
+            <mj-row
+                class="upc-row"
+                Density="md"
+                [Interactive]="true"
+                (AfterSelect)="MeetingSelected.emit(meeting.MeetingID)">
+                <div mjRowLeading class="date">
                     <b>{{ meeting.StartDateTime | date:'d' }}</b>
                     <small>{{ meeting.StartDateTime | date:'MMM' }}</small>
                 </div>
-                <div class="m">
+                <div mjRowContent class="m">
                     <b>{{ meeting.Name }}</b>
                     <div class="row">
                         <span>
@@ -25,10 +29,10 @@
                             {{ meeting.StartDateTime | date:'h:mm a' }}@if (meeting.EndDateTime) {&ndash;{{ meeting.EndDateTime | date:'h:mm a' }}}
                         </span>
                         <span><i [class]="PlatformIcon(meeting)"></i> {{ PlatformLabel(meeting) }}</span>
-                        <span [class]="'badge ' + forecast.Tone">{{ forecast.Label }}</span>
+                        <mj-badge [Tone]="forecast.Tone" Variant="subtle" Size="xs" Pill>{{ forecast.Label }}</mj-badge>
                     </div>
                 </div>
-            </button>
+            </mj-row>
         }
     </div>
-</section>
+</mj-card>

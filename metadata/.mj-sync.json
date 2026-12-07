@@ -14,12 +14,13 @@
     "filterType": "exclude"
   },
   "directoryOrder": [
-    "credential-types",
     "committee-types",
     "roles",
     "security-roles",
     "artifact-types",
     "file-storage-providers",
+    "space-types",
+    "meeting-agenda-item-types",
     "prompts",
     "agents",
     "entities",
@@ -27,10 +28,8 @@
     "entity-relationships",
     "row-level-security-filters",
     "entity-permissions",
-    "record-processes",
-    "ml-training-pipelines",
-    "ml-models",
-    "ml-model-scoring-bindings"
+    "chief-of-staff-skills",
+    "components"
   ],
   "emitSyncNotes": false
 }

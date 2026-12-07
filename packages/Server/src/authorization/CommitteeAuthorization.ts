@@ -1,6 +1,8 @@
-import { RunView, LogError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { Metadata, RunView, LogError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 import { GetReadWriteProvider, type AppContext } from '@memberjunction/server';
+import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
+import { COMMITTEES_ENTITY_ID } from '@mj-biz-apps/committees-core-entities-server';
 import { CommitteeOrganizationAccess } from '@mj-biz-apps/committees-core-entities-server/access';
 
 /** Read-only shape for a single-column ID lookup. */
@@ -10,7 +12,18 @@ interface IdRow {
 
 /** Read-only shape for a CommitteeID lookup on an owning record. */
 interface CommitteeIdRow {
-    CommitteeID: string;
+    CommitteeID: string | null;
+}
+
+/** Read-only shape for a Motion Committee/Meeting lookup. */
+interface MotionCommitteeRow {
+    CommitteeID: string | null;
+    MeetingID: string | null;
+}
+
+/** Read-only shape for a Tasks Meeting Link record reference. */
+interface MeetingLinkRow {
+    RecordID: string;
 }
 
 /** Read-only shape for an active-membership role lookup. */
@@ -18,33 +31,27 @@ interface MembershipRoleRow {
     RoleID: string;
 }
 
-/** Read-only shape for a committee role's officer flag. */
-interface RoleOfficerRow {
-    ID: string;
-    IsOfficer: boolean;
-}
-
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IN_CHUNK_SIZE = 400;
 
 /**
- * Committee-scoped authorization for privileged GraphQL mutations.
+ * Committee-scoped authorization for privileged GraphQL mutations and Actions.
  *
- * SECURITY (broken access control / IDOR): the privileged mutations in this
- * package previously authorized only that a session resolved to *some* user —
- * any authenticated user could act on ANY meeting / ballot / committee. Every
- * such mutation must now confirm the caller is either Committees staff (decided by
- * role, `CommitteeOrganizationAccess.IsCommitteesStaff`, never by the user's own
- * install of the Committee Management application) or an active officer of the
- * specific committee the target record belongs to. All checks FAIL CLOSED: any
- * lookup error, a missing record, or an unresolved person yields "not authorized".
+ * All checks FAIL CLOSED: any lookup error, missing record, or unresolved person
+ * yields "not authorized".
  *
- * Every read runs on the provider the resolver hands in (the request's), never the
- * process-global one.
+ * Staff are decided by role (`CommitteeOrganizationAccess.IsCommitteesStaff`), never by the
+ * user's own install of the Committee Management application (`MJ: User Applications`), which
+ * any UI user can create for themselves.
+ *
+ * Every read runs on the provider handed in (a resolver passes the request's, from
+ * {@link CommitteeAuthorization.RequestProvider}); callers without a request fall back to
+ * `Metadata.Provider`.
  *
  * The officer path mirrors the client-side CommitteePermissionHelper:
  * User -> Person (BizApps Common's ResolvePersonIDForUser: the user's own People link, else the
- * deprecated Person.LinkedUserID) -> active Membership -> Term -> Committee, with
- * the membership Role's IsOfficer flag granting officer authority.
+ * deprecated Person.LinkedUserID) -> active Membership -> Term (ParentID = Committee) -> Committee,
+ * with the membership Role's IsOfficer flag granting officer authority.
  */
 export class CommitteeAuthorization {
     private constructor() { /* static-only utility */ }
@@ -60,7 +67,7 @@ export class CommitteeAuthorization {
     }
 
     /** True if the user is Committees staff, by the access rule in force (role-based; a host may replace it). */
-    public static async IsStaffUser(contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+    public static async IsStaffUser(contextUser: UserInfo, provider: IMetadataProvider = Metadata.Provider): Promise<boolean> {
         return CommitteeOrganizationAccess.Current.IsCommitteesStaff(contextUser, provider);
     }
 
@@ -68,11 +75,14 @@ export class CommitteeAuthorization {
      * True if the user may perform officer/management-level actions on the committee:
      * staff, or an active officer of that specific committee. Fails closed.
      */
-    public static async CanActOnCommittee(committeeID: string | null, contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+    public static async CanActOnCommittee(
+        committeeID: string | null,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<boolean> {
         if (!committeeID || !UUID_RE.test(committeeID)) return false;
         try {
-            if (await this.IsStaffUser(contextUser, provider)) return true;
-            return await this.isActiveOfficer(committeeID, contextUser, provider);
+            return await this.checkCommitteeAccess(committeeID, true, contextUser, provider);
         } catch (error) {
             LogError(`[CommitteeAuthorization] CanActOnCommittee failed for committee ${committeeID}: ${errorMessage(error)}`);
             return false;
@@ -80,127 +90,162 @@ export class CommitteeAuthorization {
     }
 
     /**
-     * True if the user may look at the committee's ballots: staff, or an active member (any role) of that committee.
-     * Participation on a ballot is visible to the whole committee; the choices never are. Fails closed.
+     * True if the user may view committee records/ballots/votes: staff, or an active member
+     * (any role) of that committee. Fails closed.
      */
-    public static async CanViewCommittee(committeeID: string | null, contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+    public static async CanViewCommittee(
+        committeeID: string | null,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<boolean> {
         if (!committeeID || !UUID_RE.test(committeeID)) return false;
         try {
-            if (await this.IsStaffUser(contextUser, provider)) return true;
-            return await this.isActiveMember(committeeID, contextUser, provider);
+            return await this.checkCommitteeAccess(committeeID, false, contextUser, provider);
         } catch (error) {
             LogError(`[CommitteeAuthorization] CanViewCommittee failed for committee ${committeeID}: ${errorMessage(error)}`);
             return false;
         }
     }
 
-    /** Resolves the owning CommitteeID for a meeting, or null if not found. */
-    public static async GetMeetingCommitteeID(meetingID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<string | null> {
-        return this.lookupCommitteeID('Committees: Meetings', meetingID, contextUser, provider);
-    }
-
-    /** Resolves the owning CommitteeID for a ballot, or null if not found. */
-    public static async GetBallotCommitteeID(ballotID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<string | null> {
-        return this.lookupCommitteeID('Committees: Ballots', ballotID, contextUser, provider);
-    }
-
-    /** Single-record CommitteeID lookup by primary key; null if missing or invalid. */
-    private static async lookupCommitteeID(entityName: string, id: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<string | null> {
-        if (!UUID_RE.test(id)) return null;
+    /**
+     * Resolves the owning CommitteeID for an MJ_BizApps_Tasks: Meetings record via
+     * Committees: Meeting Governances or MJ_BizApps_Tasks: Meeting Links.
+     */
+    public static async GetMeetingCommitteeID(
+        meetingID: string,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<string | null> {
+        if (!UUID_RE.test(meetingID)) return null;
         const rv = RunView.FromMetadataProvider(provider);
-        const result = await rv.RunView<CommitteeIdRow>({
-            EntityName: entityName,
-            ExtraFilter: `ID = '${id}'`,
-            Fields: ['CommitteeID'],
-            MaxRows: 1,
-            ResultType: 'simple',
-        }, contextUser);
-        if (result.Success && result.Results && result.Results.length > 0) {
-            return result.Results[0].CommitteeID ?? null;
+        const [govRes, linkRes] = await rv.RunViews([
+            {
+                EntityName: 'Committees: Meeting Governances',
+                ExtraFilter: `MeetingID = '${meetingID}'`,
+                Fields: ['CommitteeID'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
+                ExtraFilter: `MeetingID = '${meetingID}' AND EntityID = '${COMMITTEES_ENTITY_ID}'`,
+                Fields: ['RecordID'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            },
+        ], contextUser);
+
+        if (govRes?.Success && govRes.Results && govRes.Results.length > 0) {
+            const cid = (govRes.Results as CommitteeIdRow[])[0].CommitteeID;
+            if (cid && UUID_RE.test(cid)) return cid;
+        }
+        if (linkRes?.Success && linkRes.Results && linkRes.Results.length > 0) {
+            const rid = (linkRes.Results as MeetingLinkRow[])[0].RecordID;
+            if (rid && UUID_RE.test(rid)) return rid;
         }
         return null;
     }
 
-    /** True if the user is an active officer of the committee. */
-    private static async isActiveOfficer(committeeID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
-        const personID = await this.resolvePersonID(contextUser, provider);
-        if (!personID) return false;
-
-        const termIDs = await this.committeeTermIDs(committeeID, contextUser, provider);
-        if (termIDs.length === 0) return false;
-
-        const roleIDs = await this.activeMembershipRoleIDs(personID, termIDs, contextUser, provider);
-        if (roleIDs.length === 0) return false;
-
-        return this.anyRoleIsOfficer(roleIDs, contextUser, provider);
-    }
-
-    /** True if the user holds an active membership, in any role, in one of the committee's terms. */
-    private static async isActiveMember(committeeID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
-        const personID = await this.resolvePersonID(contextUser, provider);
-        if (!personID) return false;
-        const termIDs = await this.committeeTermIDs(committeeID, contextUser, provider);
-        if (termIDs.length === 0) return false;
-        return (await this.activeMembershipRoleIDs(personID, termIDs, contextUser, provider)).length > 0;
-    }
-
     /**
-     * The Person the current user is bound to, or null: the user's own People link
-     * (`LinkedEntityID` / `LinkedEntityRecordID`) first, then the deprecated `Person.LinkedUserID`.
-     * Throws when the lookup fails, which the public checks turn into "not authorized".
+     * Resolves the owning CommitteeID for a Committees: Motions record (via Motion.CommitteeID
+     * or via its MeetingID -> GetMeetingCommitteeID).
      */
-    private static async resolvePersonID(contextUser: UserInfo, provider: IMetadataProvider): Promise<string | null> {
-        return ResolvePersonIDForUser(contextUser, provider, contextUser);
-    }
-
-    /** Returns all Term IDs that belong to the given committee. */
-    private static async committeeTermIDs(committeeID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<string[]> {
-        const rv = RunView.FromMetadataProvider(provider);
-        const result = await rv.RunView<IdRow>({
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `CommitteeID = '${committeeID}'`,
-            Fields: ['ID'],
-            ResultType: 'simple',
-        }, contextUser);
-        if (result.Success && result.Results) {
-            return result.Results.map(r => r.ID);
-        }
-        return [];
-    }
-
-    /** Returns the role IDs of the person's ACTIVE memberships within the given terms. */
-    private static async activeMembershipRoleIDs(
-        personID: string,
-        termIDs: string[],
+    public static async GetMotionCommitteeID(
+        motionID: string,
         contextUser: UserInfo,
-        provider: IMetadataProvider,
-    ): Promise<string[]> {
-        const termList = termIDs.map(id => `'${id}'`).join(',');
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<string | null> {
+        if (!UUID_RE.test(motionID)) return null;
         const rv = RunView.FromMetadataProvider(provider);
-        const result = await rv.RunView<MembershipRoleRow>({
-            EntityName: 'Committees: Memberships',
-            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' AND TermID IN (${termList})`,
-            Fields: ['RoleID'],
-            ResultType: 'simple',
-        }, contextUser);
-        if (result.Success && result.Results) {
-            return result.Results.map(r => r.RoleID).filter(id => !!id);
-        }
-        return [];
-    }
-
-    /** True if any of the given role IDs is an officer role. */
-    private static async anyRoleIsOfficer(roleIDs: string[], contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
-        const roleList = [...new Set(roleIDs)].map(id => `'${id}'`).join(',');
-        const rv = RunView.FromMetadataProvider(provider);
-        const result = await rv.RunView<RoleOfficerRow>({
-            EntityName: 'Committees: Roles',
-            ExtraFilter: `ID IN (${roleList}) AND IsOfficer = 1`,
-            Fields: ['ID', 'IsOfficer'],
+        const result = await rv.RunView<MotionCommitteeRow>({
+            EntityName: 'Committees: Motions',
+            ExtraFilter: `ID = '${motionID}'`,
+            Fields: ['CommitteeID', 'MeetingID'],
             MaxRows: 1,
             ResultType: 'simple',
         }, contextUser);
-        return result.Success === true && Array.isArray(result.Results) && result.Results.length > 0;
+        if (!result.Success || !result.Results || result.Results.length === 0) {
+            return null;
+        }
+        const row = result.Results[0];
+        if (row.CommitteeID && UUID_RE.test(row.CommitteeID)) {
+            return row.CommitteeID;
+        }
+        if (row.MeetingID && UUID_RE.test(row.MeetingID)) {
+            return this.GetMeetingCommitteeID(row.MeetingID, contextUser, provider);
+        }
+        return null;
+    }
+
+    /**
+     * Staff (by role) pass outright. Otherwise resolves the caller's Person and the committee's
+     * TermIDs (via ParentID), then checks active membership and (when required) officer role via
+     * CommitteesLookupEngine. Fails closed.
+     */
+    private static async checkCommitteeAccess(
+        committeeID: string,
+        requireOfficer: boolean,
+        contextUser: UserInfo,
+        provider: IMetadataProvider,
+    ): Promise<boolean> {
+        if (await this.IsStaffUser(contextUser, provider)) return true;
+
+        const rv = RunView.FromMetadataProvider(provider);
+        const [personID, termsRes] = await Promise.all([
+            ResolvePersonIDForUser(contextUser, provider, contextUser),
+            rv.RunView<IdRow>({
+                EntityName: 'Committees: Terms',
+                ExtraFilter: `ParentID = '${committeeID}'`,
+                Fields: ['ID'],
+                ResultType: 'simple',
+            }, contextUser),
+        ]);
+        if (!personID || !UUID_RE.test(personID)) return false;
+
+        if (!termsRes?.Success) return false;
+        const termIDs = (termsRes.Results ?? []).map(r => r.ID).filter(id => Boolean(id) && UUID_RE.test(id));
+        if (termIDs.length === 0) return false;
+
+        const roleIDs = await this.activeMembershipRoleIDs(rv, personID, termIDs, contextUser);
+        if (roleIDs.length === 0) return false;
+        if (!requireOfficer) return true;
+
+        await CommitteesLookupEngine.Instance.Config(false, contextUser, provider);
+        return roleIDs.some(roleID => CommitteesLookupEngine.Instance.IsOfficerRole(roleID));
+    }
+
+    /** Returns the role IDs of the person's ACTIVE memberships within the given terms (chunked safely). */
+    private static async activeMembershipRoleIDs(
+        rv: RunView,
+        personID: string,
+        termIDs: string[],
+        contextUser: UserInfo
+    ): Promise<string[]> {
+        const queries = [];
+        for (let i = 0; i < termIDs.length; i += IN_CHUNK_SIZE) {
+            const chunk = termIDs.slice(i, i + IN_CHUNK_SIZE);
+            const termList = chunk.map(id => `'${id}'`).join(',');
+            queries.push({
+                EntityName: 'Committees: Memberships',
+                ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' AND TermID IN (${termList})`,
+                Fields: ['RoleID'],
+                ResultType: 'simple' as const,
+            });
+        }
+
+        const results = await rv.RunViews(queries, contextUser);
+        const roleIDs: string[] = [];
+        for (const result of results) {
+            if (!result.Success) {
+                return [];
+            }
+            for (const row of (result.Results ?? []) as MembershipRoleRow[]) {
+                if (row.RoleID) {
+                    roleIDs.push(row.RoleID);
+                }
+            }
+        }
+        return roleIDs;
     }
 }
 

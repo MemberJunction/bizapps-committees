@@ -168,7 +168,7 @@ export class CommitteeOrganizationAccess {
         const [rows] = await CommitteeOperationSupport.Read<IDRow>([{
             EntityName: 'Committees: Memberships',
             ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' ` +
-                `AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.CommitteeID = '${committeeID}') ` +
+                `AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.ParentID = '${committeeID}') ` +
                 `AND RoleID IN (SELECT r.ID FROM ${rolesView} r WHERE r.IsOfficer = 1)`,
             Fields: ['ID'],
             MaxRows: 1,

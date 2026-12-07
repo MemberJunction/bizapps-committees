@@ -270,30 +270,34 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
     private resolveLinkableEntities(md: Metadata): LinkableEntities {
         return {
             committee: md.EntityByName('Committees: Committees'),
-            meeting: md.EntityByName('Committees: Meetings'),
-            agenda: md.EntityByName('Committees: Agenda Items'),
+            meeting: md.EntityByName('MJ_BizApps_Tasks: Meetings'),
+            agenda: md.EntityByName('MJ_BizApps_Tasks: Meeting Agenda Items'),
             task: md.EntityByName('MJ_BizApps_Tasks: Tasks'),
         };
     }
 
     private async loadLinkBatch(rv: RunView, entityIDs: string[]): Promise<LinkBatch> {
         const entityIDFilter = entityIDs.map(id => `'${id}'`).join(', ');
-        // Task→committee resolution comes from BizAppsTasks (all statuses — files
-        // stay visible after their task completes), concurrently with the batch.
         const tasksPromise = new CommitteeTaskService().GetTasks({ IncludeCompleted: true });
+        const committeeEntityId = new Metadata().EntityByName('Committees: Committees')?.ID ?? 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
         const [linksResult, categoriesResult, committeesResult, meetingsResult, agendasResult] = await rv.RunViews([
             { EntityName: 'MJ: File Entity Record Links', Fields: ['FileID', 'EntityID', 'RecordID'], ExtraFilter: `EntityID IN (${entityIDFilter})`, ResultType: 'simple' },
             { EntityName: 'MJ: File Categories', Fields: ['ID', 'Name'], OrderBy: 'Name ASC', ResultType: 'simple' },
             { EntityName: 'Committees: Committees', Fields: ['ID', 'Name'], ExtraFilter: '', OrderBy: 'Name ASC', ResultType: 'simple' },
-            { EntityName: 'Committees: Meetings', Fields: ['ID', 'CommitteeID'], ResultType: 'simple' },
-            { EntityName: 'Committees: Agenda Items', Fields: ['ID', 'MeetingID'], ResultType: 'simple' },
+            { EntityName: 'MJ_BizApps_Tasks: Meeting Links', Fields: ['MeetingID', 'RecordID'], ExtraFilter: `EntityID = '${committeeEntityId}'`, ResultType: 'simple' },
+            { EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items', Fields: ['ID', 'MeetingID'], ResultType: 'simple' },
         ]);
         const taskCommittees = new Map<string, string>();
         for (const t of await tasksPromise) {
             if (t.CommitteeIDs.length > 0) taskCommittees.set(t.ID, t.CommitteeIDs[0]);
         }
+        const mappedMeetingsResult = {
+            Success: meetingsResult.Success,
+            Results: (meetingsResult.Success ? (meetingsResult.Results as Array<{ MeetingID: string; RecordID: string }>) : [])
+                .map(l => ({ ID: l.MeetingID, CommitteeID: l.RecordID })),
+        };
         return {
-            linksResult, categoriesResult, committeesResult, meetingsResult, agendasResult, taskCommittees,
+            linksResult, categoriesResult, committeesResult, meetingsResult: mappedMeetingsResult, agendasResult, taskCommittees,
         } as unknown as LinkBatch;
     }
 

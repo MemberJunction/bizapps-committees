@@ -11,344 +11,48 @@ import { Arg, Ctx, Int, Query, Resolver, Field, Float, ObjectType, InputType, Mu
             PubSub, PubSubEngine, ResolverBase, RunViewByIDInput, RunViewByNameInput, RunDynamicViewInput,
             AppContext, KeyValuePairInput, DeleteOptionsInput, GraphQLTimestamp as Timestamp,
             GetReadOnlyProvider, GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
-import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core'
-
+import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core';
 import { MaxLength } from 'class-validator';
-import * as mj_core_schema_server_object_types from '@memberjunction/server'
+import { mjBizAppsCommitteesArtifactTypeEntity, mjBizAppsCommitteesArtifactEntity, mjBizAppsCommitteesCommentEntity, mjBizAppsCommitteesCommitteeEntity, mjBizAppsCommitteesMeetingGovernanceEntity, mjBizAppsCommitteesMembershipEntity, mjBizAppsCommitteesMinuteEntity, mjBizAppsCommitteesMotionEntity, mjBizAppsCommitteesRoleEntity, mjBizAppsCommitteesTermEntity, mjBizAppsCommitteesTypeEntity } from '@mj-biz-apps/committees-entities';
 
-
-import { mjBizAppsCommitteesAgendaItemEntity, mjBizAppsCommitteesArtifactTypeEntity, mjBizAppsCommitteesArtifactEntity, mjBizAppsCommitteesAttendanceEntity, mjBizAppsCommitteesBallotEntity, mjBizAppsCommitteesCommentEntity, mjBizAppsCommitteesCommitteeEntity, mjBizAppsCommitteesMeetingEntity, mjBizAppsCommitteesMembershipEntity, mjBizAppsCommitteesMinuteEntity, mjBizAppsCommitteesMotionEntity, mjBizAppsCommitteesRoleEntity, mjBizAppsCommitteesTermEntity, mjBizAppsCommitteesTypeEntity, mjBizAppsCommitteesVideoProviderEntity, mjBizAppsCommitteesVoteEntity } from '@mj-biz-apps/committees-entities';
-    
-
-//****************************************************************************
-// ENTITY CLASS for Committees: Agenda Items
-//****************************************************************************
-@ObjectType({ description: "Structured agenda items for meetings with hierarchy support" })
-export class mjBizAppsCommitteesAgendaItem_ {
-    @Field() 
-    @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    ParentAgendaItemID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    Sequence?: number;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    PresenterPersonID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    DurationMinutes?: number;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    ItemType?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(1000)
-    RelatedDocumentURL?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    Status?: string;
-        
-    @Field({nullable: true}) 
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true, description: "The MemberJunction entity of the outside record this agenda item is about (for example an application in another app). Set together with RecordID."}) 
-    @MaxLength(36)
-    EntityID?: string;
-        
-    @Field({nullable: true, description: "The primary key of the outside record this agenda item is about, in the entity named by EntityID (a composite key in MemberJunction's concatenated form). Set together with EntityID."}) 
-    @MaxLength(450)
-    RecordID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    ParentAgendaItem?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(250)
-    PresenterPerson?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Entity?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    RootParentAgendaItemID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentAgendaItemIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    ParentAgendaItemIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ParentAgendaItemIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentAgendaItemIDChildCount?: number;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
-
-//****************************************************************************
-// INPUT TYPE for Committees: Agenda Items
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesAgendaItemInput {
-    @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    MeetingID?: string;
-
-    @Field({ nullable: true })
-    ParentAgendaItemID: string | null;
-
-    @Field(() => Int, { nullable: true })
-    Sequence?: number;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field({ nullable: true })
-    PresenterPersonID: string | null;
-
-    @Field(() => Int, { nullable: true })
-    DurationMinutes: number | null;
-
-    @Field({ nullable: true })
-    ItemType?: string;
-
-    @Field({ nullable: true })
-    RelatedDocumentURL: string | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field({ nullable: true })
-    EntityID: string | null;
-
-    @Field({ nullable: true })
-    RecordID: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Agenda Items
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesAgendaItemInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    MeetingID?: string;
-
-    @Field({ nullable: true })
-    ParentAgendaItemID?: string | null;
-
-    @Field(() => Int, { nullable: true })
-    Sequence?: number;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description?: string | null;
-
-    @Field({ nullable: true })
-    PresenterPersonID?: string | null;
-
-    @Field(() => Int, { nullable: true })
-    DurationMinutes?: number | null;
-
-    @Field({ nullable: true })
-    ItemType?: string;
-
-    @Field({ nullable: true })
-    RelatedDocumentURL?: string | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    Notes?: string | null;
-
-    @Field({ nullable: true })
-    EntityID?: string | null;
-
-    @Field({ nullable: true })
-    RecordID?: string | null;
-
-    @Field(() => [KeyValuePairInput], { nullable: true })
-    OldValues___?: KeyValuePairInput[];
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-//****************************************************************************
-// RESOLVER for Committees: Agenda Items
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesAgendaItemViewResult {
-    @Field(() => [mjBizAppsCommitteesAgendaItem_])
-    Results: mjBizAppsCommitteesAgendaItem_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCommitteesAgendaItem_)
-export class mjBizAppsCommitteesAgendaItemResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesAgendaItemViewResult)
-    async RunmjBizAppsCommitteesAgendaItemViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesAgendaItemViewResult)
-    async RunmjBizAppsCommitteesAgendaItemViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesAgendaItemViewResult)
-    async RunmjBizAppsCommitteesAgendaItemDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Agenda Items';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesAgendaItem_, { nullable: true })
-    async mjBizAppsCommitteesAgendaItem(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesAgendaItem_ | null> {
-        this.CheckUserReadPermissions('Committees: Agenda Items', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwAgendaItems')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Agenda Items', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Agenda Items', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesAgendaItem_)
-    async CreatemjBizAppsCommitteesAgendaItem(
-        @Arg('input', () => CreatemjBizAppsCommitteesAgendaItemInput) input: CreatemjBizAppsCommitteesAgendaItemInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Agenda Items', input, provider, userPayload, pubSub)
-    }
-        
-    @Mutation(() => mjBizAppsCommitteesAgendaItem_)
-    async UpdatemjBizAppsCommitteesAgendaItem(
-        @Arg('input', () => UpdatemjBizAppsCommitteesAgendaItemInput) input: UpdatemjBizAppsCommitteesAgendaItemInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Agenda Items', input, provider, userPayload, pubSub);
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesAgendaItem_)
-    async DeletemjBizAppsCommitteesAgendaItem(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Agenda Items', key, options, provider, userPayload, pubSub);
-    }
-    
-}
+void [mjBizAppsCommitteesArtifactTypeEntity, mjBizAppsCommitteesArtifactEntity, mjBizAppsCommitteesCommentEntity, mjBizAppsCommitteesCommitteeEntity, mjBizAppsCommitteesMeetingGovernanceEntity, mjBizAppsCommitteesMembershipEntity, mjBizAppsCommitteesMinuteEntity, mjBizAppsCommitteesMotionEntity, mjBizAppsCommitteesRoleEntity, mjBizAppsCommitteesTermEntity, mjBizAppsCommitteesTypeEntity];
 
 //****************************************************************************
 // ENTITY CLASS for Committees: Artifact Types
 //****************************************************************************
 @ObjectType({ description: "Categories of committee artifacts with optional extension entity for type-specific fields" })
 export class mjBizAppsCommitteesArtifactType_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(100)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ExtendedEntityID?: string;
-        
-    @Field({nullable: true}) 
+    ExtendedEntityID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    IconClass?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
+    IconClass?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    ExtendedEntity?: string;
-        
+    ExtendedEntity?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -357,24 +61,23 @@ export class mjBizAppsCommitteesArtifactType_ {
 @InputType()
 export class CreatemjBizAppsCommitteesArtifactTypeInput {
     @Field({ nullable: true })
-    ID?: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     Name?: string;
 
     @Field({ nullable: true })
-    Description: string | null;
+    Description?: string | null;
 
     @Field({ nullable: true })
-    ExtendedEntityID: string | null;
+    ExtendedEntityID?: string | null;
 
     @Field({ nullable: true })
-    IconClass: string | null;
+    IconClass?: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
 
 //****************************************************************************
 // INPUT TYPE for Committees: Artifact Types
@@ -382,10 +85,10 @@ export class CreatemjBizAppsCommitteesArtifactTypeInput {
 @InputType()
 export class UpdatemjBizAppsCommitteesArtifactTypeInput {
     @Field()
-    ID: string;
+    ID!: string;
 
     @Field({ nullable: true })
-    Name?: string;
+    Name?: string | null;
 
     @Field({ nullable: true })
     Description?: string | null;
@@ -402,32 +105,32 @@ export class UpdatemjBizAppsCommitteesArtifactTypeInput {
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Artifact Types
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesArtifactTypeViewResult {
     @Field(() => [mjBizAppsCommitteesArtifactType_])
-    Results: mjBizAppsCommitteesArtifactType_[];
+    Results!: mjBizAppsCommitteesArtifactType_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesArtifactType_)
@@ -450,16 +153,17 @@ export class mjBizAppsCommitteesArtifactTypeResolver extends ResolverBase {
         input.EntityName = 'Committees: Artifact Types';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesArtifactType_, { nullable: true })
-    async mjBizAppsCommitteesArtifactType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesArtifactType_ | null> {
+    async mjBizAppsCommitteesArtifactType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesArtifactType_ | null> {
         this.CheckUserReadPermissions('Committees: Artifact Types', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwArtifactTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Artifact Types', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Artifact Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesArtifactType_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesArtifactType_)
     async CreatemjBizAppsCommitteesArtifactType(
         @Arg('input', () => CreatemjBizAppsCommitteesArtifactTypeInput) input: CreatemjBizAppsCommitteesArtifactTypeInput,
@@ -467,9 +171,9 @@ export class mjBizAppsCommitteesArtifactTypeResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Artifact Types', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Artifact Types', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesArtifactType_)
     async UpdatemjBizAppsCommitteesArtifactType(
         @Arg('input', () => UpdatemjBizAppsCommitteesArtifactTypeInput) input: UpdatemjBizAppsCommitteesArtifactTypeInput,
@@ -479,14 +183,13 @@ export class mjBizAppsCommitteesArtifactTypeResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Artifact Types', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesArtifactType_)
     async DeletemjBizAppsCommitteesArtifactType(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Artifact Types', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -494,93 +197,100 @@ export class mjBizAppsCommitteesArtifactTypeResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Links to external documents and files from various providers" })
 export class mjBizAppsCommitteesArtifact_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    CommitteeID?: string;
-        
-    @Field({nullable: true}) 
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    AgendaItemID?: string;
-        
-    @Field({nullable: true}) 
+    AgendaItemID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    TaskID?: string;
-        
-    @Field({nullable: true}) 
+    TaskID?: string | null;
+
+    @Field()
     @MaxLength(255)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field()
     @MaxLength(36)
-    ArtifactTypeID?: string;
-        
-    @Field({nullable: true}) 
+    ArtifactTypeID!: string;
+
+    @Field()
     @MaxLength(50)
-    Provider?: string;
-        
-    @Field({nullable: true}) 
+    Provider!: string;
+
+    @Field({ nullable: true })
     @MaxLength(500)
-    ExternalID?: string;
-        
-    @Field({nullable: true}) 
+    ExternalID?: string | null;
+
+    @Field()
     @MaxLength(2000)
-    URL?: string;
-        
-    @Field({nullable: true}) 
+    URL!: string;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    MimeType?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    FileSize?: number;
-        
-    @Field({nullable: true}) 
+    MimeType?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    FileSize?: number | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    UploadedByPersonID?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
+    UploadedByPersonID?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    MJArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(200)
+    Committee?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Committee?: string;
-        
-    @Field({nullable: true}) 
+    Meeting?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(500)
+    AgendaItem?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    AgendaItem?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Task?: string;
-        
-    @Field({nullable: true}) 
+    Task?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    ArtifactType?: string;
-        
-    @Field({nullable: true}) 
+    ArtifactType?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(250)
-    UploadedByPerson?: string;
-        
+    UploadedByPerson?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(255)
+    MJArtifact?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -589,59 +299,7 @@ export class mjBizAppsCommitteesArtifact_ {
 @InputType()
 export class CreatemjBizAppsCommitteesArtifactInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    CommitteeID: string | null;
-
-    @Field({ nullable: true })
-    MeetingID: string | null;
-
-    @Field({ nullable: true })
-    AgendaItemID: string | null;
-
-    @Field({ nullable: true })
-    TaskID: string | null;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field({ nullable: true })
-    ArtifactTypeID?: string;
-
-    @Field({ nullable: true })
-    Provider?: string;
-
-    @Field({ nullable: true })
-    ExternalID: string | null;
-
-    @Field({ nullable: true })
-    URL?: string;
-
-    @Field({ nullable: true })
-    MimeType: string | null;
-
-    @Field(() => Int, { nullable: true })
-    FileSize: number | null;
-
-    @Field({ nullable: true })
-    UploadedByPersonID: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Artifacts
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesArtifactInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     CommitteeID?: string | null;
@@ -682,38 +340,95 @@ export class UpdatemjBizAppsCommitteesArtifactInput {
     @Field({ nullable: true })
     UploadedByPersonID?: string | null;
 
+    @Field({ nullable: true })
+    MJArtifactID?: string | null;
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Artifacts
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesArtifactInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
+    AgendaItemID?: string | null;
+
+    @Field({ nullable: true })
+    TaskID?: string | null;
+
+    @Field({ nullable: true })
+    Name?: string | null;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
+    ArtifactTypeID?: string | null;
+
+    @Field({ nullable: true })
+    Provider?: string | null;
+
+    @Field({ nullable: true })
+    ExternalID?: string | null;
+
+    @Field({ nullable: true })
+    URL?: string | null;
+
+    @Field({ nullable: true })
+    MimeType?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    FileSize?: number | null;
+
+    @Field({ nullable: true })
+    UploadedByPersonID?: string | null;
+
+    @Field({ nullable: true })
+    MJArtifactID?: string | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Artifacts
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesArtifactViewResult {
     @Field(() => [mjBizAppsCommitteesArtifact_])
-    Results: mjBizAppsCommitteesArtifact_[];
+    Results!: mjBizAppsCommitteesArtifact_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesArtifact_)
@@ -736,16 +451,17 @@ export class mjBizAppsCommitteesArtifactResolver extends ResolverBase {
         input.EntityName = 'Committees: Artifacts';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesArtifact_, { nullable: true })
-    async mjBizAppsCommitteesArtifact(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesArtifact_ | null> {
+    async mjBizAppsCommitteesArtifact(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesArtifact_ | null> {
         this.CheckUserReadPermissions('Committees: Artifacts', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwArtifacts')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Artifacts', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Artifacts', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesArtifact_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesArtifact_)
     async CreatemjBizAppsCommitteesArtifact(
         @Arg('input', () => CreatemjBizAppsCommitteesArtifactInput) input: CreatemjBizAppsCommitteesArtifactInput,
@@ -753,9 +469,9 @@ export class mjBizAppsCommitteesArtifactResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Artifacts', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Artifacts', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesArtifact_)
     async UpdatemjBizAppsCommitteesArtifact(
         @Arg('input', () => UpdatemjBizAppsCommitteesArtifactInput) input: UpdatemjBizAppsCommitteesArtifactInput,
@@ -765,451 +481,13 @@ export class mjBizAppsCommitteesArtifactResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Artifacts', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesArtifact_)
     async DeletemjBizAppsCommitteesArtifact(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Artifacts', key, options, provider, userPayload, pubSub);
     }
-    
-}
-
-//****************************************************************************
-// ENTITY CLASS for Committees: Attendances
-//****************************************************************************
-@ObjectType({ description: "Meeting attendance records for committee members" })
-export class mjBizAppsCommitteesAttendance_ {
-    @Field() 
-    @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    PersonID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    AttendanceStatus?: string;
-        
-    @Field({nullable: true}) 
-    JoinedAt?: Date;
-        
-    @Field({nullable: true}) 
-    LeftAt?: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(500)
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(250)
-    Person?: string;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
-
-//****************************************************************************
-// INPUT TYPE for Committees: Attendances
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesAttendanceInput {
-    @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    MeetingID?: string;
-
-    @Field({ nullable: true })
-    PersonID?: string;
-
-    @Field({ nullable: true })
-    AttendanceStatus?: string;
-
-    @Field({ nullable: true })
-    JoinedAt: Date | null;
-
-    @Field({ nullable: true })
-    LeftAt: Date | null;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Attendances
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesAttendanceInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    MeetingID?: string;
-
-    @Field({ nullable: true })
-    PersonID?: string;
-
-    @Field({ nullable: true })
-    AttendanceStatus?: string;
-
-    @Field({ nullable: true })
-    JoinedAt?: Date | null;
-
-    @Field({ nullable: true })
-    LeftAt?: Date | null;
-
-    @Field({ nullable: true })
-    Notes?: string | null;
-
-    @Field(() => [KeyValuePairInput], { nullable: true })
-    OldValues___?: KeyValuePairInput[];
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-//****************************************************************************
-// RESOLVER for Committees: Attendances
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesAttendanceViewResult {
-    @Field(() => [mjBizAppsCommitteesAttendance_])
-    Results: mjBizAppsCommitteesAttendance_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCommitteesAttendance_)
-export class mjBizAppsCommitteesAttendanceResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesAttendanceViewResult)
-    async RunmjBizAppsCommitteesAttendanceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesAttendanceViewResult)
-    async RunmjBizAppsCommitteesAttendanceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesAttendanceViewResult)
-    async RunmjBizAppsCommitteesAttendanceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Attendances';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesAttendance_, { nullable: true })
-    async mjBizAppsCommitteesAttendance(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesAttendance_ | null> {
-        this.CheckUserReadPermissions('Committees: Attendances', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwAttendances')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Attendances', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Attendances', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesAttendance_)
-    async CreatemjBizAppsCommitteesAttendance(
-        @Arg('input', () => CreatemjBizAppsCommitteesAttendanceInput) input: CreatemjBizAppsCommitteesAttendanceInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Attendances', input, provider, userPayload, pubSub)
-    }
-        
-    @Mutation(() => mjBizAppsCommitteesAttendance_)
-    async UpdatemjBizAppsCommitteesAttendance(
-        @Arg('input', () => UpdatemjBizAppsCommitteesAttendanceInput) input: UpdatemjBizAppsCommitteesAttendanceInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Attendances', input, provider, userPayload, pubSub);
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesAttendance_)
-    async DeletemjBizAppsCommitteesAttendance(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Attendances', key, options, provider, userPayload, pubSub);
-    }
-    
-}
-
-//****************************************************************************
-// ENTITY CLASS for Committees: Ballots
-//****************************************************************************
-@ObjectType({ description: "Between-meeting e-ballot: the voting window for exactly one Motion, with pass threshold and sealed-choice flag. Votes attach to the Motion as ordinary Vote records; while sealed, vote choices are withheld from all consumers until the ballot closes." })
-export class mjBizAppsCommitteesBallot_ {
-    @Field() 
-    @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true, description: "Committee this ballot belongs to; also the committee scope for the ballot's meeting-less Motion"}) 
-    @MaxLength(36)
-    CommitteeID?: string;
-        
-    @Field({nullable: true, description: "The Motion this ballot decides — exactly one ballot per motion (unique)"}) 
-    @MaxLength(36)
-    MotionID?: string;
-        
-    @Field({nullable: true, description: "When voting opens"}) 
-    OpensAt?: Date;
-        
-    @Field({nullable: true, description: "Scheduled close of the voting window (UI countdown target)"}) 
-    ClosesAt?: Date;
-        
-    @Field({nullable: true, description: "When the ballot actually closed (early close or scheduled); NULL while open"}) 
-    ClosedAt?: Date;
-        
-    @Field({nullable: true, description: "Pass threshold measured against the committee's voting members: SimpleMajority, TwoThirds, or Unanimous"}) 
-    @MaxLength(20)
-    ThresholdType?: string;
-        
-    @Field(() => Boolean, {nullable: true, description: "When 1, individual vote choices are withheld from all consumers (including admins) until the ballot closes; participation (who has voted) remains visible"}) 
-    IsSealed?: boolean;
-        
-    @Field({nullable: true, description: "Ballot lifecycle: Open (accepting votes), Closed (result computed, votes unsealed, Motion stamped), Cancelled"}) 
-    @MaxLength(20)
-    Status?: string;
-        
-    @Field({nullable: true, description: "Membership of the member who opened the ballot (typically the Chair)"}) 
-    @MaxLength(36)
-    CreatedByMembershipID?: string;
-        
-    @Field({nullable: true, description: "Certification text recorded at close (result summary, any procedural notes)"}) 
-    ResultNotes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Committee?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Motion?: string;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
-
-//****************************************************************************
-// INPUT TYPE for Committees: Ballots
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesBallotInput {
-    @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    CommitteeID?: string;
-
-    @Field({ nullable: true })
-    MotionID?: string;
-
-    @Field({ nullable: true })
-    OpensAt?: Date;
-
-    @Field({ nullable: true })
-    ClosesAt?: Date;
-
-    @Field({ nullable: true })
-    ClosedAt: Date | null;
-
-    @Field({ nullable: true })
-    ThresholdType?: string;
-
-    @Field(() => Boolean, { nullable: true })
-    IsSealed?: boolean;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    CreatedByMembershipID: string | null;
-
-    @Field({ nullable: true })
-    ResultNotes: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Ballots
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesBallotInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    CommitteeID?: string;
-
-    @Field({ nullable: true })
-    MotionID?: string;
-
-    @Field({ nullable: true })
-    OpensAt?: Date;
-
-    @Field({ nullable: true })
-    ClosesAt?: Date;
-
-    @Field({ nullable: true })
-    ClosedAt?: Date | null;
-
-    @Field({ nullable: true })
-    ThresholdType?: string;
-
-    @Field(() => Boolean, { nullable: true })
-    IsSealed?: boolean;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    CreatedByMembershipID?: string | null;
-
-    @Field({ nullable: true })
-    ResultNotes?: string | null;
-
-    @Field(() => [KeyValuePairInput], { nullable: true })
-    OldValues___?: KeyValuePairInput[];
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-//****************************************************************************
-// RESOLVER for Committees: Ballots
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesBallotViewResult {
-    @Field(() => [mjBizAppsCommitteesBallot_])
-    Results: mjBizAppsCommitteesBallot_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCommitteesBallot_)
-export class mjBizAppsCommitteesBallotResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesBallotViewResult)
-    async RunmjBizAppsCommitteesBallotViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesBallotViewResult)
-    async RunmjBizAppsCommitteesBallotViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesBallotViewResult)
-    async RunmjBizAppsCommitteesBallotDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Ballots';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesBallot_, { nullable: true })
-    async mjBizAppsCommitteesBallot(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesBallot_ | null> {
-        this.CheckUserReadPermissions('Committees: Ballots', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwBallots')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Ballots', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Ballots', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesBallot_)
-    async CreatemjBizAppsCommitteesBallot(
-        @Arg('input', () => CreatemjBizAppsCommitteesBallotInput) input: CreatemjBizAppsCommitteesBallotInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Ballots', input, provider, userPayload, pubSub)
-    }
-        
-    @Mutation(() => mjBizAppsCommitteesBallot_)
-    async UpdatemjBizAppsCommitteesBallot(
-        @Arg('input', () => UpdatemjBizAppsCommitteesBallotInput) input: UpdatemjBizAppsCommitteesBallotInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Ballots', input, provider, userPayload, pubSub);
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesBallot_)
-    async DeletemjBizAppsCommitteesBallot(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Ballots', key, options, provider, userPayload, pubSub);
-    }
-    
 }
 
 //****************************************************************************
@@ -1217,96 +495,95 @@ export class mjBizAppsCommitteesBallotResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Threaded discussion comments on committee meetings, agenda items, tasks, and documents" })
 export class mjBizAppsCommitteesComment_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(36)
-    CommitteeID?: string;
-        
-    @Field({nullable: true}) 
+    CommitteeID!: string;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    AgendaItemID?: string;
-        
-    @Field({nullable: true}) 
+    AgendaItemID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    TaskID?: string;
-        
-    @Field({nullable: true}) 
+    TaskID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ArtifactID?: string;
-        
-    @Field({nullable: true}) 
+    ArtifactID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ParentCommentID?: string;
-        
-    @Field({nullable: true}) 
+    ParentCommentID?: string | null;
+
+    @Field()
     @MaxLength(36)
-    PersonID?: string;
-        
-    @Field({nullable: true}) 
-    CommentText?: string;
-        
-    @Field({nullable: true}) 
-    MentionedPersonIDs?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsResolved?: boolean;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
+    PersonID!: string;
+
+    @Field()
+    CommentText!: string;
+
+    @Field({ nullable: true })
+    MentionedPersonIDs?: string | null;
+
+    @Field(() => Boolean)
+    IsResolved!: boolean;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
+    @MaxLength(200)
+    Committee?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Committee?: string;
-        
-    @Field({nullable: true}) 
+    Meeting?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(500)
+    AgendaItem?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
+    Task?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    AgendaItem?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Task?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Artifact?: string;
-        
-    @Field({nullable: true}) 
+    Artifact?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(250)
-    Person?: string;
-        
-    @Field({nullable: true}) 
+    Person?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    RootParentCommentID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentCommentIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    ParentCommentIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ParentCommentIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentCommentIDChildCount?: number;
-        
+    RootParentCommentID?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    ParentCommentIDDepth?: number | null;
+
+    @Field({ nullable: true })
+    ParentCommentIDPath?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    ParentCommentIDIsLeaf?: boolean | null;
+
+    @Field(() => Int, { nullable: true })
+    ParentCommentIDChildCount?: number | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -1315,50 +592,7 @@ export class mjBizAppsCommitteesComment_ {
 @InputType()
 export class CreatemjBizAppsCommitteesCommentInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    CommitteeID?: string;
-
-    @Field({ nullable: true })
-    MeetingID: string | null;
-
-    @Field({ nullable: true })
-    AgendaItemID: string | null;
-
-    @Field({ nullable: true })
-    TaskID: string | null;
-
-    @Field({ nullable: true })
-    ArtifactID: string | null;
-
-    @Field({ nullable: true })
-    ParentCommentID: string | null;
-
-    @Field({ nullable: true })
-    PersonID?: string;
-
-    @Field({ nullable: true })
-    CommentText?: string;
-
-    @Field({ nullable: true })
-    MentionedPersonIDs: string | null;
-
-    @Field(() => Boolean, { nullable: true })
-    IsResolved?: boolean;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Comments
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesCommentInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     CommitteeID?: string;
@@ -1390,38 +624,80 @@ export class UpdatemjBizAppsCommitteesCommentInput {
     @Field(() => Boolean, { nullable: true })
     IsResolved?: boolean;
 
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Comments
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesCommentInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
+    AgendaItemID?: string | null;
+
+    @Field({ nullable: true })
+    TaskID?: string | null;
+
+    @Field({ nullable: true })
+    ArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    ParentCommentID?: string | null;
+
+    @Field({ nullable: true })
+    PersonID?: string | null;
+
+    @Field({ nullable: true })
+    CommentText?: string | null;
+
+    @Field({ nullable: true })
+    MentionedPersonIDs?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    IsResolved?: boolean | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Comments
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesCommentViewResult {
     @Field(() => [mjBizAppsCommitteesComment_])
-    Results: mjBizAppsCommitteesComment_[];
+    Results!: mjBizAppsCommitteesComment_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesComment_)
@@ -1444,16 +720,17 @@ export class mjBizAppsCommitteesCommentResolver extends ResolverBase {
         input.EntityName = 'Committees: Comments';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesComment_, { nullable: true })
-    async mjBizAppsCommitteesComment(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesComment_ | null> {
+    async mjBizAppsCommitteesComment(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesComment_ | null> {
         this.CheckUserReadPermissions('Committees: Comments', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwComments')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Comments', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Comments', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesComment_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesComment_)
     async CreatemjBizAppsCommitteesComment(
         @Arg('input', () => CreatemjBizAppsCommitteesCommentInput) input: CreatemjBizAppsCommitteesCommentInput,
@@ -1461,9 +738,9 @@ export class mjBizAppsCommitteesCommentResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Comments', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Comments', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesComment_)
     async UpdatemjBizAppsCommitteesComment(
         @Arg('input', () => UpdatemjBizAppsCommitteesCommentInput) input: UpdatemjBizAppsCommitteesCommentInput,
@@ -1473,101 +750,122 @@ export class mjBizAppsCommitteesCommentResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Comments', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesComment_)
     async DeletemjBizAppsCommitteesComment(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Comments', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
 // ENTITY CLASS for Committees: Committees
 //****************************************************************************
-@ObjectType({ description: "Core committee records with hierarchy support" })
+@ObjectType({ description: "Core committee governance record: an IsA subtype of __mj_BizAppsCollaboration.Space sharing Space.ID." })
 export class mjBizAppsCommitteesCommittee_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(36)
-    TypeID?: string;
-        
-    @Field({nullable: true}) 
+    TypeID!: string;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ParentCommitteeID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    OrganizationID?: string;
-        
-    @Field({nullable: true}) 
+    OrganizationID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(1000)
-    CharterDocumentURL?: string;
-        
-    @Field({nullable: true}) 
-    MissionStatement?: string;
-        
-    @Field({nullable: true}) 
+    CharterDocumentURL?: string | null;
+
+    @Field({ nullable: true })
+    MissionStatement?: string | null;
+
+    @Field()
     @MaxLength(50)
-    Status?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsPublic?: boolean;
-        
-    @Field({nullable: true}) 
-    FormationDate?: Date;
-        
-    @Field({nullable: true}) 
-    DissolutionDate?: Date;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    Type?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    ParentCommittee?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Organization?: string;
-        
-    @Field({nullable: true}) 
+    Status!: string;
+
+    @Field(() => Boolean)
+    IsPublic!: boolean;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field()
     @MaxLength(36)
-    RootParentCommitteeID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentCommitteeIDDepth?: number;
-        
-    @Field({nullable: true}) 
-    ParentCommitteeIDPath?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    ParentCommitteeIDIsLeaf?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    ParentCommitteeIDChildCount?: number;
-        
+    SpaceTypeID!: string;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    ParentID?: string | null;
+
+    @Field()
+    @MaxLength(200)
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field()
+    @MaxLength(36)
+    OwnerID!: string;
+
+    @Field(() => Boolean)
+    InheritsMembership!: boolean;
+
+    @Field()
+    @MaxLength(30)
+    AgentRetrieval!: string;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean)
+    AllowParentAssignees!: boolean;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    @MaxLength(100)
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(50)
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(1000)
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(100)
+    Type?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(255)
+    Organization?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -1576,65 +874,10 @@ export class mjBizAppsCommitteesCommittee_ {
 @InputType()
 export class CreatemjBizAppsCommitteesCommitteeInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
+    ID?: string | null;
 
     @Field({ nullable: true })
     TypeID?: string;
-
-    @Field({ nullable: true })
-    ParentCommitteeID: string | null;
-
-    @Field({ nullable: true })
-    OrganizationID: string | null;
-
-    @Field({ nullable: true })
-    CharterDocumentURL: string | null;
-
-    @Field({ nullable: true })
-    MissionStatement: string | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field(() => Boolean, { nullable: true })
-    IsPublic?: boolean;
-
-    @Field({ nullable: true })
-    FormationDate: Date | null;
-
-    @Field({ nullable: true })
-    DissolutionDate: Date | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Committees
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesCommitteeInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description?: string | null;
-
-    @Field({ nullable: true })
-    TypeID?: string;
-
-    @Field({ nullable: true })
-    ParentCommitteeID?: string | null;
 
     @Field({ nullable: true })
     OrganizationID?: string | null;
@@ -1652,10 +895,136 @@ export class UpdatemjBizAppsCommitteesCommitteeInput {
     IsPublic?: boolean;
 
     @Field({ nullable: true })
-    FormationDate?: Date | null;
+    SpaceTypeID?: string;
 
     @Field({ nullable: true })
-    DissolutionDate?: Date | null;
+    ParentID?: string | null;
+
+    @Field({ nullable: true })
+    Name?: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
+    OwnerID?: string;
+
+    @Field(() => Boolean, { nullable: true })
+    InheritsMembership?: boolean;
+
+    @Field({ nullable: true })
+    AgentRetrieval?: string;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean, { nullable: true })
+    AllowParentAssignees?: boolean;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Committees
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesCommitteeInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    TypeID?: string | null;
+
+    @Field({ nullable: true })
+    OrganizationID?: string | null;
+
+    @Field({ nullable: true })
+    CharterDocumentURL?: string | null;
+
+    @Field({ nullable: true })
+    MissionStatement?: string | null;
+
+    @Field({ nullable: true })
+    Status?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    IsPublic?: boolean | null;
+
+    @Field({ nullable: true })
+    SpaceTypeID?: string | null;
+
+    @Field({ nullable: true })
+    ParentID?: string | null;
+
+    @Field({ nullable: true })
+    Name?: string | null;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
+    OwnerID?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    InheritsMembership?: boolean | null;
+
+    @Field({ nullable: true })
+    AgentRetrieval?: string | null;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean, { nullable: true })
+    AllowParentAssignees?: boolean | null;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -1663,32 +1032,32 @@ export class UpdatemjBizAppsCommitteesCommitteeInput {
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Committees
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesCommitteeViewResult {
     @Field(() => [mjBizAppsCommitteesCommittee_])
-    Results: mjBizAppsCommitteesCommittee_[];
+    Results!: mjBizAppsCommitteesCommittee_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesCommittee_)
@@ -1711,16 +1080,17 @@ export class mjBizAppsCommitteesCommitteeResolver extends ResolverBase {
         input.EntityName = 'Committees: Committees';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesCommittee_, { nullable: true })
-    async mjBizAppsCommitteesCommittee(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesCommittee_ | null> {
+    async mjBizAppsCommitteesCommittee(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesCommittee_ | null> {
         this.CheckUserReadPermissions('Committees: Committees', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwCommittees')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Committees', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Committees', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesCommittee_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesCommittee_)
     async CreatemjBizAppsCommitteesCommittee(
         @Arg('input', () => CreatemjBizAppsCommitteesCommitteeInput) input: CreatemjBizAppsCommitteesCommitteeInput,
@@ -1728,9 +1098,9 @@ export class mjBizAppsCommitteesCommitteeResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Committees', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Committees', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesCommittee_)
     async UpdatemjBizAppsCommitteesCommittee(
         @Arg('input', () => UpdatemjBizAppsCommitteesCommitteeInput) input: UpdatemjBizAppsCommitteesCommitteeInput,
@@ -1740,276 +1110,145 @@ export class mjBizAppsCommitteesCommitteeResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Committees', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesCommittee_)
     async DeletemjBizAppsCommitteesCommittee(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Committees', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
-// ENTITY CLASS for Committees: Meetings
+// ENTITY CLASS for Committees: Meeting Governances
 //****************************************************************************
-@ObjectType({ description: "Committee meeting records with scheduling and video conferencing info" })
-export class mjBizAppsCommitteesMeeting_ {
-    @Field() 
+@ObjectType({ description: "Lean 1:1 committee parliamentary governance metadata for a __mj_BizAppsTasks.Meeting (quorum, gavel timestamps, executive session flag, and materialized quorum risk scoring)." })
+export class mjBizAppsCommitteesMeetingGovernance_ {
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(36)
-    CommitteeID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
-    StartDateTime?: Date;
-        
-    @Field({nullable: true}) 
-    EndDateTime?: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    TimeZone?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    LocationType?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(500)
-    LocationText?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    VideoProvider?: string;
-        
-    @Field({nullable: true}) 
+    MeetingID!: string;
+
+    @Field()
     @MaxLength(36)
-    VideoProviderID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    VideoMeetingID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(1000)
-    VideoJoinURL?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(1000)
-    VideoRecordingURL?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(1000)
-    TranscriptURL?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(50)
-    Status?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    CalendarEventID?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field(() => Float, {nullable: true, description: "Predicted probability (0.0000 to 1.0000) that this committee meeting will fail to achieve a quorum of voting members."}) 
-    PredictedQuorumRiskProbability?: number;
-        
-    @Field({nullable: true, description: "Operational quorum risk band classifying quorum risk: Low (<40%), Medium (40-70%), High (>70%), or Critical."}) 
-    @MaxLength(20)
-    PredictedQuorumRiskBand?: string;
-        
-    @Field({nullable: true, description: "Timestamp when this meeting was last scored by the predictive quorum risk model."}) 
-    PredictedQuorumRiskScoredAt?: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Committee?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    VideoProvider_Virtual?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    MeetingDurationMinutes?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    DaysUntilMeeting?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    IsVirtualFlag?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    IsHybridFlag?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    IsInPersonFlag?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    HasVideoLink?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    AgendaItemCount?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    TotalAttendees?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    ExpectedAttendees?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    PresentAttendees?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    AbsentAttendees?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    QuorumRiskOutcome?: number;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
+    CommitteeID!: string;
 
-//****************************************************************************
-// INPUT TYPE for Committees: Meetings
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesMeetingInput {
-    @Field({ nullable: true })
-    ID?: string;
+    @Field(() => Int, { nullable: true })
+    QuorumRequired?: number | null;
+
+    @Field(() => Boolean, { nullable: true })
+    QuorumMet?: boolean | null;
 
     @Field({ nullable: true })
-    CommitteeID?: string;
+    CallToOrderAt?: Date | null;
 
     @Field({ nullable: true })
-    Name?: string;
+    AdjournedAt?: Date | null;
 
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field({ nullable: true })
-    StartDateTime?: Date;
-
-    @Field({ nullable: true })
-    EndDateTime: Date | null;
-
-    @Field({ nullable: true })
-    TimeZone?: string;
-
-    @Field({ nullable: true })
-    LocationType?: string;
-
-    @Field({ nullable: true })
-    LocationText: string | null;
-
-    @Field({ nullable: true })
-    VideoProvider: string | null;
-
-    @Field({ nullable: true })
-    VideoProviderID: string | null;
-
-    @Field({ nullable: true })
-    VideoMeetingID: string | null;
-
-    @Field({ nullable: true })
-    VideoJoinURL: string | null;
-
-    @Field({ nullable: true })
-    VideoRecordingURL: string | null;
-
-    @Field({ nullable: true })
-    TranscriptURL: string | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    CalendarEventID: string | null;
+    @Field(() => Boolean)
+    HasExecutiveSession!: boolean;
 
     @Field(() => Float, { nullable: true })
-    PredictedQuorumRiskProbability: number | null;
+    PredictedQuorumRiskProbability?: number | null;
 
     @Field({ nullable: true })
-    PredictedQuorumRiskBand: string | null;
+    @MaxLength(20)
+    PredictedQuorumRiskBand?: string | null;
 
     @Field({ nullable: true })
-    PredictedQuorumRiskScoredAt: Date | null;
+    PredictedQuorumRiskScoredAt?: Date | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
+    @MaxLength(255)
+    Meeting?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(200)
+    Committee?: string | null;
+
+    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
+    ReadableFields___?: string[];
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Meeting Governances
+//****************************************************************************
+@InputType()
+export class CreatemjBizAppsCommitteesMeetingGovernanceInput {
+    @Field({ nullable: true })
+    ID?: string | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string;
+
+    @Field({ nullable: true })
+    CommitteeID?: string;
+
+    @Field(() => Int, { nullable: true })
+    QuorumRequired?: number | null;
+
+    @Field(() => Boolean, { nullable: true })
+    QuorumMet?: boolean | null;
+
+    @Field({ nullable: true })
+    CallToOrderAt?: Date | null;
+
+    @Field({ nullable: true })
+    AdjournedAt?: Date | null;
+
+    @Field(() => Boolean, { nullable: true })
+    HasExecutiveSession?: boolean;
+
+    @Field(() => Float, { nullable: true })
+    PredictedQuorumRiskProbability?: number | null;
+
+    @Field({ nullable: true })
+    PredictedQuorumRiskBand?: string | null;
+
+    @Field({ nullable: true })
+    PredictedQuorumRiskScoredAt?: Date | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
 
 //****************************************************************************
-// INPUT TYPE for Committees: Meetings
+// INPUT TYPE for Committees: Meeting Governances
 //****************************************************************************
 @InputType()
-export class UpdatemjBizAppsCommitteesMeetingInput {
+export class UpdatemjBizAppsCommitteesMeetingGovernanceInput {
     @Field()
-    ID: string;
+    ID!: string;
 
     @Field({ nullable: true })
-    CommitteeID?: string;
+    MeetingID?: string | null;
 
     @Field({ nullable: true })
-    Name?: string;
+    CommitteeID?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    QuorumRequired?: number | null;
+
+    @Field(() => Boolean, { nullable: true })
+    QuorumMet?: boolean | null;
 
     @Field({ nullable: true })
-    Description?: string | null;
+    CallToOrderAt?: Date | null;
 
     @Field({ nullable: true })
-    StartDateTime?: Date;
+    AdjournedAt?: Date | null;
 
-    @Field({ nullable: true })
-    EndDateTime?: Date | null;
-
-    @Field({ nullable: true })
-    TimeZone?: string;
-
-    @Field({ nullable: true })
-    LocationType?: string;
-
-    @Field({ nullable: true })
-    LocationText?: string | null;
-
-    @Field({ nullable: true })
-    VideoProvider?: string | null;
-
-    @Field({ nullable: true })
-    VideoProviderID?: string | null;
-
-    @Field({ nullable: true })
-    VideoMeetingID?: string | null;
-
-    @Field({ nullable: true })
-    VideoJoinURL?: string | null;
-
-    @Field({ nullable: true })
-    VideoRecordingURL?: string | null;
-
-    @Field({ nullable: true })
-    TranscriptURL?: string | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    CalendarEventID?: string | null;
+    @Field(() => Boolean, { nullable: true })
+    HasExecutiveSession?: boolean | null;
 
     @Field(() => Float, { nullable: true })
     PredictedQuorumRiskProbability?: number | null;
@@ -2026,91 +1265,91 @@ export class UpdatemjBizAppsCommitteesMeetingInput {
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
-// RESOLVER for Committees: Meetings
+// RESOLVER for Committees: Meeting Governances
 //****************************************************************************
 @ObjectType()
-export class RunmjBizAppsCommitteesMeetingViewResult {
-    @Field(() => [mjBizAppsCommitteesMeeting_])
-    Results: mjBizAppsCommitteesMeeting_[];
+export class RunmjBizAppsCommitteesMeetingGovernanceViewResult {
+    @Field(() => [mjBizAppsCommitteesMeetingGovernance_])
+    Results!: mjBizAppsCommitteesMeetingGovernance_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
-@Resolver(mjBizAppsCommitteesMeeting_)
-export class mjBizAppsCommitteesMeetingResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesMeetingViewResult)
-    async RunmjBizAppsCommitteesMeetingViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+@Resolver(mjBizAppsCommitteesMeetingGovernance_)
+export class mjBizAppsCommitteesMeetingGovernanceResolver extends ResolverBase {
+    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
+    async RunmjBizAppsCommitteesMeetingGovernanceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
     }
 
-    @Query(() => RunmjBizAppsCommitteesMeetingViewResult)
-    async RunmjBizAppsCommitteesMeetingViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
+    async RunmjBizAppsCommitteesMeetingGovernanceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
     }
 
-    @Query(() => RunmjBizAppsCommitteesMeetingViewResult)
-    async RunmjBizAppsCommitteesMeetingDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
+    async RunmjBizAppsCommitteesMeetingGovernanceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Meetings';
+        input.EntityName = 'Committees: Meeting Governances';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
-    @Query(() => mjBizAppsCommitteesMeeting_, { nullable: true })
-    async mjBizAppsCommitteesMeeting(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMeeting_ | null> {
-        this.CheckUserReadPermissions('Committees: Meetings', userPayload);
+
+    @Query(() => mjBizAppsCommitteesMeetingGovernance_, { nullable: true })
+    async mjBizAppsCommitteesMeetingGovernance(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesMeetingGovernance_ | null> {
+        this.CheckUserReadPermissions('Committees: Meeting Governances', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMeetings')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Meetings', userPayload, EntityPermissionType.Read, 'AND');
+        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMeetingGovernances')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Meeting Governances', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Meetings', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        const result = await this.MapFieldNamesToCodeNames('Committees: Meeting Governances', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
+        return result as mjBizAppsCommitteesMeetingGovernance_ | null;
     }
-    
-    @Mutation(() => mjBizAppsCommitteesMeeting_)
-    async CreatemjBizAppsCommitteesMeeting(
-        @Arg('input', () => CreatemjBizAppsCommitteesMeetingInput) input: CreatemjBizAppsCommitteesMeetingInput,
+
+    @Mutation(() => mjBizAppsCommitteesMeetingGovernance_)
+    async CreatemjBizAppsCommitteesMeetingGovernance(
+        @Arg('input', () => CreatemjBizAppsCommitteesMeetingGovernanceInput) input: CreatemjBizAppsCommitteesMeetingGovernanceInput,
         @Ctx() { providers, userPayload }: AppContext,
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Meetings', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Meeting Governances', input, provider, userPayload, pubSub);
     }
-        
-    @Mutation(() => mjBizAppsCommitteesMeeting_)
-    async UpdatemjBizAppsCommitteesMeeting(
-        @Arg('input', () => UpdatemjBizAppsCommitteesMeetingInput) input: UpdatemjBizAppsCommitteesMeetingInput,
+
+    @Mutation(() => mjBizAppsCommitteesMeetingGovernance_)
+    async UpdatemjBizAppsCommitteesMeetingGovernance(
+        @Arg('input', () => UpdatemjBizAppsCommitteesMeetingGovernanceInput) input: UpdatemjBizAppsCommitteesMeetingGovernanceInput,
         @Ctx() { providers, userPayload }: AppContext,
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Meetings', input, provider, userPayload, pubSub);
+        return this.UpdateRecord('Committees: Meeting Governances', input, provider, userPayload, pubSub);
     }
-    
-    @Mutation(() => mjBizAppsCommitteesMeeting_)
-    async DeletemjBizAppsCommitteesMeeting(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
+
+    @Mutation(() => mjBizAppsCommitteesMeetingGovernance_)
+    async DeletemjBizAppsCommitteesMeetingGovernance(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Meetings', key, options, provider, userPayload, pubSub);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
+        return this.DeleteRecord('Committees: Meeting Governances', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -2118,64 +1357,63 @@ export class mjBizAppsCommitteesMeetingResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Person assignments to committees with roles and terms" })
 export class mjBizAppsCommitteesMembership_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(36)
-    PersonID?: string;
-        
-    @Field({nullable: true}) 
+    PersonID!: string;
+
+    @Field()
     @MaxLength(36)
-    RoleID?: string;
-        
-    @Field({nullable: true}) 
+    RoleID!: string;
+
+    @Field()
     @MaxLength(36)
-    TermID?: string;
-        
-    @Field({nullable: true}) 
-    StartDate?: Date;
-        
-    @Field({nullable: true}) 
-    EndDate?: Date;
-        
-    @Field({nullable: true}) 
+    TermID!: string;
+
+    @Field()
+    StartDate!: Date;
+
+    @Field({ nullable: true })
+    EndDate?: Date | null;
+
+    @Field()
     @MaxLength(50)
-    Status?: string;
-        
-    @Field({nullable: true}) 
+    Status!: string;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    EndReason?: string;
-        
-    @Field({nullable: true}) 
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true, description: "The member's stated intent to serve another term (Yes, No, Undecided), captured via Member Home self-service; NULL = not yet answered. Feeds the People & Terms succession pipeline."}) 
+    EndReason?: string | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
     @MaxLength(20)
-    RenewalIntent?: string;
-        
-    @Field({nullable: true}) 
+    RenewalIntent?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(250)
-    Person?: string;
-        
-    @Field({nullable: true}) 
+    Person?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    Role?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    Term?: string;
-        
+    Role?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(200)
+    Term?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -2184,47 +1422,7 @@ export class mjBizAppsCommitteesMembership_ {
 @InputType()
 export class CreatemjBizAppsCommitteesMembershipInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    PersonID?: string;
-
-    @Field({ nullable: true })
-    RoleID?: string;
-
-    @Field({ nullable: true })
-    TermID?: string;
-
-    @Field({ nullable: true })
-    StartDate?: Date;
-
-    @Field({ nullable: true })
-    EndDate: Date | null;
-
-    @Field({ nullable: true })
-    Status?: string;
-
-    @Field({ nullable: true })
-    EndReason: string | null;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field({ nullable: true })
-    RenewalIntent: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Memberships
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesMembershipInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     PersonID?: string;
@@ -2253,38 +1451,77 @@ export class UpdatemjBizAppsCommitteesMembershipInput {
     @Field({ nullable: true })
     RenewalIntent?: string | null;
 
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Memberships
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesMembershipInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    PersonID?: string | null;
+
+    @Field({ nullable: true })
+    RoleID?: string | null;
+
+    @Field({ nullable: true })
+    TermID?: string | null;
+
+    @Field({ nullable: true })
+    StartDate?: Date | null;
+
+    @Field({ nullable: true })
+    EndDate?: Date | null;
+
+    @Field({ nullable: true })
+    Status?: string | null;
+
+    @Field({ nullable: true })
+    EndReason?: string | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field({ nullable: true })
+    RenewalIntent?: string | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Memberships
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesMembershipViewResult {
     @Field(() => [mjBizAppsCommitteesMembership_])
-    Results: mjBizAppsCommitteesMembership_[];
+    Results!: mjBizAppsCommitteesMembership_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesMembership_)
@@ -2307,16 +1544,17 @@ export class mjBizAppsCommitteesMembershipResolver extends ResolverBase {
         input.EntityName = 'Committees: Memberships';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesMembership_, { nullable: true })
-    async mjBizAppsCommitteesMembership(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMembership_ | null> {
+    async mjBizAppsCommitteesMembership(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesMembership_ | null> {
         this.CheckUserReadPermissions('Committees: Memberships', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMemberships')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Memberships', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Memberships', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesMembership_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMembership_)
     async CreatemjBizAppsCommitteesMembership(
         @Arg('input', () => CreatemjBizAppsCommitteesMembershipInput) input: CreatemjBizAppsCommitteesMembershipInput,
@@ -2324,9 +1562,9 @@ export class mjBizAppsCommitteesMembershipResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Memberships', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Memberships', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesMembership_)
     async UpdatemjBizAppsCommitteesMembership(
         @Arg('input', () => UpdatemjBizAppsCommitteesMembershipInput) input: UpdatemjBizAppsCommitteesMembershipInput,
@@ -2336,14 +1574,13 @@ export class mjBizAppsCommitteesMembershipResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Memberships', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMembership_)
     async DeletemjBizAppsCommitteesMembership(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Memberships', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -2351,56 +1588,71 @@ export class mjBizAppsCommitteesMembershipResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Meeting minutes with approval tracking; stored as markdown Content or linked Artifact" })
 export class mjBizAppsCommitteesMinute_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ArtifactID?: string;
-        
-    @Field({nullable: true}) 
+    ArtifactID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
-    Content?: string;
-        
-    @Field({nullable: true}) 
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
+    Content?: string | null;
+
+    @Field()
     @MaxLength(50)
-    ApprovalStatus?: string;
-        
-    @Field({nullable: true}) 
-    ApprovedAt?: Date;
-        
-    @Field({nullable: true}) 
+    ApprovalStatus!: string;
+
+    @Field({ nullable: true })
+    ApprovedAt?: Date | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    ApprovedByMeetingID?: string;
-        
-    @Field({nullable: true}) 
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
+    ApprovedByMeetingID?: string | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    MJArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    ApprovedArtifactVersionID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Artifact?: string;
-        
-    @Field({nullable: true}) 
+    Artifact?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
+    Meeting?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    ApprovedByMeeting?: string;
-        
+    ApprovedByMeeting?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(255)
+    MJArtifact?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(255)
+    ApprovedArtifactVersion?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -2409,41 +1661,7 @@ export class mjBizAppsCommitteesMinute_ {
 @InputType()
 export class CreatemjBizAppsCommitteesMinuteInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    ArtifactID: string | null;
-
-    @Field({ nullable: true })
-    MeetingID: string | null;
-
-    @Field({ nullable: true })
-    Content: string | null;
-
-    @Field({ nullable: true })
-    ApprovalStatus?: string;
-
-    @Field({ nullable: true })
-    ApprovedAt: Date | null;
-
-    @Field({ nullable: true })
-    ApprovedByMeetingID: string | null;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Minutes
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesMinuteInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     ArtifactID?: string | null;
@@ -2466,38 +1684,83 @@ export class UpdatemjBizAppsCommitteesMinuteInput {
     @Field({ nullable: true })
     Notes?: string | null;
 
+    @Field({ nullable: true })
+    MJArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    ApprovedArtifactVersionID?: string | null;
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Minutes
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesMinuteInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    ArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
+    Content?: string | null;
+
+    @Field({ nullable: true })
+    ApprovalStatus?: string | null;
+
+    @Field({ nullable: true })
+    ApprovedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ApprovedByMeetingID?: string | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field({ nullable: true })
+    MJArtifactID?: string | null;
+
+    @Field({ nullable: true })
+    ApprovedArtifactVersionID?: string | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Minutes
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesMinuteViewResult {
     @Field(() => [mjBizAppsCommitteesMinute_])
-    Results: mjBizAppsCommitteesMinute_[];
+    Results!: mjBizAppsCommitteesMinute_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesMinute_)
@@ -2520,16 +1783,17 @@ export class mjBizAppsCommitteesMinuteResolver extends ResolverBase {
         input.EntityName = 'Committees: Minutes';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesMinute_, { nullable: true })
-    async mjBizAppsCommitteesMinute(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMinute_ | null> {
+    async mjBizAppsCommitteesMinute(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesMinute_ | null> {
         this.CheckUserReadPermissions('Committees: Minutes', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMinutes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Minutes', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Minutes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesMinute_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMinute_)
     async CreatemjBizAppsCommitteesMinute(
         @Arg('input', () => CreatemjBizAppsCommitteesMinuteInput) input: CreatemjBizAppsCommitteesMinuteInput,
@@ -2537,9 +1801,9 @@ export class mjBizAppsCommitteesMinuteResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Minutes', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Minutes', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesMinute_)
     async UpdatemjBizAppsCommitteesMinute(
         @Arg('input', () => UpdatemjBizAppsCommitteesMinuteInput) input: UpdatemjBizAppsCommitteesMinuteInput,
@@ -2549,14 +1813,13 @@ export class mjBizAppsCommitteesMinuteResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Minutes', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMinute_)
     async DeletemjBizAppsCommitteesMinute(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Minutes', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -2564,73 +1827,88 @@ export class mjBizAppsCommitteesMinuteResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Formal motions put to vote during committee meetings" })
 export class mjBizAppsCommitteesMotion_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true, description: "Meeting where the motion was made; NULL for between-meeting e-ballot motions (see Ballot)"}) 
+    ID!: string;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    MeetingID?: string;
-        
-    @Field({nullable: true}) 
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    AgendaItemID?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    Sequence?: number;
-        
-    @Field({nullable: true}) 
+    AgendaItemID?: string | null;
+
+    @Field(() => Int)
+    Sequence!: number;
+
+    @Field()
     @MaxLength(255)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field({nullable: true}) 
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    MovedByMembershipID?: string;
-        
-    @Field({nullable: true}) 
+    MovedByMembershipID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(36)
-    SecondedByMembershipID?: string;
-        
-    @Field({nullable: true}) 
+    SecondedByMembershipID?: string | null;
+
+    @Field()
     @MaxLength(50)
-    Result?: string;
-        
-    @Field({nullable: true}) 
+    Result!: string;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    ResultSummary?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    YesCount?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    NoCount?: number;
-        
-    @Field(() => Int, {nullable: true}) 
-    AbstainCount?: number;
-        
-    @Field({nullable: true}) 
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
+    ResultSummary?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    YesCount?: number | null;
+
+    @Field(() => Int, { nullable: true })
+    NoCount?: number | null;
+
+    @Field(() => Int, { nullable: true })
+    AbstainCount?: number | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    VotingElectionID?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    Meeting?: string;
-        
-    @Field({nullable: true}) 
+    Meeting?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(500)
+    AgendaItem?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(200)
+    Committee?: string | null;
+
+    @Field({ nullable: true })
     @MaxLength(255)
-    AgendaItem?: string;
-        
+    VotingElection?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -2639,59 +1917,7 @@ export class mjBizAppsCommitteesMotion_ {
 @InputType()
 export class CreatemjBizAppsCommitteesMotionInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    MeetingID: string | null;
-
-    @Field({ nullable: true })
-    AgendaItemID: string | null;
-
-    @Field(() => Int, { nullable: true })
-    Sequence?: number;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field({ nullable: true })
-    MovedByMembershipID: string | null;
-
-    @Field({ nullable: true })
-    SecondedByMembershipID: string | null;
-
-    @Field({ nullable: true })
-    Result?: string;
-
-    @Field({ nullable: true })
-    ResultSummary: string | null;
-
-    @Field(() => Int, { nullable: true })
-    YesCount: number | null;
-
-    @Field(() => Int, { nullable: true })
-    NoCount: number | null;
-
-    @Field(() => Int, { nullable: true })
-    AbstainCount: number | null;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Motions
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesMotionInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     MeetingID?: string | null;
@@ -2732,38 +1958,101 @@ export class UpdatemjBizAppsCommitteesMotionInput {
     @Field({ nullable: true })
     Notes?: string | null;
 
+    @Field({ nullable: true })
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
+    VotingElectionID?: string | null;
+
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Motions
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesMotionInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    MeetingID?: string | null;
+
+    @Field({ nullable: true })
+    AgendaItemID?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    Sequence?: number | null;
+
+    @Field({ nullable: true })
+    Name?: string | null;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field({ nullable: true })
+    MovedByMembershipID?: string | null;
+
+    @Field({ nullable: true })
+    SecondedByMembershipID?: string | null;
+
+    @Field({ nullable: true })
+    Result?: string | null;
+
+    @Field({ nullable: true })
+    ResultSummary?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    YesCount?: number | null;
+
+    @Field(() => Int, { nullable: true })
+    NoCount?: number | null;
+
+    @Field(() => Int, { nullable: true })
+    AbstainCount?: number | null;
+
+    @Field({ nullable: true })
+    Notes?: string | null;
+
+    @Field({ nullable: true })
+    CommitteeID?: string | null;
+
+    @Field({ nullable: true })
+    VotingElectionID?: string | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Motions
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesMotionViewResult {
     @Field(() => [mjBizAppsCommitteesMotion_])
-    Results: mjBizAppsCommitteesMotion_[];
+    Results!: mjBizAppsCommitteesMotion_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesMotion_)
@@ -2786,16 +2075,17 @@ export class mjBizAppsCommitteesMotionResolver extends ResolverBase {
         input.EntityName = 'Committees: Motions';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesMotion_, { nullable: true })
-    async mjBizAppsCommitteesMotion(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMotion_ | null> {
+    async mjBizAppsCommitteesMotion(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesMotion_ | null> {
         this.CheckUserReadPermissions('Committees: Motions', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMotions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Motions', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Motions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesMotion_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMotion_)
     async CreatemjBizAppsCommitteesMotion(
         @Arg('input', () => CreatemjBizAppsCommitteesMotionInput) input: CreatemjBizAppsCommitteesMotionInput,
@@ -2803,9 +2093,9 @@ export class mjBizAppsCommitteesMotionResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Motions', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Motions', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesMotion_)
     async UpdatemjBizAppsCommitteesMotion(
         @Arg('input', () => UpdatemjBizAppsCommitteesMotionInput) input: UpdatemjBizAppsCommitteesMotionInput,
@@ -2815,14 +2105,13 @@ export class mjBizAppsCommitteesMotionResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Motions', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesMotion_)
     async DeletemjBizAppsCommitteesMotion(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Motions', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -2830,38 +2119,37 @@ export class mjBizAppsCommitteesMotionResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Roles that members can hold on committees" })
 export class mjBizAppsCommitteesRole_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(100)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsOfficer?: boolean;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsVotingRole?: boolean;
-        
-    @Field({nullable: true}) 
-    DefaultPermissionsJSON?: string;
-        
-    @Field(() => Int, {nullable: true}) 
-    Sequence?: number;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field(() => Boolean)
+    IsOfficer!: boolean;
+
+    @Field(() => Boolean)
+    IsVotingRole!: boolean;
+
+    @Field({ nullable: true })
+    DefaultPermissionsJSON?: string | null;
+
+    @Field(() => Int)
+    Sequence!: number;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -2870,38 +2158,7 @@ export class mjBizAppsCommitteesRole_ {
 @InputType()
 export class CreatemjBizAppsCommitteesRoleInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field(() => Boolean, { nullable: true })
-    IsOfficer?: boolean;
-
-    @Field(() => Boolean, { nullable: true })
-    IsVotingRole?: boolean;
-
-    @Field({ nullable: true })
-    DefaultPermissionsJSON: string | null;
-
-    @Field(() => Int, { nullable: true })
-    Sequence?: number;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Roles
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesRoleInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     Name?: string;
@@ -2921,38 +2178,68 @@ export class UpdatemjBizAppsCommitteesRoleInput {
     @Field(() => Int, { nullable: true })
     Sequence?: number;
 
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Roles
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesRoleInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    Name?: string | null;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    IsOfficer?: boolean | null;
+
+    @Field(() => Boolean, { nullable: true })
+    IsVotingRole?: boolean | null;
+
+    @Field({ nullable: true })
+    DefaultPermissionsJSON?: string | null;
+
+    @Field(() => Int, { nullable: true })
+    Sequence?: number | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Roles
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesRoleViewResult {
     @Field(() => [mjBizAppsCommitteesRole_])
-    Results: mjBizAppsCommitteesRole_[];
+    Results!: mjBizAppsCommitteesRole_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesRole_)
@@ -2975,16 +2262,17 @@ export class mjBizAppsCommitteesRoleResolver extends ResolverBase {
         input.EntityName = 'Committees: Roles';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesRole_, { nullable: true })
-    async mjBizAppsCommitteesRole(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesRole_ | null> {
+    async mjBizAppsCommitteesRole(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesRole_ | null> {
         this.CheckUserReadPermissions('Committees: Roles', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwRoles')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Roles', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Roles', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesRole_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesRole_)
     async CreatemjBizAppsCommitteesRole(
         @Arg('input', () => CreatemjBizAppsCommitteesRoleInput) input: CreatemjBizAppsCommitteesRoleInput,
@@ -2992,9 +2280,9 @@ export class mjBizAppsCommitteesRoleResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Roles', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Roles', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesRole_)
     async UpdatemjBizAppsCommitteesRole(
         @Arg('input', () => UpdatemjBizAppsCommitteesRoleInput) input: UpdatemjBizAppsCommitteesRoleInput,
@@ -3004,56 +2292,96 @@ export class mjBizAppsCommitteesRoleResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Roles', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesRole_)
     async DeletemjBizAppsCommitteesRole(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Roles', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
 // ENTITY CLASS for Committees: Terms
 //****************************************************************************
-@ObjectType({ description: "Time periods for committee membership cycles" })
+@ObjectType({ description: "Committee term cycle: an IsA subtype of __mj_BizAppsCollaboration.Space sharing Space.ID, parented under the Committee Space via Space.ParentID." })
 export class mjBizAppsCommitteesTerm_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    CommitteeID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    StartDate?: Date;
-        
-    @Field({nullable: true}) 
-    EndDate?: Date;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(50)
-    Status?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Committee?: string;
-        
+    Status!: string;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
+    @Field()
+    @MaxLength(36)
+    SpaceTypeID!: string;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    ParentID?: string | null;
+
+    @Field()
+    @MaxLength(200)
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field()
+    @MaxLength(36)
+    OwnerID!: string;
+
+    @Field(() => Boolean)
+    InheritsMembership!: boolean;
+
+    @Field()
+    @MaxLength(30)
+    AgentRetrieval!: string;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean)
+    AllowParentAssignees!: boolean;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    @MaxLength(100)
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(50)
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(1000)
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    @MaxLength(36)
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -3062,27 +2390,65 @@ export class mjBizAppsCommitteesTerm_ {
 @InputType()
 export class CreatemjBizAppsCommitteesTermInput {
     @Field({ nullable: true })
-    ID?: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
-    CommitteeID?: string;
+    Status?: string;
+
+    @Field({ nullable: true })
+    SpaceTypeID?: string;
+
+    @Field({ nullable: true })
+    ParentID?: string | null;
 
     @Field({ nullable: true })
     Name?: string;
 
     @Field({ nullable: true })
-    StartDate?: Date;
+    Description?: string | null;
 
     @Field({ nullable: true })
-    EndDate: Date | null;
+    OwnerID?: string;
+
+    @Field(() => Boolean, { nullable: true })
+    InheritsMembership?: boolean;
 
     @Field({ nullable: true })
-    Status?: string;
+    AgentRetrieval?: string;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean, { nullable: true })
+    AllowParentAssignees?: boolean;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
 
 //****************************************************************************
 // INPUT TYPE for Committees: Terms
@@ -3090,22 +2456,61 @@ export class CreatemjBizAppsCommitteesTermInput {
 @InputType()
 export class UpdatemjBizAppsCommitteesTermInput {
     @Field()
-    ID: string;
+    ID!: string;
 
     @Field({ nullable: true })
-    CommitteeID?: string;
+    Status?: string | null;
 
     @Field({ nullable: true })
-    Name?: string;
+    SpaceTypeID?: string | null;
 
     @Field({ nullable: true })
-    StartDate?: Date;
+    ParentID?: string | null;
 
     @Field({ nullable: true })
-    EndDate?: Date | null;
+    Name?: string | null;
 
     @Field({ nullable: true })
-    Status?: string;
+    Description?: string | null;
+
+    @Field({ nullable: true })
+    OwnerID?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    InheritsMembership?: boolean | null;
+
+    @Field({ nullable: true })
+    AgentRetrieval?: string | null;
+
+    @Field({ nullable: true })
+    StartedAt?: Date | null;
+
+    @Field({ nullable: true })
+    ClosedAt?: Date | null;
+
+    @Field(() => Boolean, { nullable: true })
+    AllowParentAssignees?: boolean | null;
+
+    @Field({ nullable: true })
+    PlannedCloseAt?: Date | null;
+
+    @Field({ nullable: true })
+    IconClass?: string | null;
+
+    @Field({ nullable: true })
+    Color?: string | null;
+
+    @Field({ nullable: true })
+    BackgroundImageURL?: string | null;
+
+    @Field({ nullable: true })
+    Configuration?: string | null;
+
+    @Field({ nullable: true })
+    StatusID?: string | null;
+
+    @Field({ nullable: true })
+    ImageURL?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -3113,32 +2518,32 @@ export class UpdatemjBizAppsCommitteesTermInput {
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Terms
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesTermViewResult {
     @Field(() => [mjBizAppsCommitteesTerm_])
-    Results: mjBizAppsCommitteesTerm_[];
+    Results!: mjBizAppsCommitteesTerm_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesTerm_)
@@ -3161,16 +2566,17 @@ export class mjBizAppsCommitteesTermResolver extends ResolverBase {
         input.EntityName = 'Committees: Terms';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesTerm_, { nullable: true })
-    async mjBizAppsCommitteesTerm(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesTerm_ | null> {
+    async mjBizAppsCommitteesTerm(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesTerm_ | null> {
         this.CheckUserReadPermissions('Committees: Terms', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwTerms')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Terms', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Terms', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesTerm_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesTerm_)
     async CreatemjBizAppsCommitteesTerm(
         @Arg('input', () => CreatemjBizAppsCommitteesTermInput) input: CreatemjBizAppsCommitteesTermInput,
@@ -3178,9 +2584,9 @@ export class mjBizAppsCommitteesTermResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Terms', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Terms', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesTerm_)
     async UpdatemjBizAppsCommitteesTerm(
         @Arg('input', () => UpdatemjBizAppsCommitteesTermInput) input: UpdatemjBizAppsCommitteesTermInput,
@@ -3190,14 +2596,13 @@ export class mjBizAppsCommitteesTermResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Terms', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesTerm_)
     async DeletemjBizAppsCommitteesTerm(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Terms', key, options, provider, userPayload, pubSub);
     }
-    
 }
 
 //****************************************************************************
@@ -3205,36 +2610,35 @@ export class mjBizAppsCommitteesTermResolver extends ResolverBase {
 //****************************************************************************
 @ObjectType({ description: "Categories of committees such as Board, Standing, Ad Hoc, Workgroup" })
 export class mjBizAppsCommitteesType_ {
-    @Field() 
+    @Field()
     @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
+    ID!: string;
+
+    @Field()
     @MaxLength(100)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    Description?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsStandards?: boolean;
-        
-    @Field(() => Int, {nullable: true}) 
-    DefaultTermMonths?: number;
-        
-    @Field({nullable: true}) 
+    Name!: string;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field(() => Boolean)
+    IsStandards!: boolean;
+
+    @Field(() => Int, { nullable: true })
+    DefaultTermMonths?: number | null;
+
+    @Field({ nullable: true })
     @MaxLength(100)
-    IconClass?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
+    IconClass?: string | null;
+
+    @Field()
+    _mj__CreatedAt!: Date;
+
+    @Field()
+    _mj__UpdatedAt!: Date;
+
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
-        
 }
 
 //****************************************************************************
@@ -3243,35 +2647,7 @@ export class mjBizAppsCommitteesType_ {
 @InputType()
 export class CreatemjBizAppsCommitteesTypeInput {
     @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    Description: string | null;
-
-    @Field(() => Boolean, { nullable: true })
-    IsStandards?: boolean;
-
-    @Field(() => Int, { nullable: true })
-    DefaultTermMonths: number | null;
-
-    @Field({ nullable: true })
-    IconClass: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Types
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesTypeInput {
-    @Field()
-    ID: string;
+    ID?: string | null;
 
     @Field({ nullable: true })
     Name?: string;
@@ -3288,38 +2664,65 @@ export class UpdatemjBizAppsCommitteesTypeInput {
     @Field({ nullable: true })
     IconClass?: string | null;
 
+    @Field(() => RestoreContextInput, { nullable: true })
+    RestoreContext___?: RestoreContextInput;
+}
+
+//****************************************************************************
+// INPUT TYPE for Committees: Types
+//****************************************************************************
+@InputType()
+export class UpdatemjBizAppsCommitteesTypeInput {
+    @Field()
+    ID!: string;
+
+    @Field({ nullable: true })
+    Name?: string | null;
+
+    @Field({ nullable: true })
+    Description?: string | null;
+
+    @Field(() => Boolean, { nullable: true })
+    IsStandards?: boolean | null;
+
+    @Field(() => Int, { nullable: true })
+    DefaultTermMonths?: number | null;
+
+    @Field({ nullable: true })
+    IconClass?: string | null;
+
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
 }
-    
+
 //****************************************************************************
 // RESOLVER for Committees: Types
 //****************************************************************************
 @ObjectType()
 export class RunmjBizAppsCommitteesTypeViewResult {
     @Field(() => [mjBizAppsCommitteesType_])
-    Results: mjBizAppsCommitteesType_[];
+    Results!: mjBizAppsCommitteesType_[];
 
-    @Field(() => String, {nullable: true})
+    @Field(() => String, { nullable: true })
     UserViewRunID?: string;
 
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
+    @Field(() => Int, { nullable: true })
+    RowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
+    @Field(() => Int, { nullable: true })
+    TotalRowCount!: number;
 
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
+    @Field(() => Int, { nullable: true })
+    ExecutionTime!: number;
 
-    @Field({nullable: true})
+    @Field({ nullable: true })
     ErrorMessage?: string;
 
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
+    @Field(() => Boolean, { nullable: false })
+    Success!: boolean;
 }
 
 @Resolver(mjBizAppsCommitteesType_)
@@ -3342,16 +2745,17 @@ export class mjBizAppsCommitteesTypeResolver extends ResolverBase {
         input.EntityName = 'Committees: Types';
         return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
     }
+
     @Query(() => mjBizAppsCommitteesType_, { nullable: true })
-    async mjBizAppsCommitteesType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesType_ | null> {
+    async mjBizAppsCommitteesType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext): Promise<mjBizAppsCommitteesType_ | null> {
         this.CheckUserReadPermissions('Committees: Types', userPayload);
         const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
         const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Types', userPayload, EntityPermissionType.Read, 'AND');
         const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
         const result = await this.MapFieldNamesToCodeNames('Committees: Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
+        return result as mjBizAppsCommitteesType_ | null;
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesType_)
     async CreatemjBizAppsCommitteesType(
         @Arg('input', () => CreatemjBizAppsCommitteesTypeInput) input: CreatemjBizAppsCommitteesTypeInput,
@@ -3359,9 +2763,9 @@ export class mjBizAppsCommitteesTypeResolver extends ResolverBase {
         @PubSub() pubSub: PubSubEngine
     ) {
         const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Types', input, provider, userPayload, pubSub)
+        return this.CreateRecord('Committees: Types', input, provider, userPayload, pubSub);
     }
-        
+
     @Mutation(() => mjBizAppsCommitteesType_)
     async UpdatemjBizAppsCommitteesType(
         @Arg('input', () => UpdatemjBizAppsCommitteesTypeInput) input: UpdatemjBizAppsCommitteesTypeInput,
@@ -3371,376 +2775,11 @@ export class mjBizAppsCommitteesTypeResolver extends ResolverBase {
         const provider = GetReadWriteProvider(providers);
         return this.UpdateRecord('Committees: Types', input, provider, userPayload, pubSub);
     }
-    
+
     @Mutation(() => mjBizAppsCommitteesType_)
     async DeletemjBizAppsCommitteesType(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
         const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
+        const key = new CompositeKey([{ FieldName: 'ID', Value: ID }]);
         return this.DeleteRecord('Committees: Types', key, options, provider, userPayload, pubSub);
     }
-    
-}
-
-//****************************************************************************
-// ENTITY CLASS for Committees: Video Providers
-//****************************************************************************
-@ObjectType({ description: "Configured video conferencing providers for auto-creating meeting URLs" })
-export class mjBizAppsCommitteesVideoProvider_ {
-    @Field() 
-    @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    Name?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(100)
-    ServerDriverKey?: string;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsActive?: boolean;
-        
-    @Field(() => Boolean, {nullable: true}) 
-    IsDefault?: boolean;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    CredentialID?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(200)
-    Credential?: string;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
-
-//****************************************************************************
-// INPUT TYPE for Committees: Video Providers
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesVideoProviderInput {
-    @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    ServerDriverKey?: string;
-
-    @Field(() => Boolean, { nullable: true })
-    IsActive?: boolean;
-
-    @Field(() => Boolean, { nullable: true })
-    IsDefault?: boolean;
-
-    @Field({ nullable: true })
-    CredentialID: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Video Providers
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesVideoProviderInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    Name?: string;
-
-    @Field({ nullable: true })
-    ServerDriverKey?: string;
-
-    @Field(() => Boolean, { nullable: true })
-    IsActive?: boolean;
-
-    @Field(() => Boolean, { nullable: true })
-    IsDefault?: boolean;
-
-    @Field({ nullable: true })
-    CredentialID?: string | null;
-
-    @Field(() => [KeyValuePairInput], { nullable: true })
-    OldValues___?: KeyValuePairInput[];
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-//****************************************************************************
-// RESOLVER for Committees: Video Providers
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesVideoProviderViewResult {
-    @Field(() => [mjBizAppsCommitteesVideoProvider_])
-    Results: mjBizAppsCommitteesVideoProvider_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCommitteesVideoProvider_)
-export class mjBizAppsCommitteesVideoProviderResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesVideoProviderViewResult)
-    async RunmjBizAppsCommitteesVideoProviderViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesVideoProviderViewResult)
-    async RunmjBizAppsCommitteesVideoProviderViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesVideoProviderViewResult)
-    async RunmjBizAppsCommitteesVideoProviderDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Video Providers';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesVideoProvider_, { nullable: true })
-    async mjBizAppsCommitteesVideoProvider(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesVideoProvider_ | null> {
-        this.CheckUserReadPermissions('Committees: Video Providers', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwVideoProviders')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Video Providers', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Video Providers', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesVideoProvider_)
-    async CreatemjBizAppsCommitteesVideoProvider(
-        @Arg('input', () => CreatemjBizAppsCommitteesVideoProviderInput) input: CreatemjBizAppsCommitteesVideoProviderInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Video Providers', input, provider, userPayload, pubSub)
-    }
-        
-    @Mutation(() => mjBizAppsCommitteesVideoProvider_)
-    async UpdatemjBizAppsCommitteesVideoProvider(
-        @Arg('input', () => UpdatemjBizAppsCommitteesVideoProviderInput) input: UpdatemjBizAppsCommitteesVideoProviderInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Video Providers', input, provider, userPayload, pubSub);
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesVideoProvider_)
-    async DeletemjBizAppsCommitteesVideoProvider(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Video Providers', key, options, provider, userPayload, pubSub);
-    }
-    
-}
-
-//****************************************************************************
-// ENTITY CLASS for Committees: Votes
-//****************************************************************************
-@ObjectType({ description: "Individual vote records for committee motions" })
-export class mjBizAppsCommitteesVote_ {
-    @Field() 
-    @MaxLength(36)
-    ID: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    MotionID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(36)
-    MembershipID?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(20)
-    VoteValue?: string;
-        
-    @Field({nullable: true}) 
-    @MaxLength(500)
-    Notes?: string;
-        
-    @Field() 
-    _mj__CreatedAt: Date;
-        
-    @Field() 
-    _mj__UpdatedAt: Date;
-        
-    @Field({nullable: true}) 
-    @MaxLength(255)
-    Motion?: string;
-        
-    @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
-    ReadableFields___?: string[];
-        
-}
-
-//****************************************************************************
-// INPUT TYPE for Committees: Votes
-//****************************************************************************
-@InputType()
-export class CreatemjBizAppsCommitteesVoteInput {
-    @Field({ nullable: true })
-    ID?: string;
-
-    @Field({ nullable: true })
-    MotionID?: string;
-
-    @Field({ nullable: true })
-    MembershipID?: string;
-
-    @Field({ nullable: true })
-    VoteValue?: string;
-
-    @Field({ nullable: true })
-    Notes: string | null;
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-
-//****************************************************************************
-// INPUT TYPE for Committees: Votes
-//****************************************************************************
-@InputType()
-export class UpdatemjBizAppsCommitteesVoteInput {
-    @Field()
-    ID: string;
-
-    @Field({ nullable: true })
-    MotionID?: string;
-
-    @Field({ nullable: true })
-    MembershipID?: string;
-
-    @Field({ nullable: true })
-    VoteValue?: string;
-
-    @Field({ nullable: true })
-    Notes?: string | null;
-
-    @Field(() => [KeyValuePairInput], { nullable: true })
-    OldValues___?: KeyValuePairInput[];
-
-    @Field(() => RestoreContextInput, { nullable: true })
-    RestoreContext___?: RestoreContextInput;
-}
-    
-//****************************************************************************
-// RESOLVER for Committees: Votes
-//****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesVoteViewResult {
-    @Field(() => [mjBizAppsCommitteesVote_])
-    Results: mjBizAppsCommitteesVote_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
-@Resolver(mjBizAppsCommitteesVote_)
-export class mjBizAppsCommitteesVoteResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesVoteViewResult)
-    async RunmjBizAppsCommitteesVoteViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesVoteViewResult)
-    async RunmjBizAppsCommitteesVoteViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesVoteViewResult)
-    async RunmjBizAppsCommitteesVoteDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Votes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesVote_, { nullable: true })
-    async mjBizAppsCommitteesVote(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesVote_ | null> {
-        this.CheckUserReadPermissions('Committees: Votes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwVotes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Votes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Votes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesVote_)
-    async CreatemjBizAppsCommitteesVote(
-        @Arg('input', () => CreatemjBizAppsCommitteesVoteInput) input: CreatemjBizAppsCommitteesVoteInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.CreateRecord('Committees: Votes', input, provider, userPayload, pubSub)
-    }
-        
-    @Mutation(() => mjBizAppsCommitteesVote_)
-    async UpdatemjBizAppsCommitteesVote(
-        @Arg('input', () => UpdatemjBizAppsCommitteesVoteInput) input: UpdatemjBizAppsCommitteesVoteInput,
-        @Ctx() { providers, userPayload }: AppContext,
-        @PubSub() pubSub: PubSubEngine
-    ) {
-        const provider = GetReadWriteProvider(providers);
-        return this.UpdateRecord('Committees: Votes', input, provider, userPayload, pubSub);
-    }
-    
-    @Mutation(() => mjBizAppsCommitteesVote_)
-    async DeletemjBizAppsCommitteesVote(@Arg('ID', () => String) ID: string, @Arg('options___', () => DeleteOptionsInput) options: DeleteOptionsInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadWriteProvider(providers);
-        const key = new CompositeKey([{FieldName: 'ID', Value: ID}]);
-        return this.DeleteRecord('Committees: Votes', key, options, provider, userPayload, pubSub);
-    }
-    
 }

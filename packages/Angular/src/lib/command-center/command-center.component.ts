@@ -32,6 +32,7 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
     Portfolio: GovernancePortfolio | null = null;
     FilteredRows: CommitteeHealthRow[] = [];
     IsLoading = true;
+    AccessDenied = false;
     SearchText = '';
     Today = new Date();
 
@@ -43,12 +44,42 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
     private router = inject(Router);
     private navigation = inject(NavigationService);
 
+    private static readonly MY_COMMITTEES_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01';
+
     async ngOnInit(): Promise<void> {
-        this.NotifyLoadStarted();
+        queueMicrotask(() => this.NotifyLoadStarted());
+        const authorized = await CommitteePermissionHelper.CanAccessCommandCenter();
+        if (!authorized) {
+            this.AccessDenied = true;
+            this.IsLoading = false;
+            this.NotifyLoadComplete();
+            this.cdr.markForCheck();
+            await this.redirectToMemberHome();
+            return;
+        }
         await this.loadPortfolio();
         this.IsLoading = false;
         this.NotifyLoadComplete();
         this.cdr.markForCheck();
+    }
+
+    async RedirectToMyCommittees(): Promise<void> {
+        await this.redirectToMemberHome();
+    }
+
+    private async redirectToMemberHome(): Promise<void> {
+        try {
+            if (typeof this.navigation?.SwitchToApp === 'function') {
+                await this.navigation.SwitchToApp(
+                    CommandCenterComponent.MY_COMMITTEES_APP_ID,
+                    'My Committees',
+                );
+                return;
+            }
+        } catch {
+            // Fall through to router fallback when NavigationService app switcher is unavailable
+        }
+        await this.router.navigate(['/app/mjcommittees']);
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {
@@ -88,7 +119,7 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
 
     OpenMeeting(meetingID: string): void {
         this.navigation.OpenEntityRecord(
-            'Committees: Meetings',
+            'MJ_BizApps_Tasks: Meetings',
             CompositeKey.FromID(meetingID),
         );
     }

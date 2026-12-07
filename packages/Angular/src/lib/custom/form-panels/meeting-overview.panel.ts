@@ -1,22 +1,55 @@
 import { Component, ChangeDetectionStrategy, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RunView } from '@memberjunction/core';
-import { RegisterClassEx } from '@memberjunction/global';
-import { BaseFormPanel, BaseFormsModule } from '@memberjunction/ng-base-forms';
-import { mjBizAppsCommitteesMeetingEntity } from '@mj-biz-apps/committees-entities';
+import { LogError, Metadata, RunView, type IMetadataProvider, type RunViewParams, type RunViewResult } from '@memberjunction/core';
+import { EscapeSQLString, IsValidUUID, RegisterClassEx } from '@memberjunction/global';
+import { BaseFormPanel, BaseFormsModule, type FormNavigationEvent } from '@memberjunction/ng-base-forms';
+import {
+    MJBadgeComponent,
+    MJCardBodyDirective,
+    MJCardComponent,
+    MJCardHeaderDirective,
+    MJIconComponent,
+    MJRowComponent,
+    MJRowContentDirective,
+    MJRowLeadingDirective,
+    MJRowTrailingDirective,
+    MJSurfaceComponent,
+} from '@memberjunction/ui-primitives-core/angular';
+import { mjBizAppsCommitteesMeetingGovernanceEntity } from '@mj-biz-apps/committees-entities';
 
 interface AgendaItemRow {
     ID: string;
-    Name: string;
-    Title?: string;
+    Title: string;
     Sequence: number;
-    DurationMinutes: number;
+    DurationMinutes: number | null;
+}
+
+interface TasksMeetingRow {
+    ID: string;
+    Name: string;
+    LocationType: string | null;
+    TimeZone: string | null;
+}
+
+const ENTITY_AGENDA_ITEMS = 'MJ_BizApps_Tasks: Meeting Agenda Items';
+const ENTITY_MEETINGS = 'MJ_BizApps_Tasks: Meetings';
+
+function canReadEntity(provider: IMetadataProvider | null | undefined, entityName: string): boolean {
+    if (!provider || typeof provider.EntityByName !== 'function') return false;
+    const currentUser = provider.CurrentUser;
+    if (!currentUser?.ID || !IsValidUUID(currentUser.ID)) return false;
+    const info = provider.EntityByName(entityName);
+    if (!info) return false;
+    if (typeof info.GetUserPermisions === 'function') {
+        return info.GetUserPermisions(currentUser)?.CanRead === true;
+    }
+    return false;
 }
 
 @RegisterClassEx(BaseFormPanel, {
-    key: 'form-panel:Meetings:overview',
+    key: 'form-panel:MeetingGovernances:overview',
     metadata: {
-        entity: 'Committees: Meetings',
+        entity: 'Committees: Meeting Governances',
         slot: 'before-fields',
         sortKey: 10,
     },
@@ -24,58 +57,98 @@ interface AgendaItemRow {
 @Component({
     selector: 'bizapps-meeting-overview-panel',
     standalone: true,
-    imports: [CommonModule, BaseFormsModule],
+    imports: [
+        CommonModule,
+        BaseFormsModule,
+        MJSurfaceComponent,
+        MJCardComponent,
+        MJCardHeaderDirective,
+        MJCardBodyDirective,
+        MJBadgeComponent,
+        MJRowComponent,
+        MJRowLeadingDirective,
+        MJRowContentDirective,
+        MJRowTrailingDirective,
+        MJIconComponent,
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="mj-meeting-overview-grid">
-            <!-- Card 1: Agenda Topics -->
-            <div class="mj-overview-card">
-                <div class="mj-card-header">
-                    <div class="mj-card-title"><i class="fa-solid fa-list-check" style="color: var(--mj-brand-primary, #38bdf8);"></i> Meeting Agenda</div>
-                    <span class="mj-card-badge">{{ AgendaItems.length }} Topics</span>
-                </div>
-                <div class="mj-card-body">
-                    @if (AgendaItems.length === 0) {
-                        <span style="font-size: 12px; color: var(--mj-text-muted);">No agenda items published for this meeting.</span>
-                    } @else {
-                        @for (item of AgendaItems; track item.ID) {
-                            <div
-                                class="mj-metric-row"
-                                mjRecordLink
-                                [EntityName]="'Committees: Agenda Items'"
-                                [RecordID]="item.ID"
-                                [DisplayName]="item.Name || item.Title || ''"
-                                (Navigate)="FormComponent.OnFormNavigate($event)">
-                                <span class="mj-metric-label" [title]="item.Name || item.Title || ''">{{ item.Sequence }}. {{ item.Name || item.Title }}</span>
-                                <span class="mj-pill mj-pill-blue">{{ item.DurationMinutes || 15 }}m</span>
-                            </div>
+        <mj-surface Level="bare" [Frameless]="true" Padding="none">
+            <div class="mj-meeting-overview-grid">
+                <!-- Card 1: Agenda Topics -->
+                <mj-card class="mj-overview-card" Level="base" Elevation="none" Padding="none" Gap="none">
+                    <div mjCardHeader class="mj-card-header">
+                        <div class="mj-card-title">
+                            <i class="fa-solid fa-list-check mj-icon-primary" aria-hidden="true"></i>
+                            Meeting Agenda
+                        </div>
+                        <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">{{ AgendaItems.length }} Topics</mj-badge>
+                    </div>
+                    <div mjCardBody class="mj-card-body">
+                        @if (ErrorMessage) {
+                            <mj-row class="mj-overview-row" Density="xs" Tone="error" data-state="error">
+                                <span mjRowLeading aria-hidden="true">
+                                    <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+                                </span>
+                                <span mjRowContent class="mj-empty-copy" role="alert">{{ ErrorMessage }}</span>
+                            </mj-row>
+                        } @else if (AgendaItems.length === 0) {
+                            <mj-row class="mj-overview-row" Density="xs" Tone="neutral" data-state="empty">
+                                <span mjRowLeading aria-hidden="true">
+                                    <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+                                </span>
+                                <span mjRowContent class="mj-empty-copy">No agenda items published for this meeting.</span>
+                            </mj-row>
+                        } @else {
+                            @for (item of AgendaItems; track item.ID) {
+                                <mj-row
+                                    class="mj-overview-row"
+                                    Density="xs"
+                                    [Interactive]="true"
+                                    mjRecordLink
+                                    [EntityName]="'MJ_BizApps_Tasks: Meeting Agenda Items'"
+                                    [RecordID]="item.ID"
+                                    [DisplayName]="item.Title || ''"
+                                    [Provider]="ResolvedProvider"
+                                    (Navigate)="OnNavigate($event)">
+                                    <span mjRowContent class="mj-metric-label" [title]="item.Title || ''">{{ item.Sequence }}. {{ item.Title }}</span>
+                                    <span mjRowTrailing>
+                                        <mj-badge Tone="info" Variant="subtle" Size="xs">{{ item.DurationMinutes || 15 }}m</mj-badge>
+                                    </span>
+                                </mj-row>
+                            }
                         }
-                    }
-                </div>
-            </div>
+                    </div>
+                </mj-card>
 
-            <!-- Card 2: Meeting Logistics -->
-            <div class="mj-overview-card">
-                <div class="mj-card-header">
-                    <div class="mj-card-title"><i class="fa-solid fa-video" style="color: #10b981;"></i> Meeting Logistics</div>
-                    <span class="mj-card-badge">Details</span>
-                </div>
-                <div class="mj-card-body">
-                    <div class="mj-metric-row">
-                        <span class="mj-metric-label">Meeting Name</span>
-                        <span class="mj-metric-val">{{ Meeting?.Name }}</span>
+                <!-- Card 2: Meeting Logistics -->
+                <mj-card class="mj-overview-card" Level="base" Elevation="none" Padding="none" Gap="none">
+                    <div mjCardHeader class="mj-card-header">
+                        <div class="mj-card-title">
+                            <i class="fa-solid fa-video mj-icon-success" aria-hidden="true"></i>
+                            Meeting Logistics
+                        </div>
+                        <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Details</mj-badge>
                     </div>
-                    <div class="mj-metric-row">
-                        <span class="mj-metric-label">Location Type</span>
-                        <span class="mj-pill mj-pill-green">{{ Meeting?.LocationType || 'Hybrid' }}</span>
+                    <div mjCardBody class="mj-card-body">
+                        <mj-row class="mj-overview-row" Density="xs">
+                            <span mjRowContent class="mj-metric-label">Meeting Name</span>
+                            <span mjRowTrailing class="mj-metric-val">{{ Meeting?.Name || Governance?.Meeting }}</span>
+                        </mj-row>
+                        <mj-row class="mj-overview-row" Density="xs">
+                            <span mjRowContent class="mj-metric-label">Location Type</span>
+                            <span mjRowTrailing>
+                                <mj-badge Tone="success" Variant="subtle" Size="xs">{{ Meeting?.LocationType || 'Hybrid' }}</mj-badge>
+                            </span>
+                        </mj-row>
+                        <mj-row class="mj-overview-row" Density="xs">
+                            <span mjRowContent class="mj-metric-label">Time Zone</span>
+                            <span mjRowTrailing class="mj-metric-val">{{ Meeting?.TimeZone || 'UTC' }}</span>
+                        </mj-row>
                     </div>
-                    <div class="mj-metric-row">
-                        <span class="mj-metric-label">Time Zone</span>
-                        <span class="mj-metric-val">{{ Meeting?.TimeZone || 'UTC' }}</span>
-                    </div>
-                </div>
+                </mj-card>
             </div>
-        </div>
+        </mj-surface>
     `,
     styles: [`
         :host { display: block; width: 100%; margin-bottom: 20px; }
@@ -85,94 +158,159 @@ interface AgendaItemRow {
             gap: 16px;
         }
         .mj-overview-card {
-            background: var(--mj-bg-surface-card, #141f36);
-            border: 1px solid var(--mj-border-default, #223254);
+            background: var(--mj-bg-surface-card);
+            border: 1px solid var(--mj-border-default);
             border-radius: 10px;
-            display: flex;
-            flex-direction: column;
             overflow: hidden;
         }
         .mj-card-header {
             padding: 10px 14px;
-            background: var(--mj-bg-surface, #111a2e);
-            border-bottom: 1px solid var(--mj-border-default, #223254);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            background: var(--mj-bg-surface);
+            border-bottom: 1px solid var(--mj-border-default);
         }
         .mj-card-title {
             font-size: 12.5px;
             font-weight: 700;
-            color: var(--mj-text-primary, #f8fafc);
+            color: var(--mj-text-primary);
             display: flex;
             align-items: center;
             gap: 8px;
         }
-        .mj-card-badge {
-            font-size: 11px;
-            padding: 2px 7px;
-            border-radius: 9999px;
-            background: var(--mj-bg-surface-elevated, #1a2744);
-            color: var(--mj-text-secondary, #94a3b8);
-            border: 1px solid var(--mj-border-default, #223254);
-        }
+        .mj-icon-primary { color: var(--mj-brand-primary); }
+        .mj-icon-success { color: var(--mj-status-success); }
+        .mj-empty-copy { font-size: 12px; color: var(--mj-text-muted); }
         .mj-card-body {
             padding: 14px;
-            display: flex;
-            flex-direction: column;
             gap: 10px;
         }
-        .mj-metric-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+        .mj-overview-row {
+            --mj-row-min-height: auto;
+            --mj-row-padding-block: var(--mj-space-0-5);
+            --mj-row-padding-inline: var(--mj-space-1);
             font-size: 12px;
             gap: 12px;
         }
         .mj-metric-label {
-            color: var(--mj-text-secondary, #94a3b8);
-            flex: 1;
-            min-width: 0;
+            color: var(--mj-text-secondary);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .mj-metric-val { font-weight: 600; color: var(--mj-text-primary, #f8fafc); font-family: monospace; }
-        .mj-pill { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
-        .mj-pill-green { background: rgba(16, 185, 129, 0.15); color: #10b981; }
-        .mj-pill-blue { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+        .mj-metric-val { font-weight: 600; color: var(--mj-text-primary); font-family: monospace; }
     `]
 })
-export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeetingEntity> implements OnInit {
-    private cdr = inject(ChangeDetectorRef);
+export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeetingGovernanceEntity> implements OnInit {
+    private readonly cdr = inject(ChangeDetectorRef);
     public AgendaItems: AgendaItemRow[] = [];
+    public Meeting: TasksMeetingRow | null = null;
+    public ErrorMessage: string | null = null;
 
-    public get Meeting(): mjBizAppsCommitteesMeetingEntity | null {
-        return this.Record;
+    public get Governance(): mjBizAppsCommitteesMeetingGovernanceEntity | null {
+        return this.Record ?? null;
+    }
+
+    public get ResolvedProvider(): IMetadataProvider {
+        return this.FormComponent?.ProviderToUse ?? Metadata.Provider;
     }
 
     public ngOnInit(): void {
-        this.LoadAgendaItems();
+        void this.LoadDetails();
     }
 
-    private async LoadAgendaItems(): Promise<void> {
-        if (!this.Record?.ID) return;
-        try {
-            const rv = new RunView();
-            const res = await rv.RunView<AgendaItemRow>({
-                EntityName: 'Committees: Agenda Items',
-                ExtraFilter: `MeetingID = '${this.Record.ID}'`,
-                Fields: ['ID', 'Name', 'Sequence', 'DurationMinutes'],
+    public OnNavigate(event: FormNavigationEvent): void {
+        const form = this.FormComponent as BaseFormPanel<mjBizAppsCommitteesMeetingGovernanceEntity>['FormComponent'] | undefined;
+        form?.OnFormNavigate(event);
+    }
+
+    private resetFailClosed(): void {
+        this.AgendaItems = [];
+        this.Meeting = null;
+        this.ErrorMessage = null;
+        this.cdr.markForCheck();
+    }
+
+    private async LoadDetails(): Promise<void> {
+        const meetingId = this.Record?.MeetingID?.trim();
+        if (!meetingId || !IsValidUUID(meetingId)) {
+            this.resetFailClosed();
+            return;
+        }
+
+        const provider = this.ResolvedProvider;
+        const currentUser = provider?.CurrentUser;
+        if (!currentUser?.ID || !IsValidUUID(currentUser.ID)) {
+            this.resetFailClosed();
+            return;
+        }
+
+        const canReadAgenda = canReadEntity(provider, ENTITY_AGENDA_ITEMS);
+        const canReadMeetings = canReadEntity(provider, ENTITY_MEETINGS);
+        if (!canReadAgenda && !canReadMeetings) {
+            this.resetFailClosed();
+            return;
+        }
+
+        this.ErrorMessage = null;
+        const escapedMeetingId = EscapeSQLString(meetingId);
+        const queries: RunViewParams[] = [];
+        let agendaQueryIdx = -1;
+        let meetingQueryIdx = -1;
+
+        if (canReadAgenda) {
+            agendaQueryIdx = queries.length;
+            queries.push({
+                EntityName: ENTITY_AGENDA_ITEMS,
+                ExtraFilter: `MeetingID = '${escapedMeetingId}'`,
+                Fields: ['ID', 'Title', 'Sequence', 'DurationMinutes'],
                 OrderBy: 'Sequence ASC',
                 MaxRows: 20,
-                ResultType: 'simple'
+                ResultType: 'simple',
             });
-            if (res.Success && res.Results) {
-                this.AgendaItems = res.Results;
+        }
+        if (canReadMeetings) {
+            meetingQueryIdx = queries.length;
+            queries.push({
+                EntityName: ENTITY_MEETINGS,
+                ExtraFilter: `ID = '${escapedMeetingId}'`,
+                Fields: ['ID', 'Name', 'LocationType', 'TimeZone'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            });
+        }
+
+        try {
+            const rv = RunView.FromMetadataProvider(provider);
+            const results = await rv.RunViews(queries);
+            const agendaRes = agendaQueryIdx >= 0
+                ? (results[agendaQueryIdx] as RunViewResult<AgendaItemRow> | undefined)
+                : undefined;
+            const meetingRes = meetingQueryIdx >= 0
+                ? (results[meetingQueryIdx] as RunViewResult<TasksMeetingRow> | undefined)
+                : undefined;
+
+            if ((agendaQueryIdx >= 0 && !agendaRes?.Success) || (meetingQueryIdx >= 0 && !meetingRes?.Success)) {
+                const msg =
+                    (agendaQueryIdx >= 0 && !agendaRes?.Success ? agendaRes?.ErrorMessage : undefined) ||
+                    (meetingQueryIdx >= 0 && !meetingRes?.Success ? meetingRes?.ErrorMessage : undefined) ||
+                    'Failed to load meeting overview details.';
+                LogError('MeetingOverviewPanel.LoadDetails', undefined, msg);
+                this.AgendaItems = [];
+                this.Meeting = null;
+                this.ErrorMessage = msg;
                 this.cdr.markForCheck();
+                return;
             }
+
+            this.AgendaItems = agendaRes?.Results ?? [];
+            this.Meeting = meetingRes?.Results?.[0] ?? null;
+            this.cdr.markForCheck();
         } catch (e) {
-            console.error('Failed to load meeting agenda items:', e);
+            const err = e instanceof Error ? e : new Error(String(e));
+            LogError('MeetingOverviewPanel.LoadDetails', undefined, err);
+            this.AgendaItems = [];
+            this.Meeting = null;
+            this.ErrorMessage = err.message;
+            this.cdr.markForCheck();
         }
     }
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -37,7 +38,18 @@ describe('BizApps Committees — Record Access Slice 6A', () => {
             assert.ok(pv.FilterText.postgresql.includes("'{{IsAnonymous}}' <> '1'"));
             assert.ok(pv.FilterText.postgresql.includes('NOW()'));
             assert.ok(!pv.FilterText.postgresql.includes('GETUTCDATE()'));
+            assert.ok(!pv.FilterText.postgresql.includes('"__mj_BizApps'), `${f.fields.Name} PG variant must use lowercase schema names`);
         }
+
+        const termsFilter = filters.find((f) => f.primaryKey.ID === 'C0300001-0000-4000-8000-000000000002');
+        assert.ok(termsFilter.fields.FilterText.includes('RecordHierarchyClosure'), 'Terms RLS must support parent Committee Containment closure');
+        const termsPg = JSON.parse(termsFilter.fields.PlatformVariants).FilterText.postgresql;
+        assert.ok(termsPg.includes('__mj_bizappscollaboration."Space"'));
+        assert.ok(termsPg.includes('"RecordHierarchyClosure"'));
+
+        const motionsFilter = filters.find((f) => f.primaryKey.ID === 'C0300001-0000-4000-8000-000000000005');
+        const motionsPg = JSON.parse(motionsFilter.fields.PlatformVariants).FilterText.postgresql;
+        assert.ok(motionsPg.includes('__mj_bizappscommittees."Membership"'));
     });
 
     it('declares MaintainClosure metadata on Comments.ParentCommentID and valid EntityAccessPolicy metadata', () => {
@@ -89,6 +101,26 @@ describe('BizApps Committees — Record Access Slice 6A', () => {
             assert.ok(pg.includes(`${trig}_upd`), `PG missing ${trig}_upd`);
             assert.ok(pg.includes(`${trig}_del`), `PG missing ${trig}_del`);
         }
+
+        // Companion Space.ParentID reparent trigger + ANONYMOUS_USER_ID exclusion
+        assert.ok(sql.includes('trgSpace_ParentID_SyncCommitteeRecordAccess'));
+        assert.ok(pg.includes('trgSpace_ParentID_SyncCommitteeRecordAccess_func'));
+        assert.ok(pg.includes('trgSpace_ParentID_SyncCommitteeRecordAccess_upd'));
+        assert.ok(sql.includes("p.[LinkedUserID] <> '273910DF-28F1-45C1-A8F8-6E9AD8E5F008'"));
+        assert.ok(pg.includes(`p."LinkedUserID" <> '273910DF-28F1-45C1-A8F8-6E9AD8E5F008'::uuid`));
+
+        // Lowercase PG schema names + exact split-bake v1 provenance header
+        assert.ok(!pg.includes('"__mj_BizApps'), 'PG migration must not use quoted mixed-case schema names');
+        assert.ok(pg.includes('__mj_bizappscommittees'));
+        assert.ok(pg.includes('__mj_bizappscollaboration'));
+        assert.ok(pg.includes('__mj_bizappscommon'));
+
+        const sqlSha = createHash('sha256').update(readFileSync(SQL_PATH)).digest('hex');
+        const firstLine = pg.split('\n', 1)[0];
+        assert.equal(
+            firstLine,
+            `-- @mj-pg-provenance: split-bake v1 source=V202612081000__v6.4.x__RecordAccess_Committees_Policies_And_Backfill.sql source-sha256=${sqlSha} mode=baked`,
+        );
 
         assert.ok(!sql.includes('fnCollaborationAccess'));
         assert.ok(!pg.includes('fnCollaborationAccess'));

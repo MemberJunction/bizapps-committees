@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migration: V202612071800__v6.3.x__Committee_Organization_From_Space.sql
+-- Migration: V202612081150__v6.3.x__Committee_Organization_From_Space.sql
 --
 -- A committee's organization is its space's organization.
 --
@@ -126,7 +126,7 @@ GO
 /*
  * ==== CODEGEN OUTPUT - DO NOT EDIT BELOW THIS LINE ====
  * Generated automatically by MemberJunction CodeGen (this repo's mj.config.cjs) after the DDL above, with
- * Committees: Committees set to a layered base view (vwCommitteesGenerated); see V202612071801.
+ * Committees: Committees set to a layered base view (vwCommitteesGenerated); see V202612081151.
  */
 
 /* SQL text to update existing entities from schema */

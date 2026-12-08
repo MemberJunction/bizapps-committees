@@ -13,7 +13,7 @@ export interface CreateCommitteeInput {
     Description?: string | null;
     MissionStatement?: string | null;
     /** A committee of the same organization. */
-    ParentCommitteeID?: string | null;
+    ParentID?: string | null;
     /**
      * Whether every Committees user may open the committee. Defaults to false: a private committee is
      * open only to Committees staff and its members, which is what an app that isolates

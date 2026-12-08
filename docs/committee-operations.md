@@ -29,7 +29,7 @@ The dialog then hides Status and Charter Document URL on create; both are set by
 | `Name` | Required, at most 255 characters. Stored trimmed with inner whitespace collapsed. |
 | `TypeID` | A `Committees: Types` record. Required. |
 | `Description`, `MissionStatement` | Optional. |
-| `ParentCommitteeID` | Optional; must be a committee of the same organization. |
+| `ParentID` | Optional; must be a committee of the same organization. |
 | `IsPublic` | Optional; **false** when omitted. |
 
 Output: `{ CommitteeID, Name }` (the name as stored).

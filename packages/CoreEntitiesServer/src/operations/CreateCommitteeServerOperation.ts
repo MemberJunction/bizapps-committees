@@ -37,7 +37,7 @@ interface CommitteeRequest {
     OrganizationID: string;
     Name: string;
     TypeID: string;
-    ParentCommitteeID: string | null;
+    ParentID: string | null;
 }
 
 @RegisterClass(BaseRemotableOperation, CommitteesOperation.CreateCommittee)
@@ -67,9 +67,9 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
         const nameReason = CommitteeOperationRules.NameReason(input.Name);
         if (nameReason != null) CommitteeOperationSupport.Refuse(nameReason);
         if (!IsValidUUID(input.TypeID)) CommitteeOperationSupport.Refuse(CommitteeOperationRules.TypeRequiredReason);
-        const parent = input.ParentCommitteeID ?? null;
+        const parent = input.ParentID ?? null;
         if (parent != null && !IsValidUUID(parent)) CommitteeOperationSupport.Refuse(CommitteeOperationRules.ParentOrganizationReason);
-        return { OrganizationID: input.OrganizationID, Name: CommitteeOperationRules.NormalizeName(input.Name), TypeID: input.TypeID, ParentCommitteeID: parent };
+        return { OrganizationID: input.OrganizationID, Name: CommitteeOperationRules.NormalizeName(input.Name), TypeID: input.TypeID, ParentID: parent };
     }
 
     /**
@@ -79,7 +79,7 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
      * and is not capped, so an organization with many committees is checked against all of them.
      */
     private async checkReferences(request: CommitteeRequest, provider: IMetadataProvider, system: UserInfo): Promise<void> {
-        const parentFilter = request.ParentCommitteeID != null ? `ID = '${request.ParentCommitteeID}'` : '1 = 0';
+        const parentFilter = request.ParentID != null ? `ID = '${request.ParentID}'` : '1 = 0';
         const namePattern = EscapeSQLString(CommitteeOperationRules.NameLikePattern(request.Name));
         // N'…' on SQL Server, so a name outside the code page is compared as written, not as '?'.
         const unicodePrefix = provider instanceof DatabaseProviderBase && provider.PlatformKey === 'postgresql' ? '' : 'N';
@@ -97,7 +97,7 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
         if (CommitteeOperationRules.NameTaken(request.Name, names)) {
             CommitteeOperationSupport.Refuse(CommitteeOperationRules.DuplicateNameReason(request.Name));
         }
-        if (request.ParentCommitteeID != null) {
+        if (request.ParentID != null) {
             const parent = (parents as CommitteeNameRow[])[0];
             if (parent == null || !UUIDsEqual(parent.OrganizationID, request.OrganizationID)) {
                 CommitteeOperationSupport.Refuse(CommitteeOperationRules.ParentOrganizationReason);
@@ -119,7 +119,7 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
         committee.Name = request.Name;
         committee.TypeID = request.TypeID;
         committee.OrganizationID = request.OrganizationID;
-        committee.ParentCommitteeID = request.ParentCommitteeID;
+        committee.ParentID = request.ParentID;
         committee.Description = input.Description?.trim() || null;
         committee.MissionStatement = input.MissionStatement?.trim() || null;
         committee.Status = 'Active';

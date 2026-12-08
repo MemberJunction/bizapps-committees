@@ -120,7 +120,7 @@ describe('CommitteeEditOptions', () => {
                 TypeID: STANDING,
                 Description: null,
                 MissionStatement: 'Keep standards current.',
-                ParentCommitteeID: null,
+                ParentID: null,
                 IsPublic: false,
             });
         });
@@ -136,7 +136,7 @@ describe('CommitteeEditOptions', () => {
             });
             expect(input.Name).toBe('');
             expect(input.TypeID).toBe('');
-            expect(input.ParentCommitteeID).toBe(AD_HOC);
+            expect(input.ParentID).toBe(AD_HOC);
             expect(input.IsPublic).toBe(true);
         });
     });

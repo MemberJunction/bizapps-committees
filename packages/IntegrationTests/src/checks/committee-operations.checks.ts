@@ -176,7 +176,7 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const op = new CreateCommitteeServerOperation();
             const badType = await op.Execute({ OrganizationID: f.OrganizationID, Name: `${f.Name} B`, TypeID: '00000000-0000-4000-8000-000000000000' }, { provider: provider(ctx), user: f.Staff });
             Assert(!badType.Success && badType.ErrorMessage === 'Choose a committee type.', `type: ${badType.ErrorMessage}`);
-            const badParent = await op.Execute({ OrganizationID: f.OtherOrganizationID, Name: `${f.Name} C`, TypeID: f.TypeID, ParentCommitteeID: f.CommitteeID }, { provider: provider(ctx), user: f.Staff });
+            const badParent = await op.Execute({ OrganizationID: f.OtherOrganizationID, Name: `${f.Name} C`, TypeID: f.TypeID, ParentID: f.CommitteeID }, { provider: provider(ctx), user: f.Staff });
             Assert(!badParent.Success && badParent.ErrorMessage === 'The parent committee must belong to the same organization.', `parent: ${badParent.ErrorMessage}`);
         },
     },

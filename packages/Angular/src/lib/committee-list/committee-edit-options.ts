@@ -123,7 +123,7 @@ export class CommitteeEditOptions {
             TypeID: fields.TypeID ?? '',
             Description: CommitteeEditOptions.textOrNull(fields.Description),
             MissionStatement: CommitteeEditOptions.textOrNull(fields.MissionStatement),
-            ParentCommitteeID: fields.ParentID ?? null,
+            ParentID: fields.ParentID ?? null,
             IsPublic: fields.IsPublic,
         };
     }

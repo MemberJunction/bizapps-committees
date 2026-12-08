@@ -29,6 +29,25 @@
     "fields": {
       "AllowUserSearchAPI": false,
       "AutoUpdateAllowUserSearchAPI": false
+    },
+    "relatedEntities": {
+      "MJ: Entity Fields": [
+        {
+          "primaryKey": {
+            "ID": "@lookup:MJ: Entity Fields.EntityID=@lookup:MJ: Entities.Name=Committees: Comments&Name=ParentCommentID"
+          },
+          "fields": {
+            "Configuration": {
+              "Hierarchy": {
+                "IsHierarchy": true,
+                "MaintainClosure": true,
+                "ClosureInheritanceScope": "Containment",
+                "MaxClosureDepth": 32
+              }
+            }
+          }
+        }
+      ]
     }
   },
   {

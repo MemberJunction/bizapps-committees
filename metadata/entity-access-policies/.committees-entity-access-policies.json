@@ -1,0 +1,351 @@
+[
+  {
+    "primaryKey": {
+      "ID": "89464CCB-D565-4C0A-89CE-3E77A06FAEED"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "Name": "Committees: Committee Principal Access",
+      "Description": "Grants Committee principal members (projected from active Memberships via PrincipalGroupMember) read/update access on the Committee and propagates to linked records.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Committee",
+      "PrincipalIDField": "ID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "229DC6AC-CE5D-41A5-B59F-0922FDA974A8"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "Name": "Committees: Committee Space Principal Access",
+      "Description": "Grants Collaboration Space principal members (Committee IsA Space) access on the Committee via Space.ID.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Space",
+      "PrincipalIDField": "ID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "1E25F991-875B-442B-87E7-E84A6F0067DA"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "Name": "Committees: Term Principal Access",
+      "Description": "Grants Committee principal members (projected from active Term Memberships) access on the Term and propagates to linked records.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Committee",
+      "PrincipalIDField": "ID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "9FA285E4-EC09-429A-814C-F582E2E0E158"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "Name": "Committees: Term Space Principal Access",
+      "Description": "Grants Collaboration Space principal members (Term IsA Space) access on the Term via Space.ID.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Space",
+      "PrincipalIDField": "ID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "3E72AE42-9966-4236-98A9-F9DCA51283C4"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Memberships",
+      "Name": "Committees: Memberships Inherit Term",
+      "Description": "Inherits record access on Membership rows from the parent Term via TermID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "TermID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "3325D14E-3B51-4A77-B404-AC1C5E8C895D"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "Name": "Committees: Meeting Governance Inherit Committee",
+      "Description": "Inherits record access on MeetingGovernance rows from the owning Committee via CommitteeID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "CommitteeID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "0597AAFE-404B-41E0-A2B9-A71DE486A523"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "Name": "Committees: Meeting Governance Inherit Meeting",
+      "Description": "Inherits record access on MeetingGovernance rows from the linked Tasks Meeting via MeetingID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "MeetingID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "704E8C53-C046-4BB9-8497-D5A090D0B8AE"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "Name": "Committees: Motions Inherit Committee",
+      "Description": "Inherits record access on Motion rows from the parent Committee via CommitteeID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "CommitteeID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "163D5C47-A80C-46C8-AB25-632945A5ED2F"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "Name": "Committees: Motions Inherit Meeting",
+      "Description": "Inherits record access on Motion rows from the linked Tasks Meeting via MeetingID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "MeetingID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "F7CA438F-2FBD-49B2-A2A8-1CF65ED0F9BF"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Minutes",
+      "Name": "Committees: Minutes Inherit Meeting",
+      "Description": "Inherits record access on Minute rows from the linked Tasks Meeting via MeetingID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "MeetingID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "E77A505C-ACD0-4E7E-89D3-7C3DB64B0671"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifacts",
+      "Name": "Committees: Artifacts Inherit Committee",
+      "Description": "Inherits record access on Committee Artifact rows from the owning Committee via CommitteeID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "CommitteeID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "CF24343C-FA48-4F5F-BC14-D45454677310"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifacts",
+      "Name": "Committees: Artifacts Inherit Meeting",
+      "Description": "Inherits record access on Committee Artifact rows from the linked Tasks Meeting via MeetingID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "MeetingID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "3D396E56-CF39-497E-8234-212D13B76A08"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "Name": "Committees: Comments Inherit Committee",
+      "Description": "Inherits record access on Committee Comment rows from the owning Committee via CommitteeID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "CommitteeID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 10
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "0B7AC218-D18A-4776-B7F3-B458DC0908DE"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "Name": "Committees: Comments Inherit Meeting",
+      "Description": "Inherits record access on Committee Comment rows from the linked Tasks Meeting via MeetingID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Tasks: Meetings",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "MeetingID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 20
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "42610BE6-6F87-4DBB-9984-360F81A9B698"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "Name": "Committees: Comments Containment Thread",
+      "Description": "Resolves nested Comment thread access via same-entity Containment closure on ParentCommentID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "TargetRecordField": "ID",
+      "ParentEntityField": "ParentCommentID",
+      "DefaultMaxVisibilityTier": 2,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "IsActive": true,
+      "Sequence": 30
+    }
+  }
+]

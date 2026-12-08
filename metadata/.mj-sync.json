@@ -25,6 +25,7 @@
     "entities",
     "entity-fields",
     "entity-relationships",
+    "entity-access-policies",
     "row-level-security-filters",
     "entity-permissions",
     "chief-of-staff-skills",

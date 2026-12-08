@@ -2,8 +2,11 @@
   "$comment": "The line status record. Each release line, the MJ version it was cut for, and whether it is open or LTS. CI reads the copy on next; have one of its CODEOWNERS review changes. See guides/RELEASE_LINES.md.",
   "next": {
     "edgeOnlyMigrations": [
+      "V202611231141__v1.6.x__AgendaItem_Record_Link.sql",
       "V202611261400__v6.3.x__Minute_And_Artifact_MJArtifactID.sql",
-      "V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql"
+      "V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql",
+      "V202612071800__v6.3.x__Committee_Organization_From_Space.sql",
+      "V202612071801__v6.3.x__Committee_Layered_Base_View.sql"
     ]
   },
   "lines": {

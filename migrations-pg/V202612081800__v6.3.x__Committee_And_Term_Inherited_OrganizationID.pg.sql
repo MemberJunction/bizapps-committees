@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612081800__v6.3.x__Committee_And_Term_Inherited_OrganizationID.sql source-sha256=7ab91aa39ef0e25893d1b22fedc1d2c9b04b5ac3229821ec0304cf538b0ac0c4 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612081800__v6.3.x__Committee_And_Term_Inherited_OrganizationID.sql source-sha256=28722604b255fcd29257db7ef05c49c570f505372f42b1b3ef41df99d15454e1 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
@@ -43,10 +43,9 @@ CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_Committee_TypeID" ON __mj_BizAppsCo
 
 -- ===================== Views =====================
 
-DROP VIEW IF EXISTS __mj_BizAppsCommittees."vwCommitteesGenerated" CASCADE;
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
+  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
   v_target_name CONSTANT TEXT := 'vwCommitteesGenerated';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwCommitteesGenerated"
 AS SELECT
@@ -135,10 +134,9 @@ EXCEPTION WHEN invalid_table_definition THEN
 END;
 $do$;
 
-DROP VIEW IF EXISTS __mj_BizAppsCommittees."vwTerms" CASCADE;
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
+  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
   v_target_name CONSTANT TEXT := 'vwTerms';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwTerms"
 AS SELECT
@@ -222,10 +220,9 @@ EXCEPTION WHEN invalid_table_definition THEN
 END;
 $do$;
 
-DROP VIEW IF EXISTS __mj_BizAppsCommittees."vwCommitteesGenerated" CASCADE;
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
+  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
   v_target_name CONSTANT TEXT := 'vwCommitteesGenerated';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwCommitteesGenerated"
 AS SELECT
@@ -314,10 +311,9 @@ EXCEPTION WHEN invalid_table_definition THEN
 END;
 $do$;
 
-DROP VIEW IF EXISTS __mj_BizAppsCommittees."vwTerms" CASCADE;
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
+  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
   v_target_name CONSTANT TEXT := 'vwTerms';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwTerms"
 AS SELECT
@@ -408,7 +404,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spCreateCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -455,7 +451,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spUpdateCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -500,7 +496,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spDeleteCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -531,7 +527,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spCreateTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -564,7 +560,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spUpdateTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -599,7 +595,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spDeleteTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -630,7 +626,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spCreateCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -677,7 +673,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spUpdateCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -722,7 +718,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spDeleteCommittee'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -753,7 +749,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spCreateTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -786,7 +782,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spUpdateTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -821,7 +817,7 @@ DO $$ DECLARE r record;
 BEGIN
   FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
            WHERE proname = 'spDeleteTerm'
-             AND pronamespace = '__mj_bizappscommittees'::regnamespace
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
   LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
   END LOOP;
 END $$;
@@ -845,6 +841,840 @@ DELETE FROM
     ELSE
         RETURN QUERY SELECT p_ID::UUID AS "_result_id";
     END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateArtifactType'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateArtifactType"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_Name VARCHAR(100) DEFAULT NULL,
+    IN p_Description_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Description TEXT DEFAULT NULL,
+    IN p_ExtendedEntityID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ExtendedEntityID UUID DEFAULT NULL,
+    IN p_IconClass_Clear BOOLEAN DEFAULT FALSE,
+    IN p_IconClass VARCHAR(100) DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwArtifactTypes" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."ArtifactType"
+            (
+                "ID",
+                "Name",
+                "Description",
+                "ExtendedEntityID",
+                "IconClass"
+            )
+        VALUES
+            (
+                p_ID,
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                CASE WHEN p_ExtendedEntityID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExtendedEntityID, NULL) END,
+                CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."ArtifactType"
+            (
+                "Name",
+                "Description",
+                "ExtendedEntityID",
+                "IconClass"
+            )
+        VALUES
+            (
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                CASE WHEN p_ExtendedEntityID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExtendedEntityID, NULL) END,
+                CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwArtifactTypes" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateArtifact'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateArtifact"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_CommitteeID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_CommitteeID UUID DEFAULT NULL,
+    IN p_MeetingID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MeetingID UUID DEFAULT NULL,
+    IN p_AgendaItemID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_AgendaItemID UUID DEFAULT NULL,
+    IN p_TaskID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_TaskID UUID DEFAULT NULL,
+    IN p_Name VARCHAR(255) DEFAULT NULL,
+    IN p_Description_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Description TEXT DEFAULT NULL,
+    IN p_ArtifactTypeID UUID DEFAULT NULL,
+    IN p_Provider VARCHAR(50) DEFAULT NULL,
+    IN p_ExternalID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ExternalID VARCHAR(500) DEFAULT NULL,
+    IN p_URL VARCHAR(2000) DEFAULT NULL,
+    IN p_MimeType_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MimeType VARCHAR(100) DEFAULT NULL,
+    IN p_FileSize_Clear BOOLEAN DEFAULT FALSE,
+    IN p_FileSize BIGINT DEFAULT NULL,
+    IN p_UploadedByPersonID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_UploadedByPersonID UUID DEFAULT NULL,
+    IN p_MJArtifactID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MJArtifactID UUID DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwArtifacts" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Artifact"
+            (
+                "ID",
+                "CommitteeID",
+                "MeetingID",
+                "AgendaItemID",
+                "TaskID",
+                "Name",
+                "Description",
+                "ArtifactTypeID",
+                "Provider",
+                "ExternalID",
+                "URL",
+                "MimeType",
+                "FileSize",
+                "UploadedByPersonID",
+                "MJArtifactID"
+            )
+        VALUES
+            (
+                p_ID,
+                CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                CASE WHEN p_TaskID_Clear = TRUE THEN NULL ELSE COALESCE(p_TaskID, NULL) END,
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                p_ArtifactTypeID,
+                p_Provider,
+                CASE WHEN p_ExternalID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExternalID, NULL) END,
+                p_URL,
+                CASE WHEN p_MimeType_Clear = TRUE THEN NULL ELSE COALESCE(p_MimeType, NULL) END,
+                CASE WHEN p_FileSize_Clear = TRUE THEN NULL ELSE COALESCE(p_FileSize, NULL) END,
+                CASE WHEN p_UploadedByPersonID_Clear = TRUE THEN NULL ELSE COALESCE(p_UploadedByPersonID, NULL) END,
+                CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Artifact"
+            (
+                "CommitteeID",
+                "MeetingID",
+                "AgendaItemID",
+                "TaskID",
+                "Name",
+                "Description",
+                "ArtifactTypeID",
+                "Provider",
+                "ExternalID",
+                "URL",
+                "MimeType",
+                "FileSize",
+                "UploadedByPersonID",
+                "MJArtifactID"
+            )
+        VALUES
+            (
+                CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                CASE WHEN p_TaskID_Clear = TRUE THEN NULL ELSE COALESCE(p_TaskID, NULL) END,
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                p_ArtifactTypeID,
+                p_Provider,
+                CASE WHEN p_ExternalID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExternalID, NULL) END,
+                p_URL,
+                CASE WHEN p_MimeType_Clear = TRUE THEN NULL ELSE COALESCE(p_MimeType, NULL) END,
+                CASE WHEN p_FileSize_Clear = TRUE THEN NULL ELSE COALESCE(p_FileSize, NULL) END,
+                CASE WHEN p_UploadedByPersonID_Clear = TRUE THEN NULL ELSE COALESCE(p_UploadedByPersonID, NULL) END,
+                CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwArtifacts" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateComment'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateComment"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_CommitteeID UUID DEFAULT NULL,
+    IN p_MeetingID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MeetingID UUID DEFAULT NULL,
+    IN p_AgendaItemID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_AgendaItemID UUID DEFAULT NULL,
+    IN p_TaskID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_TaskID UUID DEFAULT NULL,
+    IN p_ArtifactID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ArtifactID UUID DEFAULT NULL,
+    IN p_ParentCommentID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ParentCommentID UUID DEFAULT NULL,
+    IN p_PersonID UUID DEFAULT NULL,
+    IN p_CommentText TEXT DEFAULT NULL,
+    IN p_MentionedPersonIDs_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MentionedPersonIDs TEXT DEFAULT NULL,
+    IN p_IsResolved BOOLEAN DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwComments" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Comment"
+            (
+                "ID",
+                "CommitteeID",
+                "MeetingID",
+                "AgendaItemID",
+                "TaskID",
+                "ArtifactID",
+                "ParentCommentID",
+                "PersonID",
+                "CommentText",
+                "MentionedPersonIDs",
+                "IsResolved"
+            )
+        VALUES
+            (
+                p_ID,
+                p_CommitteeID,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                CASE WHEN p_TaskID_Clear = TRUE THEN NULL ELSE COALESCE(p_TaskID, NULL) END,
+                CASE WHEN p_ArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_ArtifactID, NULL) END,
+                CASE WHEN p_ParentCommentID_Clear = TRUE THEN NULL ELSE COALESCE(p_ParentCommentID, NULL) END,
+                p_PersonID,
+                p_CommentText,
+                CASE WHEN p_MentionedPersonIDs_Clear = TRUE THEN NULL ELSE COALESCE(p_MentionedPersonIDs, NULL) END,
+                COALESCE(p_IsResolved, FALSE)
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Comment"
+            (
+                "CommitteeID",
+                "MeetingID",
+                "AgendaItemID",
+                "TaskID",
+                "ArtifactID",
+                "ParentCommentID",
+                "PersonID",
+                "CommentText",
+                "MentionedPersonIDs",
+                "IsResolved"
+            )
+        VALUES
+            (
+                p_CommitteeID,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                CASE WHEN p_TaskID_Clear = TRUE THEN NULL ELSE COALESCE(p_TaskID, NULL) END,
+                CASE WHEN p_ArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_ArtifactID, NULL) END,
+                CASE WHEN p_ParentCommentID_Clear = TRUE THEN NULL ELSE COALESCE(p_ParentCommentID, NULL) END,
+                p_PersonID,
+                p_CommentText,
+                CASE WHEN p_MentionedPersonIDs_Clear = TRUE THEN NULL ELSE COALESCE(p_MentionedPersonIDs, NULL) END,
+                COALESCE(p_IsResolved, FALSE)
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwComments" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateMeetingGovernance'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_MeetingID UUID DEFAULT NULL,
+    IN p_CommitteeID UUID DEFAULT NULL,
+    IN p_QuorumRequired_Clear BOOLEAN DEFAULT FALSE,
+    IN p_QuorumRequired INTEGER DEFAULT NULL,
+    IN p_QuorumMet_Clear BOOLEAN DEFAULT FALSE,
+    IN p_QuorumMet BOOLEAN DEFAULT NULL,
+    IN p_CallToOrderAt_Clear BOOLEAN DEFAULT FALSE,
+    IN p_CallToOrderAt TIMESTAMPTZ DEFAULT NULL,
+    IN p_AdjournedAt_Clear BOOLEAN DEFAULT FALSE,
+    IN p_AdjournedAt TIMESTAMPTZ DEFAULT NULL,
+    IN p_HasExecutiveSession BOOLEAN DEFAULT NULL,
+    IN p_PredictedQuorumRiskProbability_Clear BOOLEAN DEFAULT FALSE,
+    IN p_PredictedQuorumRiskProbability NUMERIC(5,4) DEFAULT NULL,
+    IN p_PredictedQuorumRiskBand_Clear BOOLEAN DEFAULT FALSE,
+    IN p_PredictedQuorumRiskBand VARCHAR(20) DEFAULT NULL,
+    IN p_PredictedQuorumRiskScoredAt_Clear BOOLEAN DEFAULT FALSE,
+    IN p_PredictedQuorumRiskScoredAt TIMESTAMPTZ DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwMeetingGovernances" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."MeetingGovernance"
+            (
+                "ID",
+                "MeetingID",
+                "CommitteeID",
+                "QuorumRequired",
+                "QuorumMet",
+                "CallToOrderAt",
+                "AdjournedAt",
+                "HasExecutiveSession",
+                "PredictedQuorumRiskProbability",
+                "PredictedQuorumRiskBand",
+                "PredictedQuorumRiskScoredAt"
+            )
+        VALUES
+            (
+                p_ID,
+                p_MeetingID,
+                p_CommitteeID,
+                CASE WHEN p_QuorumRequired_Clear = TRUE THEN NULL ELSE COALESCE(p_QuorumRequired, NULL) END,
+                CASE WHEN p_QuorumMet_Clear = TRUE THEN NULL ELSE COALESCE(p_QuorumMet, NULL) END,
+                CASE WHEN p_CallToOrderAt_Clear = TRUE THEN NULL ELSE COALESCE(p_CallToOrderAt, NULL) END,
+                CASE WHEN p_AdjournedAt_Clear = TRUE THEN NULL ELSE COALESCE(p_AdjournedAt, NULL) END,
+                COALESCE(p_HasExecutiveSession, FALSE),
+                CASE WHEN p_PredictedQuorumRiskProbability_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskProbability, NULL) END,
+                CASE WHEN p_PredictedQuorumRiskBand_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskBand, NULL) END,
+                CASE WHEN p_PredictedQuorumRiskScoredAt_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskScoredAt, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."MeetingGovernance"
+            (
+                "MeetingID",
+                "CommitteeID",
+                "QuorumRequired",
+                "QuorumMet",
+                "CallToOrderAt",
+                "AdjournedAt",
+                "HasExecutiveSession",
+                "PredictedQuorumRiskProbability",
+                "PredictedQuorumRiskBand",
+                "PredictedQuorumRiskScoredAt"
+            )
+        VALUES
+            (
+                p_MeetingID,
+                p_CommitteeID,
+                CASE WHEN p_QuorumRequired_Clear = TRUE THEN NULL ELSE COALESCE(p_QuorumRequired, NULL) END,
+                CASE WHEN p_QuorumMet_Clear = TRUE THEN NULL ELSE COALESCE(p_QuorumMet, NULL) END,
+                CASE WHEN p_CallToOrderAt_Clear = TRUE THEN NULL ELSE COALESCE(p_CallToOrderAt, NULL) END,
+                CASE WHEN p_AdjournedAt_Clear = TRUE THEN NULL ELSE COALESCE(p_AdjournedAt, NULL) END,
+                COALESCE(p_HasExecutiveSession, FALSE),
+                CASE WHEN p_PredictedQuorumRiskProbability_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskProbability, NULL) END,
+                CASE WHEN p_PredictedQuorumRiskBand_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskBand, NULL) END,
+                CASE WHEN p_PredictedQuorumRiskScoredAt_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskScoredAt, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwMeetingGovernances" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateMembership'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMembership"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_PersonID UUID DEFAULT NULL,
+    IN p_RoleID UUID DEFAULT NULL,
+    IN p_TermID UUID DEFAULT NULL,
+    IN p_StartDate DATE DEFAULT NULL,
+    IN p_EndDate_Clear BOOLEAN DEFAULT FALSE,
+    IN p_EndDate DATE DEFAULT NULL,
+    IN p_Status VARCHAR(50) DEFAULT NULL,
+    IN p_EndReason_Clear BOOLEAN DEFAULT FALSE,
+    IN p_EndReason VARCHAR(100) DEFAULT NULL,
+    IN p_Notes_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Notes TEXT DEFAULT NULL,
+    IN p_RenewalIntent_Clear BOOLEAN DEFAULT FALSE,
+    IN p_RenewalIntent VARCHAR(20) DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwMemberships" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Membership"
+            (
+                "ID",
+                "PersonID",
+                "RoleID",
+                "TermID",
+                "StartDate",
+                "EndDate",
+                "Status",
+                "EndReason",
+                "Notes",
+                "RenewalIntent"
+            )
+        VALUES
+            (
+                p_ID,
+                p_PersonID,
+                p_RoleID,
+                p_TermID,
+                p_StartDate,
+                CASE WHEN p_EndDate_Clear = TRUE THEN NULL ELSE COALESCE(p_EndDate, NULL) END,
+                COALESCE(p_Status, 'Active'),
+                CASE WHEN p_EndReason_Clear = TRUE THEN NULL ELSE COALESCE(p_EndReason, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_RenewalIntent_Clear = TRUE THEN NULL ELSE COALESCE(p_RenewalIntent, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Membership"
+            (
+                "PersonID",
+                "RoleID",
+                "TermID",
+                "StartDate",
+                "EndDate",
+                "Status",
+                "EndReason",
+                "Notes",
+                "RenewalIntent"
+            )
+        VALUES
+            (
+                p_PersonID,
+                p_RoleID,
+                p_TermID,
+                p_StartDate,
+                CASE WHEN p_EndDate_Clear = TRUE THEN NULL ELSE COALESCE(p_EndDate, NULL) END,
+                COALESCE(p_Status, 'Active'),
+                CASE WHEN p_EndReason_Clear = TRUE THEN NULL ELSE COALESCE(p_EndReason, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_RenewalIntent_Clear = TRUE THEN NULL ELSE COALESCE(p_RenewalIntent, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwMemberships" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateMinute'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMinute"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_ArtifactID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ArtifactID UUID DEFAULT NULL,
+    IN p_MeetingID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MeetingID UUID DEFAULT NULL,
+    IN p_Content_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Content TEXT DEFAULT NULL,
+    IN p_ApprovalStatus VARCHAR(50) DEFAULT NULL,
+    IN p_ApprovedAt_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ApprovedAt TIMESTAMPTZ DEFAULT NULL,
+    IN p_ApprovedByMeetingID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ApprovedByMeetingID UUID DEFAULT NULL,
+    IN p_Notes_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Notes TEXT DEFAULT NULL,
+    IN p_MJArtifactID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MJArtifactID UUID DEFAULT NULL,
+    IN p_ApprovedArtifactVersionID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ApprovedArtifactVersionID UUID DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwMinutes" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Minute"
+            (
+                "ID",
+                "ArtifactID",
+                "MeetingID",
+                "Content",
+                "ApprovalStatus",
+                "ApprovedAt",
+                "ApprovedByMeetingID",
+                "Notes",
+                "MJArtifactID",
+                "ApprovedArtifactVersionID"
+            )
+        VALUES
+            (
+                p_ID,
+                CASE WHEN p_ArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_ArtifactID, NULL) END,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_Content_Clear = TRUE THEN NULL ELSE COALESCE(p_Content, NULL) END,
+                COALESCE(p_ApprovalStatus, 'Draft'),
+                CASE WHEN p_ApprovedAt_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedAt, NULL) END,
+                CASE WHEN p_ApprovedByMeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedByMeetingID, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END,
+                CASE WHEN p_ApprovedArtifactVersionID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedArtifactVersionID, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Minute"
+            (
+                "ArtifactID",
+                "MeetingID",
+                "Content",
+                "ApprovalStatus",
+                "ApprovedAt",
+                "ApprovedByMeetingID",
+                "Notes",
+                "MJArtifactID",
+                "ApprovedArtifactVersionID"
+            )
+        VALUES
+            (
+                CASE WHEN p_ArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_ArtifactID, NULL) END,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_Content_Clear = TRUE THEN NULL ELSE COALESCE(p_Content, NULL) END,
+                COALESCE(p_ApprovalStatus, 'Draft'),
+                CASE WHEN p_ApprovedAt_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedAt, NULL) END,
+                CASE WHEN p_ApprovedByMeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedByMeetingID, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END,
+                CASE WHEN p_ApprovedArtifactVersionID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedArtifactVersionID, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwMinutes" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateMotion'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMotion"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_MeetingID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MeetingID UUID DEFAULT NULL,
+    IN p_AgendaItemID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_AgendaItemID UUID DEFAULT NULL,
+    IN p_Sequence INTEGER DEFAULT NULL,
+    IN p_Name VARCHAR(255) DEFAULT NULL,
+    IN p_Description_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Description TEXT DEFAULT NULL,
+    IN p_MovedByMembershipID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_MovedByMembershipID UUID DEFAULT NULL,
+    IN p_SecondedByMembershipID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_SecondedByMembershipID UUID DEFAULT NULL,
+    IN p_Result VARCHAR(50) DEFAULT NULL,
+    IN p_ResultSummary_Clear BOOLEAN DEFAULT FALSE,
+    IN p_ResultSummary VARCHAR(255) DEFAULT NULL,
+    IN p_YesCount_Clear BOOLEAN DEFAULT FALSE,
+    IN p_YesCount INTEGER DEFAULT NULL,
+    IN p_NoCount_Clear BOOLEAN DEFAULT FALSE,
+    IN p_NoCount INTEGER DEFAULT NULL,
+    IN p_AbstainCount_Clear BOOLEAN DEFAULT FALSE,
+    IN p_AbstainCount INTEGER DEFAULT NULL,
+    IN p_Notes_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Notes TEXT DEFAULT NULL,
+    IN p_CommitteeID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_CommitteeID UUID DEFAULT NULL,
+    IN p_VotingElectionID_Clear BOOLEAN DEFAULT FALSE,
+    IN p_VotingElectionID UUID DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwMotions" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Motion"
+            (
+                "ID",
+                "MeetingID",
+                "AgendaItemID",
+                "Sequence",
+                "Name",
+                "Description",
+                "MovedByMembershipID",
+                "SecondedByMembershipID",
+                "Result",
+                "ResultSummary",
+                "YesCount",
+                "NoCount",
+                "AbstainCount",
+                "Notes",
+                "CommitteeID",
+                "VotingElectionID"
+            )
+        VALUES
+            (
+                p_ID,
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                COALESCE(p_Sequence, 1),
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                CASE WHEN p_MovedByMembershipID_Clear = TRUE THEN NULL ELSE COALESCE(p_MovedByMembershipID, NULL) END,
+                CASE WHEN p_SecondedByMembershipID_Clear = TRUE THEN NULL ELSE COALESCE(p_SecondedByMembershipID, NULL) END,
+                COALESCE(p_Result, 'Pending'),
+                CASE WHEN p_ResultSummary_Clear = TRUE THEN NULL ELSE COALESCE(p_ResultSummary, NULL) END,
+                CASE WHEN p_YesCount_Clear = TRUE THEN NULL ELSE COALESCE(p_YesCount, NULL) END,
+                CASE WHEN p_NoCount_Clear = TRUE THEN NULL ELSE COALESCE(p_NoCount, NULL) END,
+                CASE WHEN p_AbstainCount_Clear = TRUE THEN NULL ELSE COALESCE(p_AbstainCount, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
+                CASE WHEN p_VotingElectionID_Clear = TRUE THEN NULL ELSE COALESCE(p_VotingElectionID, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Motion"
+            (
+                "MeetingID",
+                "AgendaItemID",
+                "Sequence",
+                "Name",
+                "Description",
+                "MovedByMembershipID",
+                "SecondedByMembershipID",
+                "Result",
+                "ResultSummary",
+                "YesCount",
+                "NoCount",
+                "AbstainCount",
+                "Notes",
+                "CommitteeID",
+                "VotingElectionID"
+            )
+        VALUES
+            (
+                CASE WHEN p_MeetingID_Clear = TRUE THEN NULL ELSE COALESCE(p_MeetingID, NULL) END,
+                CASE WHEN p_AgendaItemID_Clear = TRUE THEN NULL ELSE COALESCE(p_AgendaItemID, NULL) END,
+                COALESCE(p_Sequence, 1),
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                CASE WHEN p_MovedByMembershipID_Clear = TRUE THEN NULL ELSE COALESCE(p_MovedByMembershipID, NULL) END,
+                CASE WHEN p_SecondedByMembershipID_Clear = TRUE THEN NULL ELSE COALESCE(p_SecondedByMembershipID, NULL) END,
+                COALESCE(p_Result, 'Pending'),
+                CASE WHEN p_ResultSummary_Clear = TRUE THEN NULL ELSE COALESCE(p_ResultSummary, NULL) END,
+                CASE WHEN p_YesCount_Clear = TRUE THEN NULL ELSE COALESCE(p_YesCount, NULL) END,
+                CASE WHEN p_NoCount_Clear = TRUE THEN NULL ELSE COALESCE(p_NoCount, NULL) END,
+                CASE WHEN p_AbstainCount_Clear = TRUE THEN NULL ELSE COALESCE(p_AbstainCount, NULL) END,
+                CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
+                CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
+                CASE WHEN p_VotingElectionID_Clear = TRUE THEN NULL ELSE COALESCE(p_VotingElectionID, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwMotions" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateRole'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateRole"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_Name VARCHAR(100) DEFAULT NULL,
+    IN p_Description_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Description TEXT DEFAULT NULL,
+    IN p_IsOfficer BOOLEAN DEFAULT NULL,
+    IN p_IsVotingRole BOOLEAN DEFAULT NULL,
+    IN p_DefaultPermissionsJSON_Clear BOOLEAN DEFAULT FALSE,
+    IN p_DefaultPermissionsJSON TEXT DEFAULT NULL,
+    IN p_Sequence INTEGER DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwRoles" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Role"
+            (
+                "ID",
+                "Name",
+                "Description",
+                "IsOfficer",
+                "IsVotingRole",
+                "DefaultPermissionsJSON",
+                "Sequence"
+            )
+        VALUES
+            (
+                p_ID,
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                COALESCE(p_IsOfficer, FALSE),
+                COALESCE(p_IsVotingRole, TRUE),
+                CASE WHEN p_DefaultPermissionsJSON_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultPermissionsJSON, NULL) END,
+                COALESCE(p_Sequence, 100)
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Role"
+            (
+                "Name",
+                "Description",
+                "IsOfficer",
+                "IsVotingRole",
+                "DefaultPermissionsJSON",
+                "Sequence"
+            )
+        VALUES
+            (
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                COALESCE(p_IsOfficer, FALSE),
+                COALESCE(p_IsVotingRole, TRUE),
+                CASE WHEN p_DefaultPermissionsJSON_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultPermissionsJSON, NULL) END,
+                COALESCE(p_Sequence, 100)
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwRoles" WHERE "ID" = p___mj_InsertedID;
+END;
+$$ LANGUAGE plpgsql;
+
+DO $$ DECLARE r record;
+BEGIN
+  FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc
+           WHERE proname = 'spCreateType'
+             AND pronamespace = '__mj_BizAppsCommittees'::regnamespace
+  LOOP EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+  END LOOP;
+END $$;
+CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateType"(
+    IN p_ID UUID DEFAULT NULL,
+    IN p_Name VARCHAR(100) DEFAULT NULL,
+    IN p_Description_Clear BOOLEAN DEFAULT FALSE,
+    IN p_Description TEXT DEFAULT NULL,
+    IN p_IsStandards BOOLEAN DEFAULT NULL,
+    IN p_DefaultTermMonths_Clear BOOLEAN DEFAULT FALSE,
+    IN p_DefaultTermMonths INTEGER DEFAULT NULL,
+    IN p_IconClass_Clear BOOLEAN DEFAULT FALSE,
+    IN p_IconClass VARCHAR(100) DEFAULT NULL
+)
+RETURNS SETOF __mj_BizAppsCommittees."vwTypes" AS
+$$
+DECLARE
+    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+BEGIN
+IF p_ID IS NOT NULL THEN
+        -- User provided a value, use it
+        INSERT INTO __mj_BizAppsCommittees."Type"
+            (
+                "ID",
+                "Name",
+                "Description",
+                "IsStandards",
+                "DefaultTermMonths",
+                "IconClass"
+            )
+        VALUES
+            (
+                p_ID,
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                COALESCE(p_IsStandards, FALSE),
+                CASE WHEN p_DefaultTermMonths_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultTermMonths, NULL) END,
+                CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
+            );
+    ELSE
+        -- No value provided, let database use its default (e.g., gen_random_uuid())
+        INSERT INTO __mj_BizAppsCommittees."Type"
+            (
+                "Name",
+                "Description",
+                "IsStandards",
+                "DefaultTermMonths",
+                "IconClass"
+            )
+        VALUES
+            (
+                p_Name,
+                CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
+                COALESCE(p_IsStandards, FALSE),
+                CASE WHEN p_DefaultTermMonths_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultTermMonths, NULL) END,
+                CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
+            );
+    END IF;
+    -- return the new record from the base view, which might have some calculated fields
+    
+    RETURN QUERY SELECT * FROM __mj_BizAppsCommittees."vwTypes" WHERE "ID" = p___mj_InsertedID;
 END;
 $$ LANGUAGE plpgsql;
 
@@ -1503,7 +2333,190 @@ DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spDeleteTerm" FRO
 DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spDeleteTerm" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 /* SQL text to update existing entity fields from schema (1 scoped entities) */
 
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Artifact Types */
 
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifactType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Artifacts */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Artifacts
+-- Item: spCreateArtifact
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Artifact
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Artifacts */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateArtifact" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Comments */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Comments
+-- Item: spCreateComment
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Comment
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Comments */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateComment" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Meeting Governances */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Meeting Governances
+-- Item: spCreateMeetingGovernance
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR MeetingGovernance
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Meeting Governances */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Memberships */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Memberships
+-- Item: spCreateMembership
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Membership
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Memberships */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMembership" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Minutes */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Minutes
+-- Item: spCreateMinute
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Minute
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Minutes */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMinute" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Motions */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Motions
+-- Item: spCreateMotion
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Motion
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Motions */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateMotion" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Roles */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Roles
+-- Item: spCreateRole
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Role
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Roles */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateRole" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate SQL for Committees: Types */
+-----------------------------------------------------------------
+-- SQL Code Generation
+-- Entity: Committees: Types
+-- Item: spCreateType
+--
+-- This was generated by the MemberJunction CodeGen tool.
+-- This file should NOT be edited by hand.
+-----------------------------------------------------------------
+
+------------------------------------------------------------
+----- CREATE PROCEDURE FOR Type
+------------------------------------------------------------;
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+/* spCreate Permissions for Committees: Types */
+
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" FROM "cdp_Developer"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN REVOKE EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" FROM "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
+DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spCreateType" TO "cdp_Developer", "cdp_Integration"; EXCEPTION WHEN others THEN NULL; END $$;
 -- ===================== Other =====================
 
 -- =============================================================================

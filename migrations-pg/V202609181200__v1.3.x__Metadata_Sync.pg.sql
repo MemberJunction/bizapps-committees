@@ -1,3 +1,4 @@
+-- @mj-pg-provenance: split-bake v1 source=V202609181200__v1.3.x__Metadata_Sync.sql source-sha256=014c31d996c7889bd11baa3d98eebcb0645d31b889a564a9faf6f051730989d2 mode=baked
 SET standard_conforming_strings = on;
 
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================

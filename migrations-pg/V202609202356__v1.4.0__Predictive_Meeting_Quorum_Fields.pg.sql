@@ -1,3 +1,4 @@
+-- @mj-pg-provenance: split-bake v1 source=V202609202356__v1.4.0__Predictive_Meeting_Quorum_Fields.sql source-sha256=086e33d0de51adfd84bcee37d83830857d49e5f3cd04a67539a94b112aa76ce9 mode=baked
 -- =============================================================================
 -- PostgreSQL counterpart of migrations/V202609202356__v1.4.0__Predictive_Meeting_Quorum_Fields.sql
 -- BizAppsCommittees: Add Predictive Meeting Quorum Risk Fields & Layered Views

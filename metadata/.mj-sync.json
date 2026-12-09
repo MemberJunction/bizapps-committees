@@ -14,6 +14,7 @@
     "filterType": "exclude"
   },
   "directoryOrder": [
+    "applications",
     "committee-types",
     "roles",
     "security-roles",

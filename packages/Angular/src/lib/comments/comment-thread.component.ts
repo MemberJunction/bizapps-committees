@@ -40,7 +40,7 @@ export class CommentThreadComponent implements OnInit {
     CommentTree: CommentNode[] = [];
     TotalCount = 0;
 
-    /** Auto-resolved from current MJ user → Person.LinkedUserID */
+    /** Auto-resolved from the current MJ user's Person */
     CurrentPersonID: string | null = null;
 
     private cdr = inject(ChangeDetectorRef);
@@ -115,7 +115,7 @@ export class CommentThreadComponent implements OnInit {
     // -----------------------------------------------------------------------
 
     /**
-     * Resolves current MJ user → Person via cached CommitteePermissionHelper
+     * Resolves the current MJ user's Person via cached CommitteePermissionHelper
      */
     private async resolveCurrentPersonID(): Promise<void> {
         this.CurrentPersonID = await CommitteePermissionHelper.GetCurrentPersonID();

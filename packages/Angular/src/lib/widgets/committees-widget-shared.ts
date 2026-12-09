@@ -14,7 +14,8 @@ import {
     type RunViewParams,
 } from '@memberjunction/core';
 import { UserInfoEngine } from '@memberjunction/core-entities';
-import { EscapeSQLString, IsValidUUID } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, UUIDsEqual } from '@memberjunction/global';
+import { ResolvePersonIDForUser, ResolvePersonIDsForUsers } from '@mj-biz-apps/committees-core';
 import {
     BaseDashboardPart,
     type CompiledWidgetComponentInstance,
@@ -144,10 +145,6 @@ export interface CommitteeScopeResolution {
 interface RawCommitteeLookupRow {
     readonly ID: string;
     readonly Name: string;
-}
-
-interface RawPersonLookupRow {
-    readonly ID: string;
 }
 
 interface RawMembershipTermRow {
@@ -410,31 +407,24 @@ export async function ResolveScopedCommittees(
         return buildCommitteeResolution(rows);
     }
 
-    // User-scoped resolution: User -> Person -> Active Memberships -> Terms -> Committees
+    // User-scoped resolution: User -> Person (the user's People link, else LinkedUserID) -> Active Memberships -> Terms -> Committees
     if (!CanReadWidgetEntity(provider, ENTITY_PEOPLE) || !CanReadWidgetEntity(provider, ENTITY_MEMBERSHIPS)) {
         return { CommitteeIds: [], CommitteeNamesById: new Map(), Failed: false, ErrorMessage: null };
     }
 
-    const peopleResults = await rv.RunViews(
-        [
-            {
-                EntityName: ENTITY_PEOPLE,
-                ExtraFilter: `LinkedUserID = ${QuoteValidatedUuid(scope.UserId)}`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-        ],
-        provider.CurrentUser,
-    );
-    const peopleRes = peopleResults[0];
-    if (!peopleRes?.Success) {
-        const msg = peopleRes?.ErrorMessage || 'Failed to resolve member person record.';
+    let personId: string | null = null;
+    try {
+        if (provider.CurrentUser && UUIDsEqual(provider.CurrentUser.ID, scope.UserId)) {
+            personId = await ResolvePersonIDForUser(provider.CurrentUser, provider, provider.CurrentUser);
+        } else {
+            const resolved = await ResolvePersonIDsForUsers([scope.UserId], provider, provider.CurrentUser);
+            personId = resolved.get(scope.UserId.toLowerCase()) ?? null;
+        }
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to resolve member person record.';
         LogError(operationName, undefined, msg);
         return { CommitteeIds: [], CommitteeNamesById: new Map(), Failed: true, ErrorMessage: msg };
     }
-    const peopleRows = (peopleRes.Results ?? []) as RawPersonLookupRow[];
-    const personId = peopleRows[0]?.ID;
     if (!IsNonEmptyValidUuid(personId)) {
         return { CommitteeIds: [], CommitteeNamesById: new Map(), Failed: false, ErrorMessage: null };
     }

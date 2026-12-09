@@ -41,6 +41,8 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
         ...actual,
         RunView: {
             FromMetadataProvider: () => ({
+                RunView: (params: RunViewParams, contextUser?: UserInfo) =>
+                    H.runViews([params], contextUser).then((results: RunViewResult<object>[]) => results[0]),
                 RunViews: H.runViews,
             }),
         },

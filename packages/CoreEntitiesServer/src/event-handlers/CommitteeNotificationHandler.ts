@@ -23,7 +23,7 @@ import { MJUserNotificationEntity } from '@memberjunction/core-entities';
 import { MJEvent, MJEventType, MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import { mjBizAppsTasksMeetingEntity, mjBizAppsTasksMeetingLinkEntity } from '@mj-biz-apps/tasks-entities';
 import { mjBizAppsVotingElectionEntity } from '@mj-biz-apps/voting-entities';
-import { MotionService } from '@mj-biz-apps/committees-core';
+import { MotionService, ResolveUserIDsForPeople } from '@mj-biz-apps/committees-core';
 import {
     mjBizAppsCommitteesCommentEntity,
     mjBizAppsCommitteesMembershipEntity,
@@ -461,32 +461,19 @@ async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserI
     return getLinkedUserIDsForPeople(personIDs, contextUser);
 }
 
+/**
+ * Resolves PersonIDs to their MJ UserIDs (the user's People link first, else LinkedUserID).
+ */
 async function getLinkedUserIDsForPeople(personIDs: string[], contextUser: UserInfo): Promise<string[]> {
     const validIDs = extractValidGuids(personIDs);
     if (validIDs.length === 0) return [];
-    const rv = new RunView();
-    const chunks = chunkArray(validIDs);
-    const results = await rv.RunViews(
-        chunks.map(chunk => ({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `ID IN (${chunk.map(id => `'${id}'`).join(',')}) AND LinkedUserID IS NOT NULL`,
-            Fields: ['ID', 'LinkedUserID'],
-            MaxRows: MAX_ROWS,
-            ResultType: 'simple' as const,
-        })),
-        contextUser
-    );
-
-    const userIDs: string[] = [];
-    for (const result of results) {
-        if (!result.Success) continue;
-        for (const p of (result.Results ?? []) as Array<{ ID: string; LinkedUserID: string | null }>) {
-            if (p.LinkedUserID) {
-                userIDs.push(p.LinkedUserID);
-            }
-        }
+    try {
+        const resolved = await ResolveUserIDsForPeople(validIDs, Metadata.Provider, contextUser);
+        return extractValidGuids([...resolved.values()]);
+    } catch (error) {
+        LogError(`[Committees] Failed to resolve users for people: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
     }
-    return extractValidGuids(userIDs);
 }
 
 async function createNotificationsForUsers(

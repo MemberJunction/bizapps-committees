@@ -23,7 +23,7 @@ function mockMeetingEntity(name: string): mjBizAppsTasksMeetingEntity {
         StartsAt: new Date('2026-12-01T15:00:00Z'),
         LocationType: 'Virtual',
         Location: null,
-        VideoProvider: null,
+        MeetingProvider: null,
     };
     return partial as mjBizAppsTasksMeetingEntity;
 }

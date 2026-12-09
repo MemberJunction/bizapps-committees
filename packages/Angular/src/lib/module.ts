@@ -102,7 +102,6 @@ import { BallotCloseDialogComponent } from './motions-ballots/ballot-close-dialo
 import { AgendaBuilderComponent } from './meeting-detail/agenda-builder.component';
 import { PersonCreateDialogComponent } from './shared/person-create-dialog.component';
 import { MemberHomeComponent, LoadMemberHome } from './member-home/member-home.component';
-import { AgendaRecordLinkComponent } from './agenda/agenda-record-link.component';
 import { LoadCommitteesWidgets } from './widgets';
 
 const GENERATED_FORM_COMPONENTS = [
@@ -187,7 +186,6 @@ const GENERATED_FORM_COMPONENTS = [
         ContactMethodListComponent,
         RelationshipListComponent,
         BizAppsTasksModule,
-        AgendaRecordLinkComponent,
         VotingExplorerBallotComponent,
         MinuteDocumentViewerComponent,
         CommitteeArtifactPreviewComponent,
@@ -201,7 +199,6 @@ const GENERATED_FORM_COMPONENTS = [
         CommitteeRosterTermsTabComponent,
     ],
     exports: [
-        AgendaRecordLinkComponent,
         CommitteeDashboardComponent,
         CommitteeListComponent,
         CommitteeEditDialogComponent,

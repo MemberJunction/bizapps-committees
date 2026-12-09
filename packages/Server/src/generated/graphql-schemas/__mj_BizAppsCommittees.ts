@@ -859,11 +859,11 @@ export class mjBizAppsCommitteesCommittee_ {
     StatusID?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    OrganizationID?: string;
+    ImageURL?: string;
         
     @Field({nullable: true}) 
-    ImageURL?: string;
+    @MaxLength(36)
+    OrganizationID?: string;
         
     @Field({nullable: true}) 
     @MaxLength(100)
@@ -950,10 +950,10 @@ export class CreatemjBizAppsCommitteesCommitteeInput {
     StatusID: string | null;
 
     @Field({ nullable: true })
-    OrganizationID: string | null;
+    ImageURL: string | null;
 
     @Field({ nullable: true })
-    ImageURL: string | null;
+    OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
@@ -1032,10 +1032,10 @@ export class UpdatemjBizAppsCommitteesCommitteeInput {
     StatusID?: string | null;
 
     @Field({ nullable: true })
-    OrganizationID?: string | null;
+    ImageURL?: string | null;
 
     @Field({ nullable: true })
-    ImageURL?: string | null;
+    OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];
@@ -2399,11 +2399,11 @@ export class mjBizAppsCommitteesTerm_ {
     StatusID?: string;
         
     @Field({nullable: true}) 
-    @MaxLength(36)
-    OrganizationID?: string;
+    ImageURL?: string;
         
     @Field({nullable: true}) 
-    ImageURL?: string;
+    @MaxLength(36)
+    OrganizationID?: string;
         
     @Field(() => [String], { nullable: true, description: `Field-level security: when non-null, the fields on this entity the calling user may read. Any other field arriving as null was withheld by the server rather than genuinely empty. Null for callers with no field restrictions.` })
     ReadableFields___?: string[];
@@ -2470,10 +2470,10 @@ export class CreatemjBizAppsCommitteesTermInput {
     StatusID: string | null;
 
     @Field({ nullable: true })
-    OrganizationID: string | null;
+    ImageURL: string | null;
 
     @Field({ nullable: true })
-    ImageURL: string | null;
+    OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
     RestoreContext___?: RestoreContextInput;
@@ -2540,10 +2540,10 @@ export class UpdatemjBizAppsCommitteesTermInput {
     StatusID?: string | null;
 
     @Field({ nullable: true })
-    OrganizationID?: string | null;
+    ImageURL?: string | null;
 
     @Field({ nullable: true })
-    ImageURL?: string | null;
+    OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
     OldValues___?: KeyValuePairInput[];

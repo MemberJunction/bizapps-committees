@@ -882,7 +882,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: SpaceTypeID
-    * * Display Name: Space Type
+    * * Display Name: Space Type ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Types (vwSpaceTypes.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -896,7 +896,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: ParentID
-    * * Display Name: Parent
+    * * Display Name: Parent ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Spaces (vwSpaces.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -910,6 +910,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: Name
+    * * Display Name: Name
     * * SQL Data Type: nvarchar(200)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
     */
@@ -922,6 +923,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: Description
+    * * Display Name: Description
     * * SQL Data Type: nvarchar(MAX)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
     */
@@ -934,7 +936,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: OwnerID
-    * * Display Name: Owner
+    * * Display Name: Owner ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ: Users (vwUsers.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -1039,6 +1041,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: Color
+    * * Display Name: Color
     * * SQL Data Type: nvarchar(50)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
     */
@@ -1064,6 +1067,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: Configuration
+    * * Display Name: Configuration
     * * SQL Data Type: nvarchar(MAX)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
     */
@@ -1076,7 +1080,7 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
 
     /**
     * * Field Name: StatusID
-    * * Display Name: Status
+    * * Display Name: Status ID
     * * SQL Data Type: uniqueidentifier
     * * Related Entity/Foreign Key: MJ_BizApps_Collaboration: Space Type Status (vwSpaceTypeStatus.ID)
     * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
@@ -1086,20 +1090,6 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
     set StatusID(value: string | null) {
         this.Set('StatusID', value);
-    }
-
-    /**
-    * * Field Name: OrganizationID
-    * * Display Name: Organization
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
-    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
-    */
-    get OrganizationID(): string | null {
-        return this.Get('OrganizationID');
-    }
-    set OrganizationID(value: string | null) {
-        this.Set('OrganizationID', value);
     }
 
     /**
@@ -1113,6 +1103,20 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
     set ImageURL(value: string | null) {
         this.Set('ImageURL', value);
+    }
+
+    /**
+    * * Field Name: OrganizationID
+    * * Display Name: Organization ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get OrganizationID(): string | null {
+        return this.Get('OrganizationID');
+    }
+    set OrganizationID(value: string | null) {
+        this.Set('OrganizationID', value);
     }
 
     /**
@@ -2541,6 +2545,19 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     }
 
     /**
+    * * Field Name: ImageURL
+    * * Display Name: Image URL
+    * * SQL Data Type: nvarchar(MAX)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get ImageURL(): string | null {
+        return this.Get('ImageURL');
+    }
+    set ImageURL(value: string | null) {
+        this.Set('ImageURL', value);
+    }
+
+    /**
     * * Field Name: OrganizationID
     * * Display Name: Organization
     * * SQL Data Type: uniqueidentifier
@@ -2552,19 +2569,6 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     }
     set OrganizationID(value: string | null) {
         this.Set('OrganizationID', value);
-    }
-
-    /**
-    * * Field Name: ImageURL
-    * * Display Name: Image URL
-    * * SQL Data Type: nvarchar(MAX)
-    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
-    */
-    get ImageURL(): string | null {
-        return this.Get('ImageURL');
-    }
-    set ImageURL(value: string | null) {
-        this.Set('ImageURL', value);
     }
 }
 

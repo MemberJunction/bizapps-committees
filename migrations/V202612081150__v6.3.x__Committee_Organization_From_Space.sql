@@ -10,6 +10,12 @@
 -- writer of Committee.OrganizationID is unchanged.
 --
 -- A committee row that named an organization its space did not copies that organization onto the space first.
+--
+-- Then the committee's organization is copied down its tree. Collaboration keeps a tree inside one organization
+-- and reads a space with no organization under a space with one as a boundary, so a term, working group or any
+-- other space under an organization's committee must carry that organization or its committee's members stop
+-- reaching it. The walk follows Space.ParentID from each committee, fills only spaces that have no organization,
+-- and stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
 -- =============================================================================
 
 UPDATE s
@@ -18,6 +24,28 @@ FROM [__mj_BizAppsCollaboration].[Space] AS s
 INNER JOIN [${flyway:defaultSchema}].[Committee] AS c ON c.[ID] = s.[ID]
 WHERE s.[OrganizationID] IS NULL
   AND c.[OrganizationID] IS NOT NULL;
+GO
+
+WITH NonCommitteeSpace AS (
+    SELECT s.[ID], s.[ParentID]
+    FROM [__mj_BizAppsCollaboration].[Space] AS s
+    WHERE NOT EXISTS (SELECT 1 FROM [${flyway:defaultSchema}].[Committee] AS c WHERE c.[ID] = s.[ID])
+),
+CommitteeTree AS (
+    SELECT s.[ID], s.[OrganizationID] AS [CommitteeOrganizationID]
+    FROM [__mj_BizAppsCollaboration].[Space] AS s
+    INNER JOIN [${flyway:defaultSchema}].[Committee] AS c ON c.[ID] = s.[ID]
+    WHERE s.[OrganizationID] IS NOT NULL
+    UNION ALL
+    SELECT child.[ID], parent.[CommitteeOrganizationID]
+    FROM NonCommitteeSpace AS child
+    INNER JOIN CommitteeTree AS parent ON child.[ParentID] = parent.[ID]
+)
+UPDATE s
+SET s.[OrganizationID] = t.[CommitteeOrganizationID]
+FROM [__mj_BizAppsCollaboration].[Space] AS s
+INNER JOIN CommitteeTree AS t ON t.[ID] = s.[ID]
+WHERE s.[OrganizationID] IS NULL;
 GO
 
 DROP INDEX IF EXISTS [IDX_AUTO_MJ_FKEY_Committee_OrganizationID] ON [${flyway:defaultSchema}].[Committee];
@@ -140,9 +168,6 @@ EXEC [${mjSchema}].[spSetDefaultColumnWidthWhereNeeded] @ExcludedSchemaNames='',
 
 /* SQL text to sync schema info from database schemas */
 EXEC [${mjSchema}].[spUpdateSchemaInfoFromDatabase] @ExcludedSchemaNames='', @IncludedSchemaNames='${flyway:defaultSchema}';
-
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='', @IncludedSchemaNames='${flyway:defaultSchema}';
 
 
 /* SQL text to update existing entities from schema */
@@ -548,9 +573,6 @@ GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteCommittee] TO [cdp_Developer
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteCommittee] FROM [cdp_Developer]
 REVOKE EXECUTE ON [${flyway:defaultSchema}].[spDeleteCommittee] FROM [cdp_Integration]
 GRANT EXECUTE ON [${flyway:defaultSchema}].[spDeleteCommittee] TO [cdp_Developer], [cdp_Integration];
-
-/* SQL text to delete unneeded entity fields */
-EXEC [${mjSchema}].[spDeleteUnneededEntityFields] @ExcludedSchemaNames='', @IncludedSchemaNames='${flyway:defaultSchema}';
 
 /* SQL text to update existing entity fields from schema (1 scoped entities) */
 EXEC [${mjSchema}].[spUpdateExistingEntityFieldsFromSchema] @ExcludedSchemaNames='', @EntityIDs='A5DA88A1-AA21-4A3F-B1C4-42652FB440CE', @IncludedSchemaNames='${flyway:defaultSchema}';

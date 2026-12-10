@@ -1,14 +1,33 @@
-import { UUIDsEqual } from '@memberjunction/global';
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { Metadata, RunView } from '@memberjunction/core';
+import { Metadata, RunView, type IMetadataProvider } from '@memberjunction/core';
+import { CreateCommitteeOperation } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-entities';
+import { CommitteeEditOptions, type CommitteeLookupOption, type CommitteeParentCandidate } from './committee-edit-options';
 
 export interface CommitteeDialogResult {
     Saved: boolean;
     Committee: mjBizAppsCommitteesCommitteeEntity | null;
+    /** The saved committee's ID, or null when the dialog closed without saving. */
+    CommitteeID: string | null;
 }
 
+/**
+ * Creates or edits a committee.
+ *
+ * A host application can embed it for a user confined to one organization:
+ * - `FixedOrganizationID` sets the owning organization, hides the organization picker, limits the
+ *   parent-committee choices to that organization, and refuses to edit a committee of another one.
+ *   A new committee is then created through the `Committees.CreateCommittee` operation, so a user
+ *   who holds no Create permission on committees can create one for an organization they may act
+ *   for (see `docs/committee-operations.md`); its Status (Active) and charter URL are set afterwards
+ *   by editing it;
+ * - `AllowedTypeIDs` limits the committee types offered, `DefaultTypeID` preselects one;
+ * - `Provider` is the data provider every load and save goes through (the default provider
+ *   otherwise);
+ * - `DefaultIsPublic` sets `IsPublic` on a new committee (hosts that isolate organizations pass false);
+ * - `CommitteeCreated` emits the new committee's ID once it is saved.
+ */
 @Component({
     standalone: false,
     selector: 'committee-edit-dialog',
@@ -19,17 +38,31 @@ export interface CommitteeDialogResult {
 export class CommitteeEditDialogComponent implements OnInit {
     @Input() CommitteeID: string | null = null;
     @Input() ReadOnly = false;
+    /** The organization that owns the committee. When set, the organization picker is hidden. */
+    @Input() FixedOrganizationID: string | null = null;
+    /** The committee types offered; null or empty offers every type. */
+    @Input() AllowedTypeIDs: string[] | null = null;
+    /** The type a new committee starts with, when it is offered. */
+    @Input() DefaultTypeID: string | null = null;
+    /** The data provider to load and save through; the default provider when null. */
+    @Input() Provider: IMetadataProvider | null = null;
+    /** `IsPublic` of a new committee. */
+    @Input() DefaultIsPublic = true;
     @Output() DialogClosed = new EventEmitter<CommitteeDialogResult>();
+    /** The ID of a committee this dialog created, emitted after it is saved. */
+    @Output() CommitteeCreated = new EventEmitter<string>();
 
     Committee: mjBizAppsCommitteesCommitteeEntity | null = null;
     IsLoading = true;
     IsSaving = false;
     ErrorMessage = '';
+    /** True when the committee cannot be edited here (another organization's committee). */
+    IsLocked = false;
 
     /** Lookup data for dropdowns */
-    Types: { ID: string; Name: string }[] = [];
-    Organizations: { ID: string; Name: string }[] = [];
-    ParentCommittees: { ID: string; Name: string }[] = [];
+    Types: CommitteeLookupOption[] = [];
+    Organizations: CommitteeLookupOption[] = [];
+    ParentCommittees: CommitteeLookupOption[] = [];
 
     readonly StatusOptions: ('Active' | 'Inactive' | 'Pending' | 'Dissolved')[] = ['Active', 'Inactive', 'Pending', 'Dissolved'];
 
@@ -43,62 +76,59 @@ export class CommitteeEditDialogComponent implements OnInit {
         return this.IsNew ? 'New Committee' : 'Edit Committee';
     }
 
+    /** True when the organization picker is shown. */
+    get ShowOrganizationPicker(): boolean {
+        return this.FixedOrganizationID == null;
+    }
+
+    /** True when a new committee is created through `Committees.CreateCommittee`. */
+    get CreatesThroughOperation(): boolean {
+        return CommitteeEditOptions.CreatesThroughOperation(this.IsNew, this.FixedOrganizationID);
+    }
+
+    /** True when the form is read-only: asked for, or locked. */
+    get IsReadOnly(): boolean {
+        return this.ReadOnly || this.IsLocked;
+    }
+
     async ngOnInit(): Promise<void> {
-        await Promise.all([
-            this.loadLookups(),
-            this.loadOrCreateCommittee()
-        ]);
+        try {
+            await this.loadLookups();
+            await this.loadOrCreateCommittee();
+        } catch (e) {
+            this.ErrorMessage = e instanceof Error ? e.message : 'Failed to load the committee.';
+        }
         this.IsLoading = false;
         this.cdr.markForCheck();
     }
 
     async OnSave(): Promise<void> {
-        if (!this.Committee) return;
+        if (!this.Committee || this.IsReadOnly) return;
+        this.enforceFixedOrganization();
 
-        if (!this.Committee.Name?.trim()) {
-            this.ErrorMessage = 'Committee name is required.';
+        const reason = CommitteeEditOptions.ValidationReason(this.Committee.Name, this.Committee.TypeID, this.Types);
+        if (reason != null) {
+            this.ErrorMessage = reason;
             this.cdr.markForCheck();
             return;
         }
-
-        this.IsSaving = true;
-        this.ErrorMessage = '';
-        this.cdr.markForCheck();
-
-        const success = await this.Committee.Save();
-        this.IsSaving = false;
-
-        if (success) {
-            this.DialogClosed.emit({ Saved: true, Committee: this.Committee });
-        } else {
-            this.ErrorMessage = 'Failed to save committee. Please try again.';
-            this.cdr.markForCheck();
+        if (this.CreatesThroughOperation) {
+            await this.createThroughOperation('Failed to create committee. Please try again.');
+            return;
         }
+        await this.save('Failed to save committee. Please try again.');
     }
 
     async OnDissolve(): Promise<void> {
-        if (!this.Committee || this.IsNew) return;
-
-        this.IsSaving = true;
-        this.ErrorMessage = '';
-        this.cdr.markForCheck();
-
+        if (!this.Committee || this.IsNew || this.IsReadOnly) return;
         this.Committee.Status = 'Dissolved';
-        const success = await this.Committee.Save();
-        this.IsSaving = false;
-
-        if (success) {
-            this.DialogClosed.emit({ Saved: true, Committee: this.Committee });
-        } else {
-            this.ErrorMessage = 'Failed to dissolve committee. Please try again.';
-            this.cdr.markForCheck();
-        }
+        await this.save('Failed to dissolve committee. Please try again.');
     }
 
     ShowDissolveConfirm = false;
 
     OnCancel(): void {
-        this.DialogClosed.emit({ Saved: false, Committee: null });
+        this.DialogClosed.emit({ Saved: false, Committee: null, CommitteeID: null });
     }
 
     OnTypeChanged(typeID: string | null): void {
@@ -108,7 +138,7 @@ export class CommitteeEditDialogComponent implements OnInit {
     }
 
     OnOrganizationChanged(orgID: string | null): void {
-        if (this.Committee) {
+        if (this.Committee && this.ShowOrganizationPicker) {
             this.Committee.OrganizationID = orgID ?? null;
         }
     }
@@ -119,49 +149,125 @@ export class CommitteeEditDialogComponent implements OnInit {
         }
     }
 
-    private async loadOrCreateCommittee(): Promise<void> {
-        const md = new Metadata();
-        if (this.IsNew) {
-            this.Committee = await md.GetEntityObject<mjBizAppsCommitteesCommitteeEntity>('Committees: Committees');
-            this.Committee.Status = 'Active';
-            this.Committee.IsPublic = true;
-        } else {
-            this.Committee = await md.GetEntityObject<mjBizAppsCommitteesCommitteeEntity>('Committees: Committees');
-            await this.Committee.Load(this.CommitteeID!);
+    private get providerToUse(): IMetadataProvider {
+        return this.Provider ?? Metadata.Provider;
+    }
+
+    /** Saves the committee, then emits the result (and `CommitteeCreated` for a new one). */
+    private async save(failureMessage: string): Promise<void> {
+        const committee = this.Committee!;
+        const wasNew = !committee.IsSaved;
+        this.IsSaving = true;
+        this.ErrorMessage = '';
+        this.cdr.markForCheck();
+
+        const success = await committee.Save();
+        this.IsSaving = false;
+        if (!success) {
+            this.ErrorMessage = committee.LatestResult?.CompleteMessage || failureMessage;
+            this.cdr.markForCheck();
+            return;
+        }
+        if (wasNew) {
+            this.CommitteeCreated.emit(committee.ID);
+        }
+        this.DialogClosed.emit({ Saved: true, Committee: committee, CommitteeID: committee.ID });
+    }
+
+    /**
+     * Creates the committee through `Committees.CreateCommittee` on the provider in use, then emits the
+     * new ID and the result. The committee is loaded for the result when the user can read it, else the
+     * result carries only its ID.
+     */
+    private async createThroughOperation(failureMessage: string): Promise<void> {
+        const committee = this.Committee;
+        const organizationID = this.FixedOrganizationID;
+        if (committee == null || organizationID == null) return;
+        this.IsSaving = true;
+        this.ErrorMessage = '';
+        this.cdr.markForCheck();
+
+        const input = CommitteeEditOptions.CreateInput(organizationID, committee);
+        const result = await new CreateCommitteeOperation().Execute(input, { provider: this.providerToUse });
+        if (!result.Success || result.Output == null) {
+            this.IsSaving = false;
+            this.ErrorMessage = result.ErrorMessage || failureMessage;
+            this.cdr.markForCheck();
+            return;
+        }
+        const committeeID = result.Output.CommitteeID;
+        const created = await this.providerToUse.GetEntityObject<mjBizAppsCommitteesCommitteeEntity>('Committees: Committees');
+        const loaded = await created.Load(committeeID);
+        this.IsSaving = false;
+        this.CommitteeCreated.emit(committeeID);
+        this.DialogClosed.emit({ Saved: true, Committee: loaded ? created : null, CommitteeID: committeeID });
+    }
+
+    /** A fixed organization always owns the committee, whatever the form holds. */
+    private enforceFixedOrganization(): void {
+        if (this.Committee && this.FixedOrganizationID != null && this.IsNew) {
+            this.Committee.OrganizationID = this.FixedOrganizationID;
         }
     }
 
+    private async loadOrCreateCommittee(): Promise<void> {
+        const committee = await this.providerToUse.GetEntityObject<mjBizAppsCommitteesCommitteeEntity>('Committees: Committees');
+        if (this.IsNew) {
+            committee.Status = 'Active';
+            committee.IsPublic = this.DefaultIsPublic;
+            committee.OrganizationID = this.FixedOrganizationID;
+            const typeID = CommitteeEditOptions.InitialTypeID(this.Types, this.DefaultTypeID);
+            if (typeID != null) committee.TypeID = typeID;
+        } else {
+            const loaded = await committee.Load(this.CommitteeID!);
+            if (!loaded) throw new Error('Committee not found.');
+            const mismatch = CommitteeEditOptions.OrganizationMismatchReason(this.FixedOrganizationID, committee.OrganizationID);
+            if (mismatch != null) {
+                this.IsLocked = true;
+                this.ErrorMessage = mismatch;
+            }
+        }
+        this.Committee = committee;
+    }
+
     private async loadLookups(): Promise<void> {
-        // Types come from the process-wide lookup engine — no per-open query.
-        await CommitteesLookupEngine.Instance.Config();
-        const rv = new RunView();
-        const [orgsResult, committeesResult] = await rv.RunViews([
+        await Promise.all([this.loadTypes(), this.loadOrganizationsAndParents()]);
+    }
+
+    /** Types come from the lookup engine, configured for the provider in use — no per-open query. */
+    private async loadTypes(): Promise<void> {
+        const engine = CommitteesLookupEngine.Instance;
+        await engine.Config(false, undefined, this.providerToUse);
+        this.Types = CommitteeEditOptions.FilterTypes(engine.CommitteeTypes, this.AllowedTypeIDs);
+    }
+
+    /**
+     * Parent-committee candidates, and the organizations for the picker. With a fixed organization
+     * only that organization's committees are read and organizations are not read at all.
+     */
+    private async loadOrganizationsAndParents(): Promise<void> {
+        const rv = RunView.FromMetadataProvider(this.providerToUse);
+        const [committeesResult, orgsResult] = await rv.RunViews([
             {
-                EntityName: 'MJ_BizApps_Common: Organizations',
-                Fields: ['ID', 'Name'],
+                EntityName: 'Committees: Committees',
+                ExtraFilter: CommitteeEditOptions.ParentFilter(this.FixedOrganizationID),
+                Fields: ['ID', 'Name', 'OrganizationID'],
                 OrderBy: 'Name ASC',
                 ResultType: 'simple'
             },
-            {
-                EntityName: 'Committees: Committees',
+            ...(this.ShowOrganizationPicker ? [{
+                EntityName: 'MJ_BizApps_Common: Organizations',
                 Fields: ['ID', 'Name'],
                 OrderBy: 'Name ASC',
-                ResultType: 'simple'
-            }
+                ResultType: 'simple' as const
+            }] : [])
         ]);
-
-        {
-            this.Types = [...CommitteesLookupEngine.Instance.CommitteeTypes]
-                .sort((a, b) => a.Name.localeCompare(b.Name))
-                .map(t => ({ ID: t.ID, Name: t.Name }));
+        if (committeesResult?.Success) {
+            const candidates = committeesResult.Results as CommitteeParentCandidate[];
+            this.ParentCommittees = CommitteeEditOptions.FilterParents(candidates, this.CommitteeID, this.FixedOrganizationID);
         }
-        if (orgsResult.Success) {
-            this.Organizations = orgsResult.Results as { ID: string; Name: string }[];
-        }
-        if (committeesResult.Success) {
-            // Filter out the current committee (can't be its own parent)
-            this.ParentCommittees = (committeesResult.Results as { ID: string; Name: string }[])
-                .filter(c => !UUIDsEqual(c.ID, this.CommitteeID));
+        if (orgsResult?.Success) {
+            this.Organizations = orgsResult.Results as CommitteeLookupOption[];
         }
     }
 }

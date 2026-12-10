@@ -19,6 +19,7 @@ import {
     RunView,
     UserInfo,
 } from '@memberjunction/core';
+import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
 import { MJEvent, MJEventType, MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import { mjBizAppsTasksMeetingEntity, mjBizAppsTasksMeetingLinkEntity } from '@mj-biz-apps/tasks-entities';
@@ -407,7 +408,7 @@ function parseMentionedPersonIDs(json: string): string[] {
 
 /**
  * Returns MJ UserIDs for all active members in open Terms of a committee.
- * Three-step RLS-safe resolution (Terms -> Memberships -> People).
+ * Three-step RLS-safe resolution (Terms -> Memberships -> users through BizApps Common's resolver).
  */
 async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserInfo): Promise<string[]> {
     if (!GUID_PATTERN.test(committeeID)) return [];
@@ -461,32 +462,21 @@ async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserI
     return getLinkedUserIDsForPeople(personIDs, contextUser);
 }
 
+/**
+ * Resolves many PersonIDs to their MJ UserIDs in one batch, through BizApps Common's resolver: a user
+ * whose own People link (LinkedEntityID / LinkedEntityRecordID) names the Person, else the Person's
+ * deprecated LinkedUserID. A failed lookup is logged and yields no users.
+ */
 async function getLinkedUserIDsForPeople(personIDs: string[], contextUser: UserInfo): Promise<string[]> {
     const validIDs = extractValidGuids(personIDs);
     if (validIDs.length === 0) return [];
-    const rv = new RunView();
-    const chunks = chunkArray(validIDs);
-    const results = await rv.RunViews(
-        chunks.map(chunk => ({
-            EntityName: 'MJ_BizApps_Common: People',
-            ExtraFilter: `ID IN (${chunk.map(id => `'${id}'`).join(',')}) AND LinkedUserID IS NOT NULL`,
-            Fields: ['ID', 'LinkedUserID'],
-            MaxRows: MAX_ROWS,
-            ResultType: 'simple' as const,
-        })),
-        contextUser
-    );
-
-    const userIDs: string[] = [];
-    for (const result of results) {
-        if (!result.Success) continue;
-        for (const p of (result.Results ?? []) as Array<{ ID: string; LinkedUserID: string | null }>) {
-            if (p.LinkedUserID) {
-                userIDs.push(p.LinkedUserID);
-            }
-        }
+    try {
+        const users = await ResolveUserIDsForPeople(validIDs, Metadata.Provider, contextUser);
+        return extractValidGuids([...users.values()]);
+    } catch (error) {
+        LogError(`[Committees] Failed to resolve users for people: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
     }
-    return extractValidGuids(userIDs);
 }
 
 async function createNotificationsForUsers(

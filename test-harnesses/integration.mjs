@@ -7,6 +7,8 @@
  *   node test-harnesses/integration.mjs voting-motion-ballots
  *   node test-harnesses/integration.mjs minute-artifact-dual-read
  *   node test-harnesses/integration.mjs pg-parity-and-boundary
+ *   node test-harnesses/integration.mjs committee-operations
+ *   node test-harnesses/integration.mjs organization-scope
  *   DB_PLATFORM=postgresql node test-harnesses/integration.mjs
  *
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
@@ -26,6 +28,8 @@ const DEFAULT_BUNDLES = [
     'voting-motion-ballots',
     'minute-artifact-dual-read',
     'pg-parity-and-boundary',
+    'committee-operations',
+    'organization-scope',
 ];
 
 const args = process.argv.slice(2);

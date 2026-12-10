@@ -17,10 +17,10 @@ export class mjBizAppsCommitteesCommitteeFormComponent extends BaseFormComponent
         await super.ngOnInit();
         this.initSections([
             { sectionKey: 'details', sectionName: 'Details', isExpanded: true },
-            { sectionKey: 'committeesArtifacts', sectionName: 'Artifacts', isExpanded: false },
             { sectionKey: 'committeesComments', sectionName: 'Comments', isExpanded: false },
+            { sectionKey: 'committeesMotions', sectionName: 'Motions', isExpanded: false },
             { sectionKey: 'committeesMeetingGovernances', sectionName: 'Meeting Governances', isExpanded: false },
-            { sectionKey: 'committeesMotions', sectionName: 'Motions', isExpanded: false }
+            { sectionKey: 'committeesArtifacts', sectionName: 'Artifacts', isExpanded: false }
         ]);
     }
 }

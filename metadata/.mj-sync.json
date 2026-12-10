@@ -17,6 +17,7 @@
     "applications",
     "committee-types",
     "roles",
+    "security-roles",
     "artifact-types",
     "file-storage-providers",
     "space-types",

@@ -1,6 +1,9 @@
 import { UUIDsEqual } from '@memberjunction/global';
-import { Metadata, RunView, type UserInfo } from '@memberjunction/core';
+import { LogError, Metadata, RunView, type UserInfo } from '@memberjunction/core';
+import { UserInfoEngine } from '@memberjunction/core-entities';
+import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
+import { COMMITTEES_ORGANIZATION_MANAGER_ROLE, HoldsCommitteesRole, IsCommitteesStaffByRole } from './committees-staff-rule';
 
 /**
  * Resolved permissions for a user within a specific committee.
@@ -71,7 +74,8 @@ export function IsExternalSpaceParticipant(user: CommitteeUserIdentityLike | nul
 
 /**
  * Client-side permission helper for committee role-based access control.
- * Resolves: User -> Person (LinkedUserID) -> Membership (active) -> Term (ParentID) -> Committee -> Role
+ * Resolves: User -> Person (BizApps Common's ResolvePersonIDForUser) -> Membership (active) -> Term (ParentID)
+ * -> Committee -> Role
  *
  * Caches results per user session to avoid redundant queries, resets automatically
  * on user/impersonation changes, and deduplicates concurrent in-flight promises.
@@ -82,11 +86,17 @@ export class CommitteePermissionHelper {
     private static lastUserID: string | null = null;
     private static staffCache: boolean | undefined = undefined;
     private static commandCenterCache: boolean | undefined = undefined;
+    private static managedOrganizationsCache: Set<string> | null = null;
+    private static committeeOrganizationCache = new Map<string, string | null>();
 
     private static personIDInFlight: Promise<string | null> | null = null;
     private static membershipInFlight: Promise<MembershipRoleRow[]> | null = null;
     private static staffInFlight: Promise<boolean> | null = null;
     private static commandCenterInFlight: Promise<boolean> | null = null;
+    private static managedOrganizationsInFlight: Promise<Set<string>> | null = null;
+
+    /** The BizApps Common relationship types that make a person part of an organization (as the server's rule). */
+    private static readonly membershipRelationshipTypes: readonly string[] = ['Member', 'Employee', 'Board Member', 'Volunteer'];
 
     /** Ensures session caches reset immediately whenever the active user changes (e.g. impersonation). */
     private static syncCurrentUser(): string | null {
@@ -100,7 +110,9 @@ export class CommitteePermissionHelper {
     }
 
     /**
-     * Returns the current user's PersonID, resolved via LinkedUserID.
+     * Returns the current user's PersonID, resolved through BizApps Common's `ResolvePersonIDForUser`:
+     * the user's own People link (`LinkedEntityID` / `LinkedEntityRecordID`) first, then the
+     * deprecated `Person.LinkedUserID`. Null when the user has no Person or the lookup fails.
      * Cached after first call with in-flight deduplication.
      */
     static async GetCurrentPersonID(): Promise<string | null> {
@@ -113,17 +125,12 @@ export class CommitteePermissionHelper {
         if (this.personIDInFlight) return this.personIDInFlight;
 
         const request = (async (): Promise<string | null> => {
-            const rv = new RunView();
-            const result = await rv.RunView<{ ID: string }>({
-                EntityName: 'MJ_BizApps_Common: People',
-                ExtraFilter: `LinkedUserID = '${userID}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            });
-            const resolved = result.Success && result.Results && result.Results.length > 0
-                ? result.Results[0].ID
-                : null;
+            let resolved: string | null = null;
+            try {
+                resolved = await ResolvePersonIDForUser(new Metadata().CurrentUser, Metadata.Provider);
+            } catch (error) {
+                LogError(`[CommitteePermissionHelper] Person lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+            }
             if (this.lastUserID === userID) {
                 this.personID = resolved;
             }
@@ -220,8 +227,10 @@ export class CommitteePermissionHelper {
     }
 
     /**
-     * Returns whether the current user is a staff member (has access to the
-     * "Committee Management" application). Cached after first call with in-flight deduplication.
+     * Returns whether the current user is Committees staff, by the server's rule: they hold `Committees Staff`,
+     * or a role the `Committee Management` application grants `CanAdmin`. Read from the user's roles and the
+     * application-role catalog the client already loads (`UserInfoEngine`); a user's own install of the
+     * application (`MJ: User Applications`) is never consulted. Cached after first call with in-flight deduplication.
      */
     static async IsStaffUser(): Promise<boolean> {
         const userID = this.syncCurrentUser();
@@ -233,15 +242,9 @@ export class CommitteePermissionHelper {
         if (this.staffInFlight) return this.staffInFlight;
 
         const request = (async (): Promise<boolean> => {
-            const rv = new RunView();
-            const result = await rv.RunView<{ ID: string }>({
-                EntityName: 'MJ: User Applications',
-                ExtraFilter: `UserID = '${userID}' AND Application = 'Committee Management'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            });
-            const isStaff = result.Success && result.Results != null && result.Results.length > 0;
+            const md = new Metadata();
+            await UserInfoEngine.Instance.Config(false);
+            const isStaff = IsCommitteesStaffByRole(md.CurrentUser?.UserRoles, md.Applications, UserInfoEngine.Instance.ApplicationRoles);
             if (this.lastUserID === userID) {
                 this.staffCache = isStaff;
             }
@@ -324,7 +327,88 @@ export class CommitteePermissionHelper {
     }
 
     /**
+     * The organizations whose committees the current user manages: none unless they hold
+     * `Committees Organization Manager`; then the BizApps Common organizations their person has an Active,
+     * unended membership-type relationship to (lower-cased IDs). Cached after first call with in-flight deduplication.
+     */
+    static async GetManagedOrganizationIDs(): Promise<Set<string>> {
+        const userID = this.syncCurrentUser();
+        if (this.managedOrganizationsCache !== null) return this.managedOrganizationsCache;
+        if (this.managedOrganizationsInFlight) return this.managedOrganizationsInFlight;
+
+        const request = (async (): Promise<Set<string>> => {
+            const user = new Metadata().CurrentUser;
+            const personID = HoldsCommitteesRole(user?.UserRoles, COMMITTEES_ORGANIZATION_MANAGER_ROLE) ? await this.GetCurrentPersonID() : null;
+            const resolved = personID ? await this.loadOrganizationIDs(personID) : new Set<string>();
+            if (this.lastUserID === userID) {
+                this.managedOrganizationsCache = resolved;
+            }
+            return resolved;
+        })();
+
+        this.managedOrganizationsInFlight = request;
+        try {
+            return await request;
+        } finally {
+            if (this.managedOrganizationsInFlight === request) {
+                this.managedOrganizationsInFlight = null;
+            }
+        }
+    }
+
+    /** The organizations the person belongs to (an Active, unended membership-type relationship). */
+    private static async loadOrganizationIDs(personID: string): Promise<Set<string>> {
+        const today = new Date().toISOString().slice(0, 10);
+        const types = this.membershipRelationshipTypes.map((t) => `'${t}'`).join(', ');
+        const result = await new RunView().RunView<{ ToOrganizationID: string | null }>({
+            EntityName: 'MJ_BizApps_Common: Relationships',
+            ExtraFilter: `FromPersonID = '${personID}' AND ToOrganizationID IS NOT NULL AND Status = 'Active' ` +
+                `AND (EndDate IS NULL OR EndDate >= '${today}') AND RelationshipType IN (${types})`,
+            Fields: ['ToOrganizationID'],
+            ResultType: 'simple',
+        });
+        if (!result.Success) {
+            LogError(`[CommitteePermissionHelper] Organization lookup failed: ${result.ErrorMessage}`);
+            return new Set<string>();
+        }
+        return new Set((result.Results ?? []).map((r) => (r.ToOrganizationID ?? '').toLowerCase()).filter((id) => id.length > 0));
+    }
+
+    /** True when the current user manages the committee's organization (see {@link GetManagedOrganizationIDs}). */
+    private static async managesCommitteeOrganization(committeeID: string): Promise<boolean> {
+        const managed = await this.GetManagedOrganizationIDs();
+        if (managed.size === 0) return false;
+        const organizationID = await this.committeeOrganizationID(committeeID);
+        return organizationID != null && managed.has(organizationID.toLowerCase());
+    }
+
+    /** The committee's organization, cached per committee (reset with the other session caches). */
+    private static async committeeOrganizationID(committeeID: string): Promise<string | null> {
+        const key = committeeID.toLowerCase();
+        if (this.committeeOrganizationCache.has(key)) return this.committeeOrganizationCache.get(key) ?? null;
+        const result = await new RunView().RunView<{ OrganizationID: string | null }>({
+            EntityName: 'Committees: Committees',
+            ExtraFilter: `ID = '${committeeID}'`,
+            Fields: ['OrganizationID'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        });
+        const organizationID = result.Success ? (result.Results?.[0]?.OrganizationID ?? null) : null;
+        this.committeeOrganizationCache.set(key, organizationID);
+        return organizationID;
+    }
+
+    /**
      * Returns permissions for the current user in a specific committee.
+     *
+     * Permission model (the same rules the server applies):
+     * - Staff (`Committees Staff`, or a role the Committee Management app grants CanAdmin): full management.
+     * - Organization manager (`Committees Organization Manager` and a member of the committee's organization):
+     *   the Can* management permissions on that committee; IsOfficer only from their own membership.
+     * - Officer (Role.IsOfficer in active membership): IsOfficer flag only, used to gate
+     *   in-meeting authority (chair live meeting, mark complete, generate minutes).
+     *   Officers do NOT get Can* management permissions.
+     * - Member: IsMember + CanView only.
      */
     static async GetPermissionsForCommittee(committeeID: string): Promise<CommitteePermissions> {
         const isStaff = await this.IsStaffUser();
@@ -340,19 +424,24 @@ export class CommitteePermissionHelper {
             };
         }
 
-        const memberships = await this.GetCurrentUserMemberships();
+        const [memberships, manages] = await Promise.all([
+            this.GetCurrentUserMemberships(),
+            this.managesCommitteeOrganization(committeeID),
+        ]);
         const forCommittee = memberships.filter((m) => UUIDsEqual(m.CommitteeID, committeeID));
 
-        if (forCommittee.length === 0) return NO_PERMISSIONS;
+        if (forCommittee.length === 0 && !manages) return NO_PERMISSIONS;
 
-        const isOfficer = forCommittee.some((m) => m.IsOfficer);
         return {
-            IsMember: true,
-            IsOfficer: isOfficer,
+            IsMember: forCommittee.length > 0,
+            IsOfficer: forCommittee.some((m) => m.IsOfficer),
             IsStaff: false,
-            CanManageMembers: false,
-            CanManageMeetings: false,
-            CanEditCommittee: false,
+            // Management permissions are for staff and the organization's managers. Officers retain IsOfficer
+            // for in-meeting authority (live chairing, mark complete, generate minutes) but cannot manage
+            // committee structure (members, terms, meetings, docs).
+            CanManageMembers: manages,
+            CanManageMeetings: manages,
+            CanEditCommittee: manages,
             CanView: true,
         };
     }
@@ -389,10 +478,13 @@ export class CommitteePermissionHelper {
         this.membershipCache = null;
         this.staffCache = undefined;
         this.commandCenterCache = undefined;
+        this.managedOrganizationsCache = null;
+        this.committeeOrganizationCache.clear();
         this.personIDInFlight = null;
         this.membershipInFlight = null;
         this.staffInFlight = null;
         this.commandCenterInFlight = null;
+        this.managedOrganizationsInFlight = null;
     }
 }
 

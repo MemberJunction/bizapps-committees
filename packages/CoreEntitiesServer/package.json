@@ -63,5 +63,20 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/MemberJunction/bizapps-committees"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./access": {
+      "types": "./dist/access.d.ts",
+      "default": "./dist/access.js"
+    },
+    "./package.json": "./package.json",
+    "./operations": {
+      "types": "./dist/operations-entry.d.ts",
+      "default": "./dist/operations-entry.js"
+    }
   }
 }

@@ -180,7 +180,19 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         );
         const names = filters.map((f) => f.fields.Name);
         expect(names).not.toContain('Committees: Visible Votes');
-        expect(names).toHaveLength(8);
+        // The 8 Collaboration Data Reach filters, beside the 8 organization-scoped role filters checked below
+        expect(names.filter((n) => n.startsWith('Collaboration: Data Reach - '))).toHaveLength(8);
+        expect(names.filter((n) => n.startsWith('Committees: Organization '))).toEqual([
+            'Committees: Organization Committees',
+            'Committees: Organization Committee Records',
+            'Committees: Organization Memberships',
+            'Committees: Organization Terms',
+            'Committees: Organization Motions',
+            'Committees: Organization New Motions',
+            'Committees: Organization Documents',
+            'Committees: Organization Minutes',
+        ]);
+        expect(names).toHaveLength(16);
         expect(names).toContain('Collaboration: Data Reach - Committees: Committees');
         expect(names).toContain('Collaboration: Data Reach - Committees: Meeting Governance');
 

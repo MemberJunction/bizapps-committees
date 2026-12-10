@@ -1,7 +1,7 @@
 import { Arg, Ctx, Mutation, Resolver, Field, ObjectType, InputType } from '@memberjunction/server';
 import { AppContext, ResolverBase } from '@memberjunction/server';
 import { MinutesService } from '@mj-biz-apps/committees-core-entities-server';
-import { UserInfo } from '@memberjunction/core';
+import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
 import { CommitteeAuthorization } from '../authorization/CommitteeAuthorization.js';
 
 @ObjectType()
@@ -48,9 +48,10 @@ export class MinutesResolver extends ResolverBase {
     @Mutation(() => MinutesDraftResponse)
     async GenerateMeetingMinutes(
         @Arg('input', () => GenerateMinutesInput) input: GenerateMinutesInput,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<MinutesDraftResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) {
             return {
                 Success: false,
@@ -60,7 +61,7 @@ export class MinutesResolver extends ResolverBase {
             };
         }
 
-        if (!await this.canManageMeeting(input.MeetingID, contextUser)) {
+        if (!await this.canManageMeeting(input.MeetingID, contextUser, provider)) {
             return {
                 Success: false,
                 ErrorMessage: 'Forbidden: you are not authorized to manage this meeting',
@@ -89,14 +90,15 @@ export class MinutesResolver extends ResolverBase {
     async SaveMinutesDraft(
         @Arg('MeetingID') meetingID: string,
         @Arg('Content') content: string,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<MinutesSaveDraftResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) {
             return { Success: false, ErrorMessage: 'Unauthorized: could not resolve user from session', MinuteID: '' };
         }
 
-        if (!await this.canManageMeeting(meetingID, contextUser)) {
+        if (!await this.canManageMeeting(meetingID, contextUser, provider)) {
             return { Success: false, ErrorMessage: 'Forbidden: you are not authorized to manage this meeting', MinuteID: '' };
         }
 
@@ -110,8 +112,8 @@ export class MinutesResolver extends ResolverBase {
      * of the committee that owns the meeting. Fails closed if the meeting (and thus
      * its committee) cannot be resolved.
      */
-    private async canManageMeeting(meetingID: string, contextUser: UserInfo): Promise<boolean> {
-        const committeeID = await CommitteeAuthorization.GetMeetingCommitteeID(meetingID, contextUser);
-        return CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser);
+    private async canManageMeeting(meetingID: string, contextUser: UserInfo, provider: IMetadataProvider): Promise<boolean> {
+        const committeeID = await CommitteeAuthorization.GetMeetingCommitteeID(meetingID, contextUser, provider);
+        return CommitteeAuthorization.CanActOnCommittee(committeeID, contextUser, provider);
     }
 }

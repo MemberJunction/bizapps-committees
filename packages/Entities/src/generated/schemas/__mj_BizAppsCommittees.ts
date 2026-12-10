@@ -299,12 +299,6 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * SQL Data Type: uniqueidentifier
         * * Related Entity/Foreign Key: Committees: Types (vwTypes.ID)
         * * Description: Foreign key to committee type classification.`),
-    OrganizationID: z.string().nullable().describe(`
-        * * Field Name: OrganizationID
-        * * Display Name: Organization ID
-        * * SQL Data Type: uniqueidentifier
-        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
-        * * Description: Foreign key to the sponsoring organization in BizAppsCommon.`),
     CharterDocumentURL: z.string().nullable().describe(`
         * * Field Name: CharterDocumentURL
         * * Display Name: Charter Document URL
@@ -415,6 +409,11 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    OrganizationID: z.string().nullable().describe(`
+        * * Field Name: OrganizationID
+        * * Display Name: Organization ID
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
     Type: z.string().nullable().describe(`
         * * Field Name: Type
         * * Display Name: Type
@@ -968,6 +967,11 @@ export const mjBizAppsCommitteesTermSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    OrganizationID: z.string().nullable().describe(`
+        * * Field Name: OrganizationID
+        * * Display Name: Organization
+        * * SQL Data Type: uniqueidentifier
+        * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)`),
 });
 
 export type mjBizAppsCommitteesTermEntityType = z.infer<typeof mjBizAppsCommitteesTermSchema>;

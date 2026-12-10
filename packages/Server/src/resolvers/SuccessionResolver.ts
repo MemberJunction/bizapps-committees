@@ -37,13 +37,14 @@ export class SuccessionResolver extends ResolverBase {
     @Mutation(() => SuggestSuccessorsResponse)
     async SuggestSuccessors(
         @Arg('input', () => SuggestSuccessorsInput) input: SuggestSuccessorsInput,
-        @Ctx() { userPayload }: AppContext
+        @Ctx() { userPayload, providers }: AppContext
     ): Promise<SuggestSuccessorsResponse> {
         const contextUser = this.GetUserFromPayload(userPayload);
+        const provider = CommitteeAuthorization.RequestProvider(providers);
         if (!contextUser) {
             return { Success: false, ErrorMessage: 'Unauthorized: could not resolve user from session', Suggestions: [] };
         }
-        if (!await CommitteeAuthorization.CanActOnCommittee(input.CommitteeID, contextUser)) {
+        if (!await CommitteeAuthorization.CanActOnCommittee(input.CommitteeID, contextUser, provider)) {
             return { Success: false, ErrorMessage: 'Forbidden: you are not authorized to manage this committee', Suggestions: [] };
         }
         const service = new SuccessionSuggestionService();

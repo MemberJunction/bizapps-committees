@@ -1,0 +1,32 @@
+[
+  {
+    "primaryKey": {
+      "ID": "40753E08-2F71-4F00-85F7-64871079772C"
+    },
+    "fields": {
+      "Name": "Committees Organization Manager",
+      "Description": "Manages the committees of the BizApps Common organizations the user belongs to (an Active Member, Employee, Board Member or Volunteer relationship of their person): create, read, update and delete committees, terms, memberships, meeting governance, motions, documents, minutes and comments of those committees, and nothing of other organizations'. Every grant is row-filtered, so a user who holds only this role and not UI sees no other organization's committees. Reads the committee-type, role and document-type catalogs.",
+      "SQLName": null
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "669E3F2B-276F-4F91-A231-8DF547D12689"
+    },
+    "fields": {
+      "Name": "Committees Organization Viewer",
+      "Description": "Reads the committees of the BizApps Common organizations the user belongs to (an Active Member, Employee, Board Member or Volunteer relationship of their person) and their terms, memberships, meeting governance, motions, documents, minutes and comments; nothing of other organizations'. Every grant is row-filtered. Reads the Committees catalogs.",
+      "SQLName": null
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "8FA632B8-F12C-4D8D-AFF1-BB40C3B09626"
+    },
+    "fields": {
+      "Name": "Committees Staff",
+      "Description": "Committees staff: acts for every organization through the Committees operations (create committees, manage any committee's members, seat officers) and passes the staff checks of the Committees server mutations (minutes, succession). Grants no entity permissions of its own; pair it with UI or the organization roles for data access. Staff is decided by this role, or by a role the Committee Management application grants CanAdmin, never by a user's own install of the application.",
+      "SQLName": null
+    }
+  }
+]

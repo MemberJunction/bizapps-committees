@@ -801,20 +801,6 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
 
     /**
-    * * Field Name: OrganizationID
-    * * Display Name: Organization ID
-    * * SQL Data Type: uniqueidentifier
-    * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
-    * * Description: Foreign key to the sponsoring organization in BizAppsCommon.
-    */
-    get OrganizationID(): string | null {
-        return this.Get('OrganizationID');
-    }
-    set OrganizationID(value: string | null) {
-        this.Set('OrganizationID', value);
-    }
-
-    /**
     * * Field Name: CharterDocumentURL
     * * Display Name: Charter Document URL
     * * SQL Data Type: nvarchar(1000)
@@ -1117,6 +1103,20 @@ export class mjBizAppsCommitteesCommitteeEntity extends BaseEntity<mjBizAppsComm
     }
     set ImageURL(value: string | null) {
         this.Set('ImageURL', value);
+    }
+
+    /**
+    * * Field Name: OrganizationID
+    * * Display Name: Organization ID
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get OrganizationID(): string | null {
+        return this.Get('OrganizationID');
+    }
+    set OrganizationID(value: string | null) {
+        this.Set('OrganizationID', value);
     }
 
     /**
@@ -2555,6 +2555,20 @@ export class mjBizAppsCommitteesTermEntity extends BaseEntity<mjBizAppsCommittee
     }
     set ImageURL(value: string | null) {
         this.Set('ImageURL', value);
+    }
+
+    /**
+    * * Field Name: OrganizationID
+    * * Display Name: Organization
+    * * SQL Data Type: uniqueidentifier
+    * * Related Entity/Foreign Key: MJ_BizApps_Common: Organizations (vwOrganizations.ID)
+    * * IS-A Source: Inherited from MJ_BizApps_Collaboration: Spaces
+    */
+    get OrganizationID(): string | null {
+        return this.Get('OrganizationID');
+    }
+    set OrganizationID(value: string | null) {
+        this.Set('OrganizationID', value);
     }
 }
 

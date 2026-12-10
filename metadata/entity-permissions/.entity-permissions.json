@@ -280,5 +280,353 @@
       "CanUpdate": 0,
       "CanDelete": 0
     }
+  },
+  {
+    "primaryKey": {
+      "ID": "23394ED7-51FE-4509-84F0-517FDB42992E"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "E017A4B8-B720-468C-B7A2-4AB1621E14B7"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "07C27206-1910-44D2-8E78-D710D834FE33"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "1F3A6AAB-468B-4975-865D-4131E3696281"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "6F491A6C-DD09-4BFC-BD77-64654D1645CC"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Memberships",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Memberships",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Memberships",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Memberships",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Memberships"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "DA84F340-BEB8-4A63-B956-3579B66C8358"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization New Motions",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "C8AC04C9-E1F0-4163-A6A4-3256F0F32F0E"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifacts",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "50E37FE8-B49F-4BB4-9076-189A03BE90E6"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Minutes",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": true,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
+      "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "508F112A-C0B6-43BB-BD9A-6080C7DADDCF"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "C62C3A2D-87FF-4BDA-8AD4-44149069097A"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Roles",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "4C7CCD1C-2D16-4BE8-AE88-00D127EC5084"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifact Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "D2628CDA-BD3A-4F4D-A3CD-3259B0A9C50B"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "6C1E13B7-EB8A-4C58-A5F7-C5CE237F7741"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "1651194F-837B-4279-922E-CEA6E1D2B42C"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "98731C70-8128-4E6A-86A4-68A2F5D17034"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "743D8EE3-503A-4142-BB04-F0C62847C35A"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Memberships",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Memberships"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "B49B223B-E42A-4546-BBB8-5CEFCFDBDEFD"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "F9825EE3-3A3A-4E25-86C1-3769D7A9E010"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifacts",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "D4340975-8023-4AC2-9796-2F94C8F7571B"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Minutes",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "01CF8917-FD9C-4CD8-9FB4-8F3B70798C30"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "283E1437-9987-4350-9E28-C9FE418A0BE6"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Roles",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "EA7DF2B3-AB07-496B-AAE5-261AD7783A86"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifact Types",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false
+    }
   }
 ]

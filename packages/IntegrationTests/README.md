@@ -11,6 +11,12 @@ Cross-stack, dual-DBMS (SQL Server & PostgreSQL) integration check bundles and r
 | `voting-motion-ballots` | `VM1`–`VM5` | Verifies `CreateMotionVoteAction` -> `Voting.CreateElection` (Motion + Committee anchors, `entity-query` eligibility excluding non-voting roles, `SecrecyMode`), open-election close/dissolve refusal on Committee & Term drivers, full ballot lifecycle (`OpenElection` -> `GetMyBallot` -> `CastBallot` -> `CloseElection` -> `Tally`), `SyncMotionResultsAction`, `LinkedEntityRecordID` voter binding (`jamie`), and `Open` vs `Confidential` roll-call isolation. |
 | `minute-artifact-dual-read` | `DR1`–`DR7` | Verifies pinned approved MJ Docs minute resolution (`ApprovedArtifactVersionID`), live unpinned draft resolution, legacy `Minute.Content` fallback, opt-in idempotent `BridgeLegacyMinuteToMJDoc` (`SpaceItem` `Team` -> `Shared` promotion + preserved `Minute.Content`), batched `RunViews` artifact classification, `>=20` multi-entity seed density, and `HandoffMeetingNoteToMinuteAction` (`PublishMeetingNoteAsMJDoc` -> `DelegateEntityID`/`DelegateRecordID` -> `SpaceItem`). |
 | `pg-parity-and-boundary` | `PB1`–`PB9` | Verifies adversarial `MinuteEntityCustom` validation boundaries, Category C relational `Notes` (`Motion`, `Tasks: Meeting Attendees`), live SQL Server & PostgreSQL catalog parity (zero dropped C3 tables, C4 FKs & indexes), two-user RLS isolation across `C0300001` filters (`fnCollaborationAccess` / `fnCollaborationMeetingAccess`), Shared vs Team `BuildAgentContext` redaction, Chief of Staff skill query boundaries, and Command Center internal-only gate + `SpaceType` metadata parity. |
+| `committee-operations` | `OP1`–`OP9` | Verifies `Committees.CreateCommittee` (name unique per organization, type and parent checks, who may act for an organization) and `Committees.AddCommitteeMember` / end-member (term created on demand, repeat add changes nothing, "Record not found." for a user who may not manage the committee). |
+| `organization-scope` | `OS1`–`OS7` | Verifies the organization row filters for `Committees Organization Viewer` and `Committees Organization Manager`: reads and writes stay inside the user's organizations, on Committees, Terms and `MJ_BizApps_Collaboration: Spaces` alike, and Collaboration accepts the committee and term space types. |
+
+## Host prerequisite
+
+`committees-world` seats people who have no MemberJunction user, and Collaboration invites each of them. The `mj.config.cjs` the harness process loads (found from the directory you run it in) must turn invites on: `magicLink.enabled: true` with `Space Participant` in `magicLink.grantableRoleNames`. This repository's own `mj.config.cjs` has no `magicLink` block, so run the harness from a host folder whose configuration has one. Without it every bundle stops in setup with `Invite refused: magic links are turned off on this host`.
 
 ## Running
 
@@ -23,7 +29,7 @@ pnpm --filter @mj-biz-apps/committees-integration-tests test
 node test-harnesses/integration.mjs
 node scripts/seed-committees-mj-docs.mjs
 
-# Live PostgreSQL lane (all 5 bundles)
+# Live PostgreSQL lane (all bundles)
 DB_PLATFORM=postgresql node test-harnesses/integration.mjs
 DB_PLATFORM=postgresql node scripts/seed-committees-mj-docs.mjs
 ```

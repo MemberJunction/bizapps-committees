@@ -23,6 +23,8 @@ import type {
     mjBizAppsCommitteesMotionEntity,
     TermEntityCustom,
 } from '@mj-biz-apps/committees-entities';
+import { COMMITTEES_OPERATION_FORBIDDEN, CreateCommitteeServerOperation } from '@mj-biz-apps/committees-core-entities-server';
+import { SpaceTypeEntityServer } from '@mj-biz-apps/collaboration-core-entities-server';
 import type { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
 import {
     DeleteRow,
@@ -34,11 +36,16 @@ import {
     E_MJ_ROLE,
     E_MOTION,
     E_ROLE,
+    E_SPACE,
+    E_SPACE_TYPE,
+    E_TASK_ATTENDEE,
     E_TASK_MEETING,
     E_TERM,
     E_TYPE,
     FindRows,
     FindRowsAs,
+    GetTypedEntity,
+    LoadById,
     PersonaUser,
     ProviderOf,
     Quote,
@@ -164,6 +171,8 @@ async function removeTree(ctx: IntegrationCheckContext, tree: CommitteeTree): Pr
     await DeleteRow(ctx, E_ARTIFACT, tree.ArtifactID);
     for (const motion of await FindRows<IDRow>(ctx, E_MOTION, `MeetingID = '${tree.MeetingID}'`, ['ID'])) await DeleteRow(ctx, E_MOTION, motion.ID);
     await DeleteRow(ctx, E_MEETING_GOVERNANCE, tree.MeetingGovernanceID);
+    // Tasks seats the organizer on a new meeting; the meeting cannot be deleted while it has attendees.
+    for (const attendee of await FindRows<IDRow>(ctx, E_TASK_ATTENDEE, `MeetingID = '${tree.MeetingID}'`, ['ID'])) await DeleteRow(ctx, E_TASK_ATTENDEE, attendee.ID);
     await DeleteRow(ctx, E_TASK_MEETING, tree.MeetingID);
     for (const term of await FindRows<IDRow>(ctx, E_TERM, `ParentID = '${tree.CommitteeID}'`, ['ID'])) {
         for (const m of await FindRows<IDRow>(ctx, E_MEMBERSHIP, `TermID = '${term.ID}'`, ['ID'])) await DeleteRow(ctx, E_MEMBERSHIP, m.ID);
@@ -201,6 +210,24 @@ async function assertScopedReads(ctx: IntegrationCheckContext, roleName: string)
     }
 }
 
+/** The role reads, of Spaces, its organization's committee and term, another organization's neither, and no space that is not one of its committees or terms. */
+async function assertScopedSpaces(ctx: IntegrationCheckContext, roleName: string): Promise<void> {
+    const f = F();
+    const user = await holderOf(ctx, roleName);
+    for (const key of ['CommitteeID', 'TermID'] as const) {
+        const seen = await visible(ctx, user, E_SPACE, f.In[key], f.Out[key]);
+        Assert(seen.In, `${roleName} reads the space of its organization's ${key === 'CommitteeID' ? 'committee' : 'term'}`);
+        Assert(!seen.Out, `${roleName} does not read the space of another organization's ${key === 'CommitteeID' ? 'committee' : 'term'}`);
+    }
+    const spaces = await FindRowsAs<IDRow>(ctx, user, E_SPACE, '', ['ID']);
+    const committees = await FindRowsAs<IDRow>(ctx, user, E_COMMITTEE, '', ['ID']);
+    const terms = await FindRowsAs<IDRow>(ctx, user, E_TERM, '', ['ID']);
+    const own = new Set([...committees, ...terms].map((r) => r.ID.toLowerCase()));
+    const others = spaces.filter((s) => !own.has(s.ID.toLowerCase()));
+    Assert(others.length === 0, `${roleName} reads no space that is not one of its committees or terms (found ${others.length})`);
+    Assert(spaces.length === own.size, `${roleName} reads the space of every committee and term it reads (${spaces.length} of ${own.size})`);
+}
+
 /** Asserts the save was refused by permissions or a row filter, not by anything else. */
 async function assertRefused(row: BaseEntity, what: string): Promise<void> {
     const saved = await row.Save();
@@ -235,29 +262,33 @@ export const OrganizationScopeChecks: NamedCheck[] = [
     },
     {
         Id: 'organization-scope.OS4',
-        Name: 'OS4 — Manager creates committees and terms in its organization and is refused in another',
+        Name: 'OS4 — Manager creates a committee for its organization through Committees.CreateCommittee and is refused for another; the role alone cannot save a committee or term directly',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
             const manager = await holderOf(ctx, MANAGER);
-            const own = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE, manager);
-            own.Name = `Scope Check Manager ${Date.now()}`; own.TypeID = f.TypeID; own.OrganizationID = f.InOrganizationID; own.Status = 'Active'; own.IsPublic = false;
-            await RequireSave(own, 'Manager creates a committee in its organization');
-            f.Extra.push(own.ID);
-            const other = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE, manager);
-            other.Name = `Scope Check Manager Other ${Date.now()}`; other.TypeID = f.TypeID; other.OrganizationID = f.OutOrganizationID; other.Status = 'Active'; other.IsPublic = false;
-            await assertRefused(other, 'Manager creating a committee in another organization');
+            const operation = new CreateCommitteeServerOperation();
+            const caller = { provider: ProviderOf(ctx), user: manager };
+            const own = await operation.Execute({ OrganizationID: f.InOrganizationID, Name: `Scope Check Manager ${Date.now()}`, TypeID: f.TypeID }, caller);
+            Assert(own.Success && own.Output != null, `Manager creates a committee for its organization: ${own.ResultCode} ${own.ErrorMessage ?? ''}`);
+            f.Extra.push(own.Output!.CommitteeID);
+            const seen = await FindRowsAs<IDRow>(ctx, manager, E_COMMITTEE, `ID = '${own.Output!.CommitteeID}'`, ['ID']);
+            Assert(seen.length === 1, 'Manager reads the committee it created');
+            const other = await operation.Execute({ OrganizationID: f.OutOrganizationID, Name: `Scope Check Manager Other ${Date.now()}`, TypeID: f.TypeID }, caller);
+            Assert(!other.Success && other.ResultCode === COMMITTEES_OPERATION_FORBIDDEN, `Manager creating a committee for another organization: expected FORBIDDEN, got ${other.ResultCode} ${other.ErrorMessage ?? ''}`);
+            // A committee and a term are Collaboration spaces, and a save writes the space as the caller. The role
+            // carries no create or update right on Spaces, so a direct save is refused: the operation is the way in.
+            const direct = await newRow<CommitteeEntityCustom>(ctx, E_COMMITTEE, manager);
+            direct.Name = `Scope Check Manager Direct ${Date.now()}`; direct.TypeID = f.TypeID; direct.OrganizationID = f.InOrganizationID; direct.Status = 'Active'; direct.IsPublic = false;
+            await assertRefused(direct, 'Manager saving a new committee directly');
             const term = await newRow<TermEntityCustom>(ctx, E_TERM, manager);
             term.CommitteeID = f.In.CommitteeID; term.Name = 'Manager term'; term.StartDate = UtcDay(0); term.Status = 'Upcoming';
-            await RequireSave(term, 'Manager creates a term on its organization\'s committee');
-            const outTerm = await newRow<TermEntityCustom>(ctx, E_TERM, manager);
-            outTerm.CommitteeID = f.Out.CommitteeID; outTerm.Name = 'Manager term'; outTerm.StartDate = UtcDay(0); outTerm.Status = 'Upcoming';
-            await assertRefused(outTerm, 'Manager creating a term on another organization\'s committee');
+            await assertRefused(term, 'Manager saving a new term directly');
         },
     },
     {
         Id: 'organization-scope.OS5',
-        Name: 'OS5 — Manager cannot move its committee to another organization (update post-image)',
+        Name: 'OS5 — Manager cannot move its committee to another organization',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
@@ -267,6 +298,34 @@ export const OrganizationScopeChecks: NamedCheck[] = [
             await assertRefused(committee, 'moving the committee to another organization');
             const [row] = await FindRows<{ OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${f.In.CommitteeID}'`, ['OrganizationID']);
             Assert(row.OrganizationID.toLowerCase() === f.InOrganizationID.toLowerCase(), 'the committee still belongs to its organization');
+        },
+    },
+    {
+        Id: 'organization-scope.OS6',
+        Name: 'OS6 — Viewer and Manager read Spaces only for their organization\'s committees and terms',
+        RequiresMutation: false,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            await assertScopedSpaces(ctx, VIEWER);
+            await assertScopedSpaces(ctx, MANAGER);
+        },
+    },
+    {
+        Id: 'organization-scope.OS7',
+        Name: 'OS7 — Collaboration accepts the committee and term space types: every reader of a subtype reads Spaces under the same filter',
+        RequiresMutation: false,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const types = await FindRows<IDRow & { Code: string; SpaceExtensionEntity: string }>(
+                ctx, E_SPACE_TYPE, `SpaceExtensionEntity IN ('${Quote(E_COMMITTEE)}', '${Quote(E_TERM)}')`, ['ID', 'Code', 'SpaceExtensionEntity'],
+            );
+            const named = types.map((t) => t.SpaceExtensionEntity).sort();
+            Assert(named.includes(E_COMMITTEE) && named.includes(E_TERM), `a space type names each of Committees and Terms as its subtype (found ${named.join(', ')})`);
+            for (const type of types) {
+                const row = await GetTypedEntity<SpaceTypeEntityServer>(ctx, E_SPACE_TYPE);
+                Assert(row instanceof SpaceTypeEntityServer, 'Collaboration\'s own space type class checks the save');
+                Assert(await LoadById(row, type.ID), `the ${type.Code} space type loads`);
+                const result = await row.ValidateAsync();
+                Assert(result.Success, `the ${type.Code} space type passes Collaboration's checks: ${result.Errors.map((e) => e.Message).join('; ')}`);
+            }
         },
     },
 ];

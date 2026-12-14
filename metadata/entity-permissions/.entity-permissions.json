@@ -293,7 +293,7 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces",
       "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
       "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees"
@@ -311,7 +311,7 @@
       "CanCreate": true,
       "CanUpdate": true,
       "CanDelete": true,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces",
       "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
       "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms"
@@ -479,7 +479,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committees"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces"
     }
   },
   {
@@ -494,7 +494,7 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Terms"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces"
     }
   },
   {
@@ -627,6 +627,36 @@
       "CanCreate": false,
       "CanUpdate": false,
       "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "226E571D-5DE9-473D-A3EF-ED7E6B06F563"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Collaboration: Spaces",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Manager",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "95DDE98E-D26E-4A79-9D58-20945354A51A"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_Collaboration: Spaces",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Organization Viewer",
+      "Type": "Allow",
+      "CanRead": true,
+      "CanCreate": false,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces"
     }
   }
 ]

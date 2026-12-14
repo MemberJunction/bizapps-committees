@@ -18,6 +18,15 @@ attendance are BizApps Tasks rows, and a committee's meetings are the ones its `
 rows name; ballots and votes are BizApps Voting elections. These roles filter only Committees' own entities: a
 host that needs Tasks meetings or Voting elections scoped by organization grants those apps' permissions itself.
 
+Because a committee or a term is a space, saving one writes its `MJ_BizApps_Collaboration: Spaces` row as the same
+user, and Collaboration decides that write by its own rules (a seat as owner, or the `Administer Spaces`
+authorization). These roles read Spaces and carry no right to create or change one, so a user who holds only
+`Committees Organization Manager` creates a committee with `Committees.CreateCommittee` and seats its members with
+`Committees.SetCommitteeMember` (see [committee-operations.md](committee-operations.md)); a direct save of a
+committee or term is refused. The role's create, update and delete grants on Committees and Terms take effect for a
+user whose other roles give them Collaboration's rights on the space. Memberships, meeting governance, motions,
+documents, minutes and comments are not spaces, and a manager saves those directly.
+
 ## Who belongs to an organization
 
 A user belongs to the BizApps Common organizations their person has an **Active, unended relationship** to, of type
@@ -32,8 +41,9 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 
 | Filter | Attached to |
 |---|---|
-| `Committees: Organization Committees` | Committees (every operation) |
-| `Committees: Organization Terms` | Terms (`ParentID`) |
+| `Committees: Organization Committee Spaces` | Read on Committees, Terms and `MJ_BizApps_Collaboration: Spaces`: the organization's committees and their terms, by `ID` |
+| `Committees: Organization Committees` | Committees (create, update, delete) |
+| `Committees: Organization Terms` | Terms (create, update, delete; `ParentID`) |
 | `Committees: Organization Committee Records` | Comments, Meeting Governances (`CommitteeID`) |
 | `Committees: Organization Memberships` | Memberships (through the term) |
 | `Committees: Organization Motions` | Motions (read, update, delete): of the organization's committee (`CommitteeID`) or of one of its meetings |
@@ -43,6 +53,14 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 
 Create and update filters are checked against the new values, so a manager cannot create a row for another
 organization's committee or move a committee to another organization.
+
+**Why one read filter covers three entities.** Committees and terms are Space subtypes, and Collaboration saves a
+space type only when every role that reads its subtype also reads `MJ_BizApps_Collaboration: Spaces`, under the
+same row filter. Both roles therefore hold a read on Spaces, and read Spaces, Committees and Terms under
+`Committees: Organization Committee Spaces`. On Spaces that filter admits only the organization's committee and
+term rows, which the role already reads through Committees and Terms; it admits no other space of the organization.
+For the same reason `metadata/.mj-sync.json` pushes `space-types` after `row-level-security-filters` and
+`entity-permissions`: on a fresh database the filters have to be in place before the space types are saved.
 
 ## Rows saved directly
 
@@ -68,4 +86,6 @@ an unfiltered grant on an entity exempts its holder from every row filter on tha
 Not covered: BizApps Common's People and Organizations are not filtered by these roles. A roster screen that picks
 people from Common needs the host to limit that picker.
 
-The integration bundle `organization-scope` (OS1–OS5) proves the reads and the refused writes against the database.
+The integration bundle `organization-scope` (OS1–OS7) proves the reads and the refused writes against the database,
+that a manager creates a committee through `Committees.CreateCommittee` for its own organization only, and that
+Collaboration accepts the committee and term space types.

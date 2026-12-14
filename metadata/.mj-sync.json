@@ -20,7 +20,6 @@
     "security-roles",
     "artifact-types",
     "file-storage-providers",
-    "space-types",
     "meeting-agenda-item-types",
     "prompts",
     "agents",
@@ -30,6 +29,7 @@
     "entity-access-policies",
     "row-level-security-filters",
     "entity-permissions",
+    "space-types",
     "chief-of-staff-skills",
     "components"
   ],

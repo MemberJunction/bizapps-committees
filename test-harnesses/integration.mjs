@@ -40,6 +40,13 @@ const platform = (process.env.DB_PLATFORM ?? 'sqlserver').trim().toLowerCase();
 const isPostgres = platform === 'postgresql' || platform === 'postgres' || platform === 'pg';
 const coreSchema = process.env.MJ_CORE_SCHEMA || '__mj';
 
+/**
+ * Record Access, as MJAPI and `mj test` configure it by default. With it the provider stamps each
+ * statement with the acting user, so the database's row policies decide every read and write here
+ * as they do on the server. Without it a database that has those policies refuses every write.
+ */
+const RLS_ENFORCEMENT_ROLLOUT = { Mode: 'sensitive', AllowBootstrapEntities: false };
+
 async function bootstrapProvider() {
     if (isPostgres) {
         const { PostgreSQLDataProvider, PostgreSQLProviderConfigData } = await import(
@@ -55,22 +62,22 @@ async function bootstrapProvider() {
         const password = process.env.DB_PASSWORD ?? process.env.PG_PASSWORD ?? process.env.PGPASSWORD;
 
         const provider = new PostgreSQLDataProvider();
-        await provider.Config(
-            new PostgreSQLProviderConfigData(
-                {
-                    Host: host,
-                    Port: port,
-                    Database: database,
-                    User: user,
-                    Password: password,
-                    MaxConnections: 10,
-                    MinConnections: 1,
-                    MJCoreSchemaName: coreSchema,
-                },
-                coreSchema,
-                1,
-            ),
+        const pgConfig = new PostgreSQLProviderConfigData(
+            {
+                Host: host,
+                Port: port,
+                Database: database,
+                User: user,
+                Password: password,
+                MaxConnections: 10,
+                MinConnections: 1,
+                MJCoreSchemaName: coreSchema,
+            },
+            coreSchema,
+            1,
         );
+        pgConfig.RLSEnforcementRolloutConfig = RLS_ENFORCEMENT_ROLLOUT;
+        await provider.Config(pgConfig);
         SetProvider(provider);
         await UserCache.Instance.Refresh(provider);
         const systemUser = GetServerPrincipal() ?? undefined;
@@ -102,9 +109,9 @@ async function bootstrapProvider() {
     const { setupSQLServerClient, SQLServerProviderConfigData, UserCache } = await import(
         '@memberjunction/sqlserver-dataprovider'
     );
-    const provider = await setupSQLServerClient(
-        new SQLServerProviderConfigData(pool, coreSchema),
-    );
+    const sqlConfig = new SQLServerProviderConfigData(pool, coreSchema);
+    sqlConfig.RLSEnforcementRolloutConfig = RLS_ENFORCEMENT_ROLLOUT;
+    const provider = await setupSQLServerClient(sqlConfig);
     await UserCache.Instance.Refresh(provider);
     return {
         provider,

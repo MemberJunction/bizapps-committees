@@ -136,6 +136,43 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         expect(syncConfig.directoryOrder).toContain('chief-of-staff-skills');
     });
 
+    it('pushes space types after the row filters and entity permissions their subtypes are checked against', () => {
+        // Collaboration checks a space type's subtype entity when the type is saved: every role that reads the subtype must
+        // read Spaces under the same row filter. On a fresh database those filters arrive with entity-permissions.
+        const order = readJson<{ directoryOrder: string[] }>('metadata/.mj-sync.json').directoryOrder;
+        expect(order.indexOf('space-types')).toBeGreaterThan(order.indexOf('entity-permissions'));
+        expect(order.indexOf('entity-permissions')).toBeGreaterThan(order.indexOf('row-level-security-filters'));
+    });
+
+    it('gives each Committees role the same read filter on Spaces, Committees and Terms', () => {
+        const perms = readJson<Array<{ fields: { EntityID: string; RoleID: string; CanRead?: boolean | number; ReadRLSFilterID?: string } }>>(
+            'metadata/entity-permissions/.entity-permissions.json'
+        );
+        const entityOf = (value: string): string => value.slice(value.indexOf('Name=') + 'Name='.length);
+        const readFilter = (entity: string, role: string): string | null | undefined => {
+            const row = perms.find((p) => entityOf(p.fields.EntityID) === entity && p.fields.RoleID === role && Boolean(p.fields.CanRead));
+            return row === undefined ? undefined : (row.fields.ReadRLSFilterID ?? null);
+        };
+        const organizationRoles = ['Committees Organization Manager', 'Committees Organization Viewer'].map((name) => `@lookup:MJ: Roles.Name=${name}`);
+        for (const role of organizationRoles) {
+            const onSpaces = readFilter('MJ_BizApps_Collaboration: Spaces', role);
+            expect(onSpaces).toBe('@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces');
+            expect(readFilter('Committees: Committees', role)).toBe(onSpaces);
+            expect(readFilter('Committees: Terms', role)).toBe(onSpaces);
+        }
+        // The roles Collaboration itself seats (its own metadata gives them Visible Spaces on Spaces) read both subtypes under it.
+        for (const role of ['@lookup:MJ: Roles.Name=UI', '@lookup:MJ: Roles.Name=Space Participant']) {
+            for (const entity of ['Committees: Committees', 'Committees: Terms']) {
+                expect(readFilter(entity, role)).toBe('@lookup:MJ: Row Level Security Filters.Name=Collaboration: Visible Spaces');
+            }
+        }
+        // No other role reads a subtype: each would need a matching read on Spaces.
+        const subtypeReaders = new Set(
+            perms.filter((p) => ['Committees: Committees', 'Committees: Terms'].includes(entityOf(p.fields.EntityID)) && Boolean(p.fields.CanRead)).map((p) => p.fields.RoleID)
+        );
+        expect([...subtypeReaders].sort()).toEqual([...organizationRoles, '@lookup:MJ: Roles.Name=Space Participant', '@lookup:MJ: Roles.Name=UI'].sort());
+    });
+
     it('defines Committee and Term SpaceTypes with PromptParts and C4 drivers', () => {
         const spaceTypes = readJson<SpaceTypeMetadataEntry[]>('metadata/space-types/.space-types.json');
         const committee = spaceTypes.find((s) => s.fields.Code === 'committee');
@@ -180,7 +217,7 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         );
         const names = filters.map((f) => f.fields.Name);
         expect(names).not.toContain('Committees: Visible Votes');
-        // The 8 Collaboration Data Reach filters, beside the 8 organization-scoped role filters checked below
+        // The 8 Collaboration Data Reach filters, beside the 9 organization-scoped role filters checked below
         expect(names.filter((n) => n.startsWith('Collaboration: Data Reach - '))).toHaveLength(8);
         expect(names.filter((n) => n.startsWith('Committees: Organization '))).toEqual([
             'Committees: Organization Committees',
@@ -191,8 +228,9 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
             'Committees: Organization New Motions',
             'Committees: Organization Documents',
             'Committees: Organization Minutes',
+            'Committees: Organization Committee Spaces',
         ]);
-        expect(names).toHaveLength(16);
+        expect(names).toHaveLength(17);
         expect(names).toContain('Collaboration: Data Reach - Committees: Committees');
         expect(names).toContain('Collaboration: Data Reach - Committees: Meeting Governance');
 

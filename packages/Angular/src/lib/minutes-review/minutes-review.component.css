@@ -59,7 +59,10 @@
     width: 100%;
     margin: 0 auto;
 }
-@media (max-width: 980px) { .mr-body { grid-template-columns: 1fr; } }
+@media (max-width: 980px) {
+    .mr-body { grid-template-columns: minmax(0, 1fr); }
+    .mr-body > * { min-width: 0; }
+}
 
 /* ── Document pane ─────────────────────────────────────────── */
 .docpage {
@@ -199,3 +202,29 @@
 
 .small { font-size: 12px; }
 .muted { color: var(--mj-text-muted); }
+
+@media (max-width: 768px) {
+    .mr-top {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+    .mr-top .spacer {
+        display: none;
+    }
+    .viewas {
+        flex-wrap: wrap;
+    }
+    .mr-body {
+        padding: 14px 12px 24px;
+        gap: 14px;
+    }
+    .docpage {
+        padding: 16px;
+    }
+    .tools {
+        flex-wrap: wrap;
+    }
+    .linked .lrow {
+        flex-wrap: wrap;
+    }
+}

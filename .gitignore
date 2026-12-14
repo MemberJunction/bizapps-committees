@@ -14,7 +14,8 @@ home.yml
 logged-in.yml
 login.yml
 codegen.output.log
-# CodeGen run files: local staging that mj.config.cjs writes here; a migration carries the appended block instead
+# CodeGen run files: local staging that mj.config.cjs writes here; a migration carries the appended block instead.
+# The two 2026-07-07 captures stay tracked: they are on main, and the immutability gate refuses their removal.
 migrations/codegen/
 dist/
 *.tsbuildinfo

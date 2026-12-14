@@ -75,3 +75,15 @@
 .btn.ghost:hover:not(:disabled) { background: var(--mj-bg-surface-hover); color: var(--mj-text-primary); }
 .btn.ai { color: var(--cmt-ai); border-color: var(--cmt-ai-border); background: var(--mj-bg-surface); }
 .btn.ai:hover:not(:disabled) { background: color-mix(in srgb, var(--cmt-ai) 12%, transparent); }
+
+@media (max-width: 640px) {
+    .ai-head {
+        flex-wrap: wrap;
+    }
+    .sugg {
+        flex-wrap: wrap;
+    }
+    .sugg .acts {
+        flex-wrap: wrap;
+    }
+}

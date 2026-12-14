@@ -38,6 +38,42 @@ SET standard_conforming_strings = on;
 
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
+-- Hand-ported: the organization backfill runs first. It reads Committee."OrganizationID", which the DDL below drops.
+-- 1. A committee that names an organization its space does not copies it onto the space.
+-- 2. The committee's organization is copied down its tree through non-committee spaces that have none;
+--    a sub-committee keeps its own value and is the root of its own walk.
+UPDATE __mj_BizAppsCollaboration."Space" AS s
+SET "OrganizationID" = c."OrganizationID"
+FROM
+	__mj_BizAppsCommittees."Committee" c
+WHERE
+	c."ID" = s."ID"
+	AND s."OrganizationID" IS NULL
+  AND c."OrganizationID" IS NOT NULL;
+
+WITH RECURSIVE "NonCommitteeSpace" AS (
+    SELECT s."ID", s."ParentID"
+    FROM __mj_BizAppsCollaboration."Space" AS s
+    WHERE NOT EXISTS (SELECT 1 FROM __mj_BizAppsCommittees."Committee" AS c WHERE c."ID" = s."ID")
+),
+"CommitteeTree" AS (
+    SELECT s."ID", s."OrganizationID" AS "CommitteeOrganizationID"
+    FROM __mj_BizAppsCollaboration."Space" AS s
+    INNER JOIN __mj_BizAppsCommittees."Committee" AS c ON c."ID" = s."ID"
+    WHERE s."OrganizationID" IS NOT NULL
+    UNION ALL
+    SELECT child."ID", parent."CommitteeOrganizationID"
+    FROM "NonCommitteeSpace" AS child
+    INNER JOIN "CommitteeTree" AS parent ON child."ParentID" = parent."ID"
+)
+UPDATE __mj_BizAppsCollaboration."Space" AS s
+SET "OrganizationID" = t."CommitteeOrganizationID"
+FROM
+	"CommitteeTree" t
+WHERE
+	t."ID" = s."ID"
+	AND s."OrganizationID" IS NULL;
+
 DROP INDEX IF EXISTS __mj_BizAppsCommittees."IDX_AUTO_MJ_FKEY_Committee_OrganizationID";
 
 ALTER TABLE __mj_BizAppsCommittees."Committee" DROP CONSTRAINT IF EXISTS "FK_Committee_Organization";
@@ -404,35 +440,8 @@ CREATE TRIGGER "trgUpdateCommittee"
 -- and stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
 -- =============================================================================
 
-UPDATE __mj_BizAppsCollaboration."Space" AS s
-SET "OrganizationID" = c."OrganizationID"
-FROM
-	__mj_BizAppsCommittees."Committee" c
-WHERE
-	c."ID" = s."ID"
-	AND s."OrganizationID" IS NULL
-  AND c."OrganizationID" IS NOT NULLWITH RECURSIVE "NonCommitteeSpace" AS (
-    SELECT s."ID", s."ParentID"
-    FROM __mj_BizAppsCollaboration."Space" AS s
-    WHERE NOT EXISTS (SELECT 1 FROM __mj_BizAppsCommittees."Committee" AS c WHERE c."ID" = s."ID")
-),
-"CommitteeTree" AS (
-    SELECT s."ID", s."OrganizationID" AS "CommitteeOrganizationID"
-    FROM __mj_BizAppsCollaboration."Space" AS s
-    INNER JOIN __mj_BizAppsCommittees."Committee" AS c ON c."ID" = s."ID"
-    WHERE s."OrganizationID" IS NOT NULL
-    UNION ALL
-    SELECT child."ID", parent."CommitteeOrganizationID"
-    FROM "NonCommitteeSpace" AS child
-    INNER JOIN "CommitteeTree" AS parent ON child."ParentID" = parent."ID"
-)
-UPDATE __mj_BizAppsCollaboration."Space" AS s
-SET "OrganizationID" = t."CommitteeOrganizationID"
-FROM
-	"CommitteeTree" t
-WHERE
-	t."ID" = s."ID"
-	AND s."OrganizationID" IS NULL;
+-- (Hand-ported: the two backfill statements run in the DDL section above, before Committee."OrganizationID" is
+-- dropped. They read that column, so they cannot run here.)
 
 DO $$
 BEGIN

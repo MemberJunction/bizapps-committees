@@ -5,6 +5,8 @@ import { CommitteeOperationRules, type CreateCommitteeInput, type CreateCommitte
 const ORG_ID = '0a000000-0000-4000-8000-00000000000a';
 const TYPE_ID = '2b000000-0000-4000-8000-00000000002b';
 const COMMITTEE_ID = '0e000000-0000-4000-8000-00000000000e';
+const PARENT_ID = '0f000000-0000-4000-8000-00000000000f';
+const OTHER_ORG_ID = '0b000000-0000-4000-8000-00000000000b';
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
     UserCache: { Instance: { GetSystemUser: () => null } },
@@ -27,6 +29,8 @@ const reads: RunViewParams[] = [];
 /** The committees of the organization the same-name read returns (the filter is trusted to have narrowed them). */
 let sameName: Array<{ ID: string; Name: string; OrganizationID: string }> = [];
 let mayAct = true;
+/** The committee the parent read returns, or none. */
+let parentRow: { ID: string; Name: string; OrganizationID: string } | null = null;
 const saved: FakeCommittee[] = [];
 
 function answer(p: RunViewParams): object[] {
@@ -34,6 +38,7 @@ function answer(p: RunViewParams): object[] {
     if (p.EntityName === 'MJ_BizApps_Common: Organizations') return [{ ID: ORG_ID }];
     if (p.EntityName === 'Committees: Types') return [{ ID: TYPE_ID }];
     if (p.EntityName === 'Committees: Committees' && filter.startsWith('OrganizationID')) return sameName;
+    if (p.EntityName === 'Committees: Committees' && filter.startsWith('ID =')) return parentRow != null ? [parentRow] : [];
     return [];
 }
 
@@ -50,6 +55,7 @@ beforeEach(() => {
     saved.length = 0;
     sameName = [];
     mayAct = true;
+    parentRow = null;
     vi.restoreAllMocks();
     vi.spyOn(CommitteeOperationSupport, 'InTransaction').mockImplementation(<T>(_p: IMetadataProvider, work: () => Promise<T>) => work());
     vi.spyOn(CommitteeOperationSupport, 'Lock').mockResolvedValue();
@@ -65,8 +71,8 @@ beforeEach(() => {
     vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanActForOrganization').mockImplementation(async () => mayAct);
 });
 
-function run(name: string): Promise<RemoteOpResult<CreateCommitteeOutput>> {
-    const input: CreateCommitteeInput = { OrganizationID: ORG_ID, Name: name, TypeID: TYPE_ID };
+function run(name: string, parentID?: string): Promise<RemoteOpResult<CreateCommitteeOutput>> {
+    const input: CreateCommitteeInput = { OrganizationID: ORG_ID, Name: name, TypeID: TYPE_ID, ParentID: parentID };
     return new CreateCommitteeServerOperation().ExecuteServer(input, { provider, user: caller, emitProgress: () => undefined });
 }
 
@@ -105,6 +111,30 @@ describe('CreateCommitteeServerOperation', () => {
             const r = await run('Finance Committee');
             expect(r.Success).toBe(true);
             expect(saved.map((c) => c.Name)).toEqual(['Finance Committee']);
+        });
+    });
+
+    describe('a parent committee', () => {
+        it('is accepted when it belongs to the same organization', async () => {
+            parentRow = { ID: PARENT_ID, Name: 'Board', OrganizationID: ORG_ID.toUpperCase() };
+            const r = await run('Finance Committee', PARENT_ID);
+            expect(r.Success).toBe(true);
+            expect(saved).toHaveLength(1);
+        });
+
+        it('is refused when it belongs to another organization, and nothing is written', async () => {
+            parentRow = { ID: PARENT_ID, Name: 'Board', OrganizationID: OTHER_ORG_ID };
+            const r = await run('Finance Committee', PARENT_ID);
+            expect(r.Success).toBe(false);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.ParentOrganizationReason);
+            expect(saved).toHaveLength(0);
+        });
+
+        it('is refused when it does not exist, and nothing is written', async () => {
+            const r = await run('Finance Committee', PARENT_ID);
+            expect(r.Success).toBe(false);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.ParentOrganizationReason);
+            expect(saved).toHaveLength(0);
         });
     });
 

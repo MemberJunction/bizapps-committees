@@ -42,6 +42,7 @@ const state = {
     existing: null as FakeMembership | null,
     mayAssignOfficers: false,
     maySeatPerson: true,
+    mayManageMembers: true,
 };
 const saved: FakeMembership[] = [];
 
@@ -88,6 +89,7 @@ beforeEach(() => {
     state.existing = null;
     state.mayAssignOfficers = false;
     state.maySeatPerson = true;
+    state.mayManageMembers = true;
     saved.length = 0;
     vi.restoreAllMocks();
     vi.spyOn(CommitteeOperationSupport, 'InTransaction').mockImplementation(<T>(_p: IMetadataProvider, work: () => Promise<T>) => work());
@@ -99,7 +101,7 @@ beforeEach(() => {
     vi.spyOn(CommitteeOperationSupport, 'Save').mockImplementation(async (entity: BaseEntity) => {
         saved.push({ ...(entity as object as FakeMembership) });
     });
-    vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanManageCommitteeMembers').mockResolvedValue(true);
+    vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanManageCommitteeMembers').mockImplementation(async () => state.mayManageMembers);
     vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanAssignOfficerRoles').mockImplementation(async () => state.mayAssignOfficers);
     vi.spyOn(CommitteeOrganizationAccess.prototype, 'MaySeatPerson').mockImplementation(async () => state.maySeatPerson);
 });
@@ -112,6 +114,25 @@ function run(input: Partial<SetCommitteeMemberInput>): Promise<RemoteOpResult<Se
 }
 
 describe('SetCommitteeMemberServerOperation', () => {
+    describe('a caller who may not manage the committee\'s members', () => {
+        it('is told the committee was not found when adding a member, and nothing is written', async () => {
+            state.mayManageMembers = false;
+            const r = await run({});
+            expect(r.Success).toBe(false);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.NotFoundReason);
+            expect(saved).toHaveLength(0);
+        });
+
+        it('is told the committee was not found when ending a member, and nothing is written', async () => {
+            state.mayManageMembers = false;
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: MEMBER_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ Active: false });
+            expect(r.Success).toBe(false);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.NotFoundReason);
+            expect(saved).toHaveLength(0);
+        });
+    });
+
     describe('officer roles (F1)', () => {
         it('refuses an officer role from a caller who may not assign officers, and writes nothing', async () => {
             const r = await run({ RoleID: CHAIR_ROLE_ID });

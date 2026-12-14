@@ -1,9 +1,9 @@
 # Organization-scoped permissions
 
 BizApps Committees ships two MJ roles for apps that isolate organizations from one another and therefore do not
-give their users the `UI` role (which reads every Committees row unfiltered). Every grant of these roles carries a
-row filter, so a user who holds one of them, and not `UI`, sees only the committees of the organizations they
-belong to.
+give their users the `UI` role (whose reads follow a person's seats on committee spaces, through Collaboration's
+Record Access filters, and not their organization). Every grant of these roles carries a row filter, so a user who
+holds one of them, and not `UI`, sees only the committees of the organizations they belong to.
 
 | Role | Grants |
 |---|---|
@@ -46,8 +46,9 @@ organization's committee or move a committee to another organization.
 
 ## Using them from another app
 
-Give the app's users one of the roles (and not `UI`). A user who also holds `UI` keeps `UI`'s unfiltered read: one
-unfiltered grant exempts its holder from every row filter on that entity.
+Give the app's users one of the roles (and not `UI`). MJ combines the row filters of every role that grants a
+permission with OR, so a user who also holds `UI` additionally sees the rows `UI`'s own filters admit. A role with
+an unfiltered grant on an entity exempts its holder from every row filter on that entity.
 
 Not covered: BizApps Common's People and Organizations are not filtered by these roles. A roster screen that picks
 people from Common needs the host to limit that picker.

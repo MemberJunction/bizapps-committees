@@ -234,3 +234,27 @@
     background: var(--mj-bg-surface-hover);
     color: var(--mj-text-primary);
 }
+
+@media (max-width: 768px) {
+    .cap-drawer {
+        width: 100%;
+        max-width: 100vw;
+    }
+
+    .cap-header {
+        flex-wrap: wrap;
+        padding: var(--mj-space-3, 12px) var(--mj-space-4, 16px);
+    }
+
+    .cap-header__title {
+        flex: 1 1 100%;
+    }
+
+    .cap-header__actions {
+        flex-wrap: wrap;
+    }
+
+    .cap-body {
+        padding: var(--mj-space-3, 12px);
+    }
+}

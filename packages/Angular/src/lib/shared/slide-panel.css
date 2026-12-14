@@ -24,6 +24,7 @@
     position: relative;
     background: var(--mj-bg-surface);
     width: 520px;
+    max-width: 100vw;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -285,8 +286,11 @@ select.form-input {
 
 /* ─── Responsive ─── */
 @media (max-width: 640px) {
-    .dialog-panel { width: 100%; }
+    .dialog-panel { width: 100%; max-width: 100vw; }
+    .dialog-header { padding: var(--mj-space-4); gap: var(--mj-space-2); }
+    .dialog-title { min-width: 0; overflow-wrap: anywhere; }
+    .dialog-body { padding: var(--mj-space-4); }
     .form-row { flex-direction: column; gap: 0; }
-    .dialog-actions { flex-wrap: wrap; gap: var(--mj-space-2); }
+    .dialog-actions { padding: var(--mj-space-3) var(--mj-space-4); flex-wrap: wrap; gap: var(--mj-space-2); }
     .actions-spacer { display: none; }
 }

@@ -6,8 +6,8 @@
  * and the second is refused as a duplicate. The caller's right to act for the organization is decided
  * by {@link CommitteeOrganizationAccess}; the reads that follow and the insert run as the system user.
  */
-import { BaseRemotableOperation, DatabaseProviderBase, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
+import { BaseRemotableOperation, LogStatus, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { IsValidUUID, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import type { CommitteeEntityCustom } from '@mj-biz-apps/committees-entities';
 import {
     CommitteeOperationRules,
@@ -20,7 +20,6 @@ import { CommitteeOperationSupport } from './CommitteeOperationSupport.js';
 import { CommitteeOrganizationAccess } from './CommitteeOrganizationAccess.js';
 
 const COMMITTEES_ENTITY = 'Committees: Committees';
-const ORGANIZATION_FORBIDDEN_REASON = 'You cannot create committees for this organization.';
 
 interface IDRow {
     ID: string;
@@ -51,7 +50,7 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
         return CommitteeOperationSupport.InTransaction(provider, async () => {
             await CommitteeOperationSupport.Lock(provider, 'organization', request.OrganizationID, user);
             if (!(await CommitteeOrganizationAccess.Current.CanActForOrganization(request.OrganizationID, user, provider))) {
-                CommitteeOperationSupport.Forbid(ORGANIZATION_FORBIDDEN_REASON);
+                CommitteeOperationSupport.Forbid(CommitteeOperationRules.OrganizationForbiddenReason);
             }
             const system = CommitteeOperationSupport.SystemUser();
             await this.checkReferences(request, provider, system);
@@ -80,11 +79,7 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
      */
     private async checkReferences(request: CommitteeRequest, provider: IMetadataProvider, system: UserInfo): Promise<void> {
         const parentFilter = request.ParentID != null ? `ID = '${request.ParentID}'` : '1 = 0';
-        const namePattern = EscapeSQLString(CommitteeOperationRules.NameLikePattern(request.Name));
-        // N'…' on SQL Server, so a name outside the code page is compared as written, not as '?'.
-        const unicodePrefix = provider instanceof DatabaseProviderBase && provider.PlatformKey === 'postgresql' ? '' : 'N';
-        const sameNameFilter = `OrganizationID = '${request.OrganizationID}' AND Status <> 'Dissolved' ` +
-            `AND LOWER(Name) LIKE LOWER(${unicodePrefix}'${namePattern}') ESCAPE '\\'`;
+        const sameNameFilter = CommitteeOperationSupport.SameNameFilter(request.OrganizationID, request.Name, provider);
         const [organizations, types, sameOrganization, parents] = await CommitteeOperationSupport.Read<IDRow | CommitteeNameRow>([
             { EntityName: 'MJ_BizApps_Common: Organizations', ExtraFilter: `ID = '${request.OrganizationID}'`, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' },
             { EntityName: 'Committees: Types', ExtraFilter: `ID = '${request.TypeID}'`, Fields: ['ID'], MaxRows: 1, ResultType: 'simple' },

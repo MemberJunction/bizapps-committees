@@ -51,7 +51,7 @@ Output: `{ TermID, TermCreated, MembershipID, MembershipCreated, EndedCount }`.
 |---|---|
 | `SUCCESS` | Done. |
 | `REFUSED` | A rule refused the request; `ErrorMessage` is a sentence for a person (duplicate name, no type, dissolved committee, "Record not found." for a committee the caller may not manage). |
-| `FORBIDDEN` | The caller may not create committees for that organization, or may not give a member an officer role. |
+| `FORBIDDEN` | The caller may not create committees for that organization, or may not give a member an officer role or end an officer's membership. |
 | `EXECUTION_ERROR` | Something failed that the caller cannot fix (a failed read, a lock that could not be taken). |
 
 ## Who may call them
@@ -67,7 +67,8 @@ The rule is `CommitteeOrganizationAccess` in `@mj-biz-apps/committees-core-entit
   with Common's `ResolvePersonIDForUser`. Belonging alone grants nothing.
 - An Active **officer** of a committee may also manage that committee's members, but may not give anyone an
   officer role (a `Committees: Roles` row with `IsOfficer`): only staff and those who act for the committee's
-  organization may (`CanAssignOfficerRoles`). That rule also covers changing an existing member's role.
+  organization may (`CanAssignOfficerRoles`). That rule also covers changing an existing member's role and
+  ending the membership of a person who holds an officer role.
 - A person seated on an organization's committee must **belong to that organization** (`MaySeatPerson`, the same
   relationship test as above, applied to the person); `REFUSED` with "This person does not belong to the
   committee's organization." otherwise.

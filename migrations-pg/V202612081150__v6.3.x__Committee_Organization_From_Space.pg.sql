@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612081150__v6.3.x__Committee_Organization_From_Space.sql source-sha256=4292a8b8464a1f4028c9488023a7eacd038702e7d8c29616879a5c3a248af842 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612081150__v6.3.x__Committee_Organization_From_Space.sql source-sha256=9b250a0034f325acc1f5924862e76cba9858890a830d993d426e99ca56ca9850 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
@@ -74,9 +74,9 @@ WHERE
 	t."ID" = s."ID"
 	AND s."OrganizationID" IS NULL;
 
-DROP INDEX IF EXISTS __mj_BizAppsCommittees."IDX_AUTO_MJ_FKEY_Committee_OrganizationID";
+DROP INDEX __mj_BizAppsCommittees."IDX_AUTO_MJ_FKEY_Committee_OrganizationID";
 
-ALTER TABLE __mj_BizAppsCommittees."Committee" DROP CONSTRAINT IF EXISTS "FK_Committee_Organization";
+ALTER TABLE __mj_BizAppsCommittees."Committee" DROP CONSTRAINT "FK_Committee_Organization";
 
 ALTER TABLE __mj_BizAppsCommittees."Committee" DROP COLUMN "OrganizationID";
 

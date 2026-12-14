@@ -48,10 +48,10 @@ INNER JOIN CommitteeTree AS t ON t.[ID] = s.[ID]
 WHERE s.[OrganizationID] IS NULL;
 GO
 
-DROP INDEX IF EXISTS [IDX_AUTO_MJ_FKEY_Committee_OrganizationID] ON [${flyway:defaultSchema}].[Committee];
+DROP INDEX [IDX_AUTO_MJ_FKEY_Committee_OrganizationID] ON [${flyway:defaultSchema}].[Committee];
 GO
 
-ALTER TABLE [${flyway:defaultSchema}].[Committee] DROP CONSTRAINT IF EXISTS [FK_Committee_Organization];
+ALTER TABLE [${flyway:defaultSchema}].[Committee] DROP CONSTRAINT [FK_Committee_Organization];
 GO
 
 ALTER TABLE [${flyway:defaultSchema}].[Committee] DROP COLUMN [OrganizationID];

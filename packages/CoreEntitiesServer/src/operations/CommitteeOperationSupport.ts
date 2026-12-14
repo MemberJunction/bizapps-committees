@@ -9,8 +9,8 @@ import {
     type UserInfo,
 } from '@memberjunction/core';
 import { UserCache } from '@memberjunction/generic-database-provider';
-import { IsValidUUID } from '@memberjunction/global';
-import { COMMITTEES_OPERATION_REFUSED } from '@mj-biz-apps/committees-core';
+import { EscapeSQLString, IsValidUUID } from '@memberjunction/global';
+import { COMMITTEES_OPERATION_REFUSED, CommitteeOperationRules } from '@mj-biz-apps/committees-core';
 
 /** The `ResultCode` of an operation the caller is not allowed to run on the record it named. */
 export const COMMITTEES_OPERATION_FORBIDDEN = 'FORBIDDEN';
@@ -93,6 +93,18 @@ export class CommitteeOperationSupport {
         if (!(await entity.Save())) {
             CommitteeOperationSupport.Refuse(entity.LatestResult?.CompleteMessage || `The ${entity.EntityInfo?.Name ?? 'record'} was not saved.`);
         }
+    }
+
+    /**
+     * The filter for an organization's committees whose name can match `name` and that are not Dissolved,
+     * narrowed in SQL by {@link CommitteeOperationRules.NameLikePattern}. `name` is already normalized.
+     */
+    public static SameNameFilter(organizationID: string, name: string, provider: IMetadataProvider): string {
+        const pattern = EscapeSQLString(CommitteeOperationRules.NameLikePattern(name));
+        // N'…' on SQL Server, so a name outside the code page is compared as written, not as '?'.
+        const unicodePrefix = provider instanceof DatabaseProviderBase && provider.PlatformKey === 'postgresql' ? '' : 'N';
+        return `OrganizationID = '${organizationID}' AND Status <> 'Dissolved' ` +
+            `AND LOWER(Name) LIKE LOWER(${unicodePrefix}'${pattern}') ESCAPE '\\'`;
     }
 
     /** Reads several views in one call, throwing (not refusing) when a read fails. */

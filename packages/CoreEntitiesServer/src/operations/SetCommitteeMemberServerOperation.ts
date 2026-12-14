@@ -76,7 +76,7 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
             if (committee.Status === 'Dissolved') CommitteeOperationSupport.Refuse(CommitteeOperationRules.DissolvedReason);
             const output = input.Active
                 ? await this.addMember(committee, input, provider, user, system)
-                : await this.endMember(committee.ID, input.PersonID, provider, system);
+                : await this.endMember(committee, input.PersonID, provider, user, system);
             LogStatus(`[Committees] ${CommitteesOperation.SetCommitteeMember}: user ${user.ID} set person ${input.PersonID} ` +
                 `${input.Active ? 'active' : 'ended'} on committee ${committee.ID}`);
             return output;
@@ -186,8 +186,13 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         return { ID: term.ID, Created: true };
     }
 
-    /** Ends the person's Active memberships on the committee (Status Ended, EndDate today). */
-    private async endMember(committeeID: string, personID: string, provider: IMetadataProvider, system: UserInfo): Promise<SetCommitteeMemberOutput> {
+    /**
+     * Ends the person's Active memberships on the committee (Status Ended, EndDate today). Ending an officer's
+     * membership takes the same standing as giving the role: a committee's own officers, who may manage its
+     * members, may not remove one another.
+     */
+    private async endMember(committee: CommitteeRow, personID: string, provider: IMetadataProvider, user: UserInfo, system: UserInfo): Promise<SetCommitteeMemberOutput> {
+        const committeeID = committee.ID;
         const termsInfo = provider.EntityByName(TERMS_ENTITY);
         if (termsInfo == null) throw new Error(`Entity '${TERMS_ENTITY}' is not registered.`);
         const termsView = `[${termsInfo.SchemaName}].[${termsInfo.BaseView}]`;
@@ -196,6 +201,10 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
             ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.ParentID = '${committeeID}')`,
             ResultType: 'entity_object',
         }], provider, system, 'active memberships');
+        if ((await this.anyOfficer(memberships, provider, system)) &&
+            !(await CommitteeOrganizationAccess.Current.CanAssignOfficerRoles(committee, user, provider))) {
+            CommitteeOperationSupport.Forbid(CommitteeOperationRules.OfficerRemovalReason);
+        }
         const today = CommitteeOperationRules.DefaultTermDates(new Date(), null).StartDate;
         for (const membership of memberships) {
             membership.Status = 'Ended';
@@ -203,5 +212,18 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
             await CommitteeOperationSupport.Save(membership);
         }
         return { TermID: null, TermCreated: false, MembershipID: null, MembershipCreated: false, EndedCount: memberships.length };
+    }
+
+    /** True when any of the memberships holds an officer role (a `Committees: Roles` row with `IsOfficer`). */
+    private async anyOfficer(memberships: mjBizAppsCommitteesMembershipEntity[], provider: IMetadataProvider, system: UserInfo): Promise<boolean> {
+        const roleIDs = [...new Set(memberships.map((m) => m.RoleID).filter((id): id is string => IsValidUUID(id)))];
+        if (roleIDs.length === 0) return false;
+        const [roles] = await CommitteeOperationSupport.Read<RoleRow>([{
+            EntityName: 'Committees: Roles',
+            ExtraFilter: `ID IN (${roleIDs.map((id) => `'${id}'`).join(', ')})`,
+            Fields: ['ID', 'IsOfficer'],
+            ResultType: 'simple',
+        }], provider, system, 'committee roles');
+        return roles.some((r) => Boolean(r.IsOfficer));
     }
 }

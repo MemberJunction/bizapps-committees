@@ -14,6 +14,8 @@ home.yml
 logged-in.yml
 login.yml
 codegen.output.log
+# CodeGen run files: local staging that mj.config.cjs writes here; a migration carries the appended block instead
+migrations/codegen/
 dist/
 *.tsbuildinfo
 SQL Scripts/

@@ -37,12 +37,27 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 | `Committees: Organization Committee Records` | Comments, Meeting Governances (`CommitteeID`) |
 | `Committees: Organization Memberships` | Memberships (through the term) |
 | `Committees: Organization Motions` | Motions (read, update, delete): of the organization's committee (`CommitteeID`) or of one of its meetings |
-| `Committees: Organization New Motions` | Motions (create): as above, or with no committee, meeting or agenda item yet |
+| `Committees: Organization New Motions` | Motions (create): as above. A motion that names no committee and no meeting belongs to no organization, so it is refused |
 | `Committees: Organization Documents` | Artifacts (a committee, meeting or meeting agenda item of the organization) |
 | `Committees: Organization Minutes` | Minutes (a meeting, or a document, of the organization) |
 
 Create and update filters are checked against the new values, so a manager cannot create a row for another
 organization's committee or move a committee to another organization.
+
+## Rows saved directly
+
+A row filter cannot say who a person is or whether a name is taken, so two server-side entity classes in
+`@mj-biz-apps/committees-core-entities-server` apply the operations' rules to a `Committees Organization Manager`
+who saves a row directly (a GraphQL mutation, an Explorer form, the roster screens) instead of calling an
+operation:
+
+| Class | Entity | What it requires |
+|---|---|---|
+| `MembershipEntityServer` | Memberships | The person seated belongs to the committee's organization (`MaySeatPerson`). Giving, replacing or ending an officer role, by status or by delete, takes `CanAssignOfficerRoles`. |
+| `CommitteeEntityServer` | Committees | For a new committee, or a changed name, organization or parent: the caller acts for the organization, the name is free among the organization's committees that are not Dissolved, and the parent is of the same organization. The save holds the organization's lock, as `Committees.CreateCommittee` does. |
+
+They bind a caller who holds the role and is neither the system user nor Committees staff. Other callers are
+decided by their own roles. A rule that cannot be read refuses the save.
 
 ## Using them from another app
 

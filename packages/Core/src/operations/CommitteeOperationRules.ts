@@ -15,6 +15,8 @@ const PERSON_REQUIRED_REASON = 'Choose the person to add to the committee.';
 const ROLE_REQUIRED_REASON = 'Choose a committee role.';
 const DISSOLVED_REASON = 'This committee is dissolved; its members cannot change.';
 const OFFICER_ROLE_REASON = "Only Committees staff or a manager of the committee's organization can give a member an officer role.";
+const ORGANIZATION_FORBIDDEN_REASON = 'You cannot create committees for this organization.';
+const OFFICER_REMOVAL_REASON = "Only Committees staff or a manager of the committee's organization can end an officer's membership.";
 const PERSON_OUTSIDE_ORGANIZATION_REASON = "This person does not belong to the committee's organization.";
 const NAME_MAX_LENGTH = 255;
 
@@ -39,6 +41,8 @@ export class CommitteeOperationRules {
     public static readonly RoleRequiredReason: string = ROLE_REQUIRED_REASON;
     public static readonly DissolvedReason: string = DISSOLVED_REASON;
     public static readonly OfficerRoleReason: string = OFFICER_ROLE_REASON;
+    public static readonly OfficerRemovalReason: string = OFFICER_REMOVAL_REASON;
+    public static readonly OrganizationForbiddenReason: string = ORGANIZATION_FORBIDDEN_REASON;
     public static readonly PersonOutsideOrganizationReason: string = PERSON_OUTSIDE_ORGANIZATION_REASON;
     /** The name of the committee role a new membership gets when the caller names none. */
     public static readonly DefaultRoleName: string = 'Member';

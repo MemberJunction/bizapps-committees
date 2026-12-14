@@ -64,6 +64,11 @@ export function LoadCommitteeSpaceDrivers(): readonly [
 // Remote Operations: Committees.CreateCommittee and Committees.SetCommitteeMember (server bodies; the
 // contracts are in @mj-biz-apps/committees-core), and the access rule they apply, which a host app can
 // replace by registering a subclass under COMMITTEE_ORGANIZATION_ACCESS_KEY with a higher priority.
+// Server-side rules for rows saved directly by a `Committees Organization Manager`. Importing this package
+// registers both classes above the browser-safe ones in `@mj-biz-apps/committees-entities`.
+export { CommitteeEntityServer, LoadCommitteeEntityServer } from './CommitteeEntityServer.js';
+export { MembershipEntityServer, LoadMembershipEntityServer } from './MembershipEntityServer.js';
+export { ScopedManagerWrites } from './ScopedManagerWrites.js';
 export { CreateCommitteeServerOperation } from './operations/CreateCommitteeServerOperation.js';
 export { SetCommitteeMemberServerOperation } from './operations/SetCommitteeMemberServerOperation.js';
 export { CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY } from './operations/CommitteeOrganizationAccess.js';

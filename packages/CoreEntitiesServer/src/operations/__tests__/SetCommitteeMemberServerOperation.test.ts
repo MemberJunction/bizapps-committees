@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BaseEntity, UserInfo, type IMetadataProvider, type RemoteOpResult, type RunViewParams } from '@memberjunction/core';
+import { BaseEntity, UserInfo, type EntityInfo, type IMetadataProvider, type RemoteOpResult, type RunViewParams } from '@memberjunction/core';
 import { CommitteeOperationRules, type SetCommitteeMemberInput, type SetCommitteeMemberOutput } from '@mj-biz-apps/committees-core';
 
 const ORG_ID = '0a000000-0000-4000-8000-00000000000a';
@@ -77,7 +77,9 @@ function filterOf(p: RunViewParams): string {
     return typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
 }
 
-const provider = {} as IMetadataProvider;
+/** The end path names the Terms view in a filter, so the provider answers for that one entity. */
+const termsInfo = { SchemaName: '__mj_BizAppsCommittees', BaseView: 'vwTerms' } as Partial<EntityInfo> as EntityInfo;
+const provider = { EntityByName: () => termsInfo } as Partial<IMetadataProvider> as IMetadataProvider;
 const caller = new UserInfo(null, { ID: '0d000000-0000-4000-8000-00000000000d', UserRoles: [] });
 
 /** The fake stands in for the generated entity class the operation writes through. */
@@ -154,6 +156,33 @@ describe('SetCommitteeMemberServerOperation', () => {
             expect(r.Success).toBe(true);
             expect(r.Output?.MembershipCreated).toBe(true);
             expect(saved.map((m) => m.RoleID)).toEqual([MEMBER_ROLE_ID]);
+        });
+    });
+
+    describe('ending a membership', () => {
+        it('lets a caller who may manage members end a plain member', async () => {
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: MEMBER_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ Active: false });
+            expect(r.Success).toBe(true);
+            expect(r.Output?.EndedCount).toBe(1);
+            expect(saved.map((m) => m.Status)).toEqual(['Ended']);
+        });
+
+        it('refuses to end an officer from a caller who may not assign officers, and writes nothing', async () => {
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: CHAIR_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ Active: false });
+            expect(r.Success).toBe(false);
+            expect(r.ResultCode).toBe(COMMITTEES_OPERATION_FORBIDDEN);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.OfficerRemovalReason);
+            expect(saved).toHaveLength(0);
+        });
+
+        it('ends an officer when the caller may assign officers', async () => {
+            state.mayAssignOfficers = true;
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: CHAIR_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ Active: false });
+            expect(r.Success).toBe(true);
+            expect(saved.map((m) => m.Status)).toEqual(['Ended']);
         });
     });
 

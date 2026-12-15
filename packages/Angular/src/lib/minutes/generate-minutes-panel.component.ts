@@ -45,7 +45,7 @@ export class GenerateMinutesPanelComponent implements OnInit {
     State: MinutesPanelState = 'input';
     TranscriptSource: 'paste' | 'url' | 'meeting-url' | 'none' = 'paste';
     TranscriptText = '';
-    TranscriptURL_Input = '';
+    TranscriptURL_Input = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     GeneratedContent = '';
     ErrorMessage = '';
     CopySuccess = false;

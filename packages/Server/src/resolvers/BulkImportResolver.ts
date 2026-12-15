@@ -97,10 +97,10 @@ class ConfirmCommitteeImportResponse {
 
 @InputType()
 class ImportProblemInput {
-    @Field() field!: string;
-    @Field() severity!: 'error' | 'warning';
-    @Field() message!: string;
-    @Field(() => String, { nullable: true }) suggestedValue?: string | number | null;
+    @Field() field!: string;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field() severity!: 'error' | 'warning';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field() message!: string;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field(() => String, { nullable: true }) suggestedValue?: string | number | null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 @InputType()
@@ -108,7 +108,7 @@ class ImportCommitteeRowInput {
     @Field() Name!: string;
     @Field({ nullable: true }) Description?: string | null;
     @Field() CommitteeType!: string;
-    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];
+    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 @InputType()
@@ -117,7 +117,7 @@ class ImportTermRowInput {
     @Field(() => Int, { nullable: true }) Year!: number | null;
     @Field({ nullable: true }) StartDate!: string | null;
     @Field({ nullable: true }) EndDate!: string | null;
-    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];
+    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 @InputType()
@@ -125,7 +125,7 @@ class ImportPersonRowInput {
     @Field() FirstName!: string;
     @Field() LastName!: string;
     @Field() Email!: string;
-    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];
+    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 @InputType()
@@ -134,15 +134,15 @@ class ImportMembershipRowInput {
     @Field() PersonRef!: string;
     @Field() Role!: string;
     @Field() Status!: string;
-    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];
+    @Field(() => [ImportProblemInput], { nullable: true }) _problems?: ImportProblemInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 @InputType()
 class ImportPlanInput {
-    @Field(() => [ImportCommitteeRowInput]) committees!: ImportCommitteeRowInput[];
-    @Field(() => [ImportTermRowInput]) terms!: ImportTermRowInput[];
-    @Field(() => [ImportPersonRowInput]) people!: ImportPersonRowInput[];
-    @Field(() => [ImportMembershipRowInput]) memberships!: ImportMembershipRowInput[];
+    @Field(() => [ImportCommitteeRowInput]) committees!: ImportCommitteeRowInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field(() => [ImportTermRowInput]) terms!: ImportTermRowInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field(() => [ImportPersonRowInput]) people!: ImportPersonRowInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Field(() => [ImportMembershipRowInput]) memberships!: ImportMembershipRowInput[];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }
 
 // =============================================================================

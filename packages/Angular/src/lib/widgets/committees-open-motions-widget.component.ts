@@ -115,7 +115,7 @@ export interface OpenMotionItemViewModel {
 }
 
 /** Input accepted by {@link BuildOpenMotionsSummary}. */
-export interface OpenMotionsComputationInput {
+export interface OpenMotionsComputationInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly motions: readonly OpenMotionQueryRow[];
     readonly elections?: readonly OpenMotionElectionQueryRow[];
     readonly committeeNamesById?: ReadonlyMap<string, string>;
@@ -413,7 +413,7 @@ export class CommitteesOpenMotionsWidgetComponent extends BaseCommitteesWidgetCo
         return OPEN_MOTIONS_SETTINGS_SCHEMA;
     }
 
-    public async loadContent(): Promise<void> {
+    public async loadContent(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const requestId = ++this.activeRequestId;
         const maxItems = this.EffectiveMaxItems;
         this.ErrorMessage = null;

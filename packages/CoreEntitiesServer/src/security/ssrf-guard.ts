@@ -21,25 +21,25 @@ import { request as httpsRequest } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { isIP } from 'node:net';
 
-export interface VettedAddress {
+export interface VettedAddress {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     address: string;
     family: 4 | 6;
 }
 
-export interface VettedHttpsTarget {
+export interface VettedHttpsTarget {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     url: URL;
     hostname: string;
     addresses: ReadonlyArray<VettedAddress>;
 }
 
-export interface PinnedHttpsRequestOptions {
+export interface PinnedHttpsRequestOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     method: 'GET' | 'POST' | 'PUT';
     headers?: Record<string, string>;
     body?: Uint8Array;
     timeoutMs?: number;
 }
 
-export interface PinnedHttpsResponse {
+export interface PinnedHttpsResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     ok: boolean;
     status: number;
     text(): Promise<string>;
@@ -71,7 +71,7 @@ const DEFAULT_TIMEOUT_MS = 60_000;
  * resolve to a private/loopback/link-local/metadata/reserved address. Returns the vetted
  * URL and resolved public addresses so callers can pin the outbound connection to them.
  */
-export async function assertPublicHttpsTarget(rawUrl: string, label: string = 'URL'): Promise<VettedHttpsTarget> {
+export async function assertPublicHttpsTarget(rawUrl: string, label: string = 'URL'): Promise<VettedHttpsTarget> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     let url: URL;
     try {
         url = new URL(rawUrl);
@@ -120,7 +120,7 @@ async function resolvePublicAddresses(hostname: string, label: string): Promise<
  * in `target`. TLS SNI and certificate hostname verification still validate against
  * `target.hostname`, and all 3xx redirects are refused.
  */
-export function pinnedHttpsRequest(
+export function pinnedHttpsRequest(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     target: VettedHttpsTarget,
     options: PinnedHttpsRequestOptions,
 ): Promise<PinnedHttpsResponse> {
@@ -197,7 +197,7 @@ function handlePinnedResponse(
  * address(es) without consulting DNS again. Handles both single-address and `{ all: true }`
  * invocations used by Node 20+ autoSelectFamily.
  */
-export function createPinnedLookup(
+export function createPinnedLookup(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     addresses: ReadonlyArray<VettedAddress>,
 ): (
     hostname: string,
@@ -222,7 +222,7 @@ export function createPinnedLookup(
  * reserved, or IPv4-mapped/compatible IPv6 addresses (both dotted and hex representations).
  * Fails closed on any unrecognized literal.
  */
-export function isBlockedIpAddress(address: string): boolean {
+export function isBlockedIpAddress(address: string): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const family = isIP(address);
     if (family === 4) {
         const value = parseIPv4(address);

@@ -85,13 +85,13 @@ export class CommitteeWorkTabComponent extends BaseSpaceTab implements OnInit, O
     private readonly cdr = inject(ChangeDetectorRef);
 
     public readonly PreferenceKey = 'Committees.SpaceWork.ViewMode';
-    public readonly allowedViewModes: TaskViewMode[] = ['wbs', 'list', 'kanban', 'gantt'];
+    public readonly allowedViewModes: TaskViewMode[] = ['wbs', 'list', 'kanban', 'gantt'];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     @Input() public CanSeeTeamSide = false;
     @Input() public DefaultBand: SpaceBand = 'Shared';
 
     public Bundle: CommitteeSpaceBundle | null = null;
-    public loading = false;
+    public loading = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     private loadedKey = '';
 
     public ngOnInit(): void {
@@ -104,19 +104,19 @@ export class CommitteeWorkTabComponent extends BaseSpaceTab implements OnInit, O
         }
     }
 
-    public get effectiveCanSeeTeamSide(): boolean {
+    public get effectiveCanSeeTeamSide(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return Boolean(this.CanSeeTeamSide || this.Bundle?.canSeeTeamSide);
     }
 
-    public get canMutateWork(): boolean {
+    public get canMutateWork(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return Boolean(this.Bundle?.canManageGovernance);
     }
 
-    public get taskGroups(): readonly TaskWbsGroup[] {
+    public get taskGroups(): readonly TaskWbsGroup[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return this.Bundle?.taskGroups ?? [];
     }
 
-    public get leadingSummaryTiles(): readonly TaskSummaryTile[] {
+    public get leadingSummaryTiles(): readonly TaskSummaryTile[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const tasks = this.Bundle?.tasks ?? [];
         const overdue = tasks.filter(
             (t) => t.DueAt != null && new Date(t.DueAt) < new Date() && t.Status !== 'Completed'
@@ -133,7 +133,7 @@ export class CommitteeWorkTabComponent extends BaseSpaceTab implements OnInit, O
         ];
     }
 
-    public onWorkMutated(): void {
+    public onWorkMutated(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this.dataService.InvalidateCache();
         this.loadedKey = '';
         void this.loadIfNeeded();

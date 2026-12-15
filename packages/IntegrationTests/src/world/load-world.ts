@@ -80,7 +80,7 @@ const WORLD_EMAIL = 'com-world.test';
 
 type SeatRole = 'chair' | 'vice' | 'secretary' | 'member' | 'nonVoting';
 
-export interface WorldUserSpec {
+export interface WorldUserSpec {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     key: string;
     id: string;
     mjRole: string;

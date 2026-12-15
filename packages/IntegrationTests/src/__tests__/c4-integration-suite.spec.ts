@@ -151,7 +151,7 @@ describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
         expect(MinuteArtifactDualReadChecks.length).toBe(7);
         expect(PgParityAndBoundaryChecks.length).toBe(9);
         expect(CommitteeOperationsChecks.length).toBe(9);
-        expect(OrganizationScopeChecks.length).toBe(7);
+        expect(OrganizationScopeChecks.length).toBe(8);
     });
 
     it('registers C4 custom entities, actions, and Space server drivers in ClassFactory', () => {

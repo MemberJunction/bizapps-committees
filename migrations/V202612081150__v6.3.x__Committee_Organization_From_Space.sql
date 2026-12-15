@@ -16,7 +16,22 @@
 -- other space under an organization's committee must carry that organization or its committee's members stop
 -- reaching it. The walk follows Space.ParentID from each committee, fills only spaces that have no organization,
 -- and stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
+--
+-- NEEDS BIZAPPS COLLABORATION'S Space.OrganizationID (its migration V202612081140). Both apps are 6.3.0-edge.1 on
+-- `next`, so mj-app.json's version range cannot order the two yet. The first batch below stops the run with a
+-- message that says so, instead of "Invalid column name 'OrganizationID'" from the first UPDATE.
+--
+-- The CodeGen block keeps three schema-sync calls (spUpdateExistingEntitiesFromSchema,
+-- spUpdateExistingEntityFieldsFromSchema, spSetDefaultColumnWidthWhereNeeded) and spUpdateSchemaInfoFromDatabase.
+-- They are not noise here: spUpdateExistingEntityFieldsFromSchema is what turns the Committees: Committees
+-- OrganizationID field, whose column this file drops, into a field inherited from the space (IsVirtual and
+-- AllowUpdateAPI follow the schema). Nothing else in the file writes that change. The block has no
+-- spDeleteUnneededEntityFields call.
 -- =============================================================================
+
+IF COL_LENGTH(N'__mj_BizAppsCollaboration.Space', N'OrganizationID') IS NULL
+    THROW 51000, N'bizapps-committees V202612081150 needs Space.OrganizationID from bizapps-collaboration (its migration V202612081140). Upgrade bizapps-collaboration first, then run this migration again.', 1;
+GO
 
 UPDATE s
 SET s.[OrganizationID] = c.[OrganizationID]

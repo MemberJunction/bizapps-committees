@@ -8,7 +8,7 @@
  *   minute-artifact-dual-read   DR1-DR7   MJ Docs dual-read, ApprovedArtifactVersionID pinning, opt-in bridging, MeetingNote handoff
  *   pg-parity-and-boundary      PB1-PB9   adversarial boundaries, Category C Notes, SQL/PG catalog parity, 2-user C0300001 RLS, AgentContext, CoS, Command Center gate
  *   committee-operations        OP1-OP9   Committees.CreateCommittee / Committees.SetCommitteeMember through the operation dispatch (no COM-WORLD)
- *   organization-scope          OS1-OS5   the Committees Organization Manager/Viewer roles and their row filters (no COM-WORLD)
+ *   organization-scope          OS1-OS8   the Committees Organization Manager/Viewer roles and their row filters (no COM-WORLD)
  */
 import '@mj-biz-apps/common-entities';
 import { LoadBizAppsTasksServer } from '@mj-biz-apps/tasks-server';

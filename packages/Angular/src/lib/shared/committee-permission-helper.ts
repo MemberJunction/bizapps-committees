@@ -39,11 +39,13 @@ const INTERNAL_COMMAND_CENTER_ROLES = new Set([
     'developer',
     'owner',
     'committee admin',
+    // The role this app ships for its staff (metadata/security-roles), the one the server's staff rule reads.
+    'committees staff',
 ]);
 
 /**
  * Synchronous identity check for internal staff / admin roles (`Owner`, `Administrator`,
- * `Developer`, `Committee Admin`). Explicitly returns `false` when the user is solely an
+ * `Developer`, `Committees Staff`, and `Committee Admin` where a host defines it). Explicitly returns `false` when the user is solely an
  * external `Space Participant` without elevated internal roles.
  */
 export function IsInternalCommandCenterRole(user: CommitteeUserIdentityLike | null | undefined): boolean {

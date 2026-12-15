@@ -101,7 +101,8 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
 
     /**
      * Adds the person to the committee's active term (creating the term when there is none), or, when the
-     * person already is an Active member there and a different `RoleID` was named, changes their role.
+     * person already is an Active member there and a different `RoleID` was named, changes their role. Giving an
+     * officer role, and changing the role of a member who holds one, both need `CanAssignOfficerRoles`.
      */
     private async addMember(
         committee: CommitteeRow,
@@ -113,7 +114,8 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         const requestedRoleID = input.RoleID ?? null;
         const role = await this.resolveRole(requestedRoleID, input.PersonID, provider, system);
         const access = CommitteeOrganizationAccess.Current;
-        if (role.IsOfficer && !(await access.CanAssignOfficerRoles(committee, user, provider))) {
+        const mayAssignOfficers = await access.CanAssignOfficerRoles(committee, user, provider);
+        if (role.IsOfficer && !mayAssignOfficers) {
             CommitteeOperationSupport.Forbid(CommitteeOperationRules.OfficerRoleReason);
         }
         if (!(await access.MaySeatPerson(input.PersonID, committee, user, provider))) {
@@ -129,6 +131,11 @@ export class SetCommitteeMemberServerOperation extends SetCommitteeMemberOperati
         const current = existing[0];
         if (current != null) {
             if (requestedRoleID != null && !UUIDsEqual(current.RoleID, role.ID)) {
+                // Moving an officer to another role takes the same standing as giving or ending one: a committee's own
+                // officers may not demote one another.
+                if (!mayAssignOfficers && (await this.anyOfficer([current], provider, system))) {
+                    CommitteeOperationSupport.Forbid(CommitteeOperationRules.OfficerRoleChangeReason);
+                }
                 current.RoleID = role.ID;
                 await CommitteeOperationSupport.Save(current);
             }

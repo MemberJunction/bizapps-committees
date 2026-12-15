@@ -23,6 +23,7 @@ import type {
     mjBizAppsCommitteesMotionEntity,
     TermEntityCustom,
 } from '@mj-biz-apps/committees-entities';
+import { CommitteeOperationRules } from '@mj-biz-apps/committees-core';
 import { COMMITTEES_OPERATION_FORBIDDEN, CreateCommitteeServerOperation } from '@mj-biz-apps/committees-core-entities-server';
 import { SpaceTypeEntityServer } from '@mj-biz-apps/collaboration-core-entities-server';
 import type { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
@@ -111,7 +112,7 @@ async function newRow<T extends BaseEntity>(ctx: IntegrationCheckContext, entity
 /** A person with a qualifying relationship to an organization, that person's user, and another organization. */
 async function findPersonAndOrganizations(ctx: IntegrationCheckContext): Promise<{ PersonID: string; Email: string; In: string; Out: string }> {
     const relationships = await FindRows<{ FromPersonID: string; ToOrganizationID: string }>(ctx, 'MJ_BizApps_Common: Relationships',
-        `Status = 'Active' AND ToOrganizationID IS NOT NULL AND FromPersonID IS NOT NULL AND (EndDate IS NULL OR EndDate >= '${UtcDay(0).toISOString().slice(0, 10)}') AND RelationshipType IN (${MEMBERSHIP_TYPES})`,
+        `Status = 'Active' AND ToOrganizationID IS NOT NULL AND FromPersonID IS NOT NULL AND (StartDate IS NULL OR StartDate <= '${UtcDay(0).toISOString().slice(0, 10)}') AND (EndDate IS NULL OR EndDate >= '${UtcDay(0).toISOString().slice(0, 10)}') AND RelationshipType IN (${MEMBERSHIP_TYPES})`,
         ['FromPersonID', 'ToOrganizationID'], 'FromPersonID');
     for (const rel of relationships) {
         const users = await FindRows<{ Email: string }>(ctx, 'MJ: Users',
@@ -236,6 +237,17 @@ async function assertRefused(row: BaseEntity, what: string): Promise<void> {
     Assert(/access denied|permission|row.level|not authori[sz]ed/i.test(message), `${what} is refused by security, not by: ${message}`);
 }
 
+/** Saves a row that must not be stored, whatever refuses it, and reads the entity back to confirm nothing was written. */
+async function assertNotStored(ctx: IntegrationCheckContext, row: BaseEntity, entityName: string, filter: string, what: string): Promise<string> {
+    const saved = await row.Save();
+    const message = row.LatestResult?.CompleteMessage ?? '';
+    const stored = await FindRows<IDRow>(ctx, entityName, filter, ['ID']);
+    // A row that saved anyway is removed before the check fails, so teardown can delete the trees.
+    for (const leaked of stored) await DeleteRow(ctx, entityName, leaked.ID);
+    Assert(!saved && stored.length === 0, `${what} is refused and nothing is stored (saved: ${saved}, rows: ${stored.length}): ${message}`);
+    return message;
+}
+
 export const OrganizationScopeChecks: NamedCheck[] = [
     {
         Id: 'organization-scope.OS1',
@@ -298,6 +310,43 @@ export const OrganizationScopeChecks: NamedCheck[] = [
             await assertRefused(committee, 'moving the committee to another organization');
             const [row] = await FindRows<{ OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${f.In.CommitteeID}'`, ['OrganizationID']);
             Assert(row.OrganizationID.toLowerCase() === f.InOrganizationID.toLowerCase(), 'the committee still belongs to its organization');
+        },
+    },
+    {
+        Id: 'organization-scope.OS8',
+        Name: 'OS8 — Manager\'s direct saves stay inside its organization: no membership, motion or document on another organization\'s committee, and no member from outside its own',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const f = F();
+            const manager = await holderOf(ctx, MANAGER);
+            const stamp = Date.now();
+
+            // Another organization's committee: the row filters on create refuse each row
+            const [outsider] = await FindRows<IDRow>(ctx, 'MJ_BizApps_Common: People',
+                `ID <> '${f.PersonID}' AND ID NOT IN (SELECT r.FromPersonID FROM [__mj_BizAppsCommon].[vwRelationships] r WHERE r.FromPersonID IS NOT NULL AND r.ToOrganizationID IN ('${f.InOrganizationID}', '${f.OutOrganizationID}'))`,
+                ['ID'], 'ID');
+            Assert(!!outsider, 'a BizApps Common person with no relationship to either organization exists');
+
+            const otherMembership = await newRow<mjBizAppsCommitteesMembershipEntity>(ctx, E_MEMBERSHIP, manager);
+            otherMembership.TermID = f.Out.TermID; otherMembership.PersonID = outsider.ID; otherMembership.RoleID = f.MemberRoleID; otherMembership.StartDate = UtcDay(0); otherMembership.Status = 'Active';
+            await assertNotStored(ctx, otherMembership, E_MEMBERSHIP, `TermID = '${f.Out.TermID}' AND PersonID = '${outsider.ID}'`, 'Manager seating a person on another organization\'s committee');
+
+            const motionName = `Scope motion OS8 ${stamp}`;
+            const otherMotion = await newRow<mjBizAppsCommitteesMotionEntity>(ctx, E_MOTION, manager);
+            otherMotion.MeetingID = f.Out.MeetingID; otherMotion.CommitteeID = f.Out.CommitteeID; otherMotion.Sequence = 2; otherMotion.Name = motionName; otherMotion.Result = 'Pending';
+            await assertNotStored(ctx, otherMotion, E_MOTION, `Name = '${Quote(motionName)}'`, 'Manager making a motion on another organization\'s committee');
+
+            const documentName = `Scope document OS8 ${stamp}`;
+            const [artifactType] = await FindRows<IDRow>(ctx, E_ARTIFACT_TYPE, '', ['ID'], 'Name');
+            const otherDocument = await newRow<mjBizAppsCommitteesArtifactEntity>(ctx, E_ARTIFACT, manager);
+            otherDocument.CommitteeID = f.Out.CommitteeID; otherDocument.Name = documentName; otherDocument.ArtifactTypeID = artifactType.ID; otherDocument.Provider = 'URL'; otherDocument.URL = 'https://example.com/os8.pdf';
+            await assertNotStored(ctx, otherDocument, E_ARTIFACT, `Name = '${Quote(documentName)}'`, 'Manager filing a document on another organization\'s committee');
+
+            // Its own committee: the operation's rule on who may be seated runs on a direct save too
+            const ownMembership = await newRow<mjBizAppsCommitteesMembershipEntity>(ctx, E_MEMBERSHIP, manager);
+            ownMembership.TermID = f.In.TermID; ownMembership.PersonID = outsider.ID; ownMembership.RoleID = f.MemberRoleID; ownMembership.StartDate = UtcDay(0); ownMembership.Status = 'Active';
+            const why = await assertNotStored(ctx, ownMembership, E_MEMBERSHIP, `TermID = '${f.In.TermID}' AND PersonID = '${outsider.ID}'`, 'Manager seating a person from outside the organization on its own committee');
+            Assert(why.includes(CommitteeOperationRules.PersonOutsideOrganizationReason), `the refusal is the operation's rule: ${why}`);
         },
     },
     {

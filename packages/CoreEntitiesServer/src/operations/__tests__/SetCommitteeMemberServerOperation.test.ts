@@ -9,6 +9,7 @@ const TERM_ID = '1b000000-0000-4000-8000-00000000001b';
 const MEMBER_ROLE_ID = '1c000000-0000-4000-8000-00000000001c';
 const CHAIR_ROLE_ID = '1d000000-0000-4000-8000-00000000001d';
 const SECRETARY_ROLE_ID = '1e000000-0000-4000-8000-00000000001e';
+const LIAISON_ROLE_ID = '2a000000-0000-4000-8000-00000000002a';
 const MEMBERSHIP_ID = '1f000000-0000-4000-8000-00000000001f';
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
@@ -36,6 +37,7 @@ const roles: Record<string, { ID: string; IsOfficer: boolean }> = {
     [MEMBER_ROLE_ID]: { ID: MEMBER_ROLE_ID, IsOfficer: false },
     [CHAIR_ROLE_ID]: { ID: CHAIR_ROLE_ID, IsOfficer: true },
     [SECRETARY_ROLE_ID]: { ID: SECRETARY_ROLE_ID, IsOfficer: true },
+    [LIAISON_ROLE_ID]: { ID: LIAISON_ROLE_ID, IsOfficer: false },
 };
 
 const state = {
@@ -218,6 +220,30 @@ describe('SetCommitteeMemberServerOperation', () => {
             const r = await run({ RoleID: CHAIR_ROLE_ID });
             expect(r.ResultCode).toBe(COMMITTEES_OPERATION_FORBIDDEN);
             expect(saved).toHaveLength(0);
+        });
+
+        it('refuses to move an officer to a plain role from a caller who may not assign officers, and writes nothing', async () => {
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: CHAIR_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ RoleID: MEMBER_ROLE_ID });
+            expect(r.Success).toBe(false);
+            expect(r.ResultCode).toBe(COMMITTEES_OPERATION_FORBIDDEN);
+            expect(r.ErrorMessage).toBe(CommitteeOperationRules.OfficerRoleChangeReason);
+            expect(saved).toHaveLength(0);
+        });
+
+        it('moves an officer to a plain role when the caller may assign officers', async () => {
+            state.mayAssignOfficers = true;
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: CHAIR_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ RoleID: MEMBER_ROLE_ID });
+            expect(r.Success).toBe(true);
+            expect(saved.map((m) => m.RoleID)).toEqual([MEMBER_ROLE_ID]);
+        });
+
+        it('lets a caller who may not assign officers move a plain member to another plain role', async () => {
+            state.existing = { ID: MEMBERSHIP_ID, PersonID: PERSON_ID, RoleID: MEMBER_ROLE_ID, TermID: TERM_ID, StartDate: null, Status: 'Active' };
+            const r = await run({ RoleID: LIAISON_ROLE_ID });
+            expect(r.Success).toBe(true);
+            expect(saved.map((m) => m.RoleID)).toEqual([LIAISON_ROLE_ID]);
         });
 
         it('keeps the existing role when no RoleID is named', async () => {

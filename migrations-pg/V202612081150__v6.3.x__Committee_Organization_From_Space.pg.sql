@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612081150__v6.3.x__Committee_Organization_From_Space.sql source-sha256=9b250a0034f325acc1f5924862e76cba9858890a830d993d426e99ca56ca9850 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612081150__v6.3.x__Committee_Organization_From_Space.sql source-sha256=1e4e10e27af3b27709f43461de7e6d80c76ede3dc090d28ba7e8dc8f53b7efd4 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
@@ -38,6 +38,19 @@ SET standard_conforming_strings = on;
 
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
+-- Hand-ported: stop with a clear message when BizApps Collaboration's Space."OrganizationID" (its migration
+-- V202612081140) is not there yet. Both apps are 6.3.0-edge.1 on `next`, so no version range orders the two.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = '__mj_bizappscollaboration' AND table_name = 'Space' AND column_name = 'OrganizationID'
+    ) THEN
+        RAISE EXCEPTION 'bizapps-committees V202612081150 needs Space.OrganizationID from bizapps-collaboration (its migration V202612081140). Upgrade bizapps-collaboration first, then run this migration again.';
+    END IF;
+END
+$$;
+
 -- Hand-ported: the organization backfill runs first. It reads Committee."OrganizationID", which the DDL below drops.
 -- 1. A committee that names an organization its space does not copies it onto the space.
 -- 2. The committee's organization is copied down its tree through non-committee spaces that have none;
@@ -74,7 +87,11 @@ WHERE
 	t."ID" = s."ID"
 	AND s."OrganizationID" IS NULL;
 
-DROP INDEX __mj_BizAppsCommittees."IDX_AUTO_MJ_FKEY_Committee_OrganizationID";
+-- Hand-ported: CodeGen's PostgreSQL output names this index "idx_auto_mj_fkey_committee_organization_id" (the
+-- name V202611281200 created it under after it rebuilt the table); the T-SQL name exists only on a database a host
+-- built some other way. Whichever is there goes, and neither being there is not an error.
+DROP INDEX IF EXISTS __mj_BizAppsCommittees."idx_auto_mj_fkey_committee_organization_id";
+DROP INDEX IF EXISTS __mj_BizAppsCommittees."IDX_AUTO_MJ_FKEY_Committee_OrganizationID";
 
 ALTER TABLE __mj_BizAppsCommittees."Committee" DROP CONSTRAINT "FK_Committee_Organization";
 

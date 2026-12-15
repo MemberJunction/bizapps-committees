@@ -164,6 +164,60 @@ describe('CommitteeOrganizationAccess', () => {
         });
     });
 
+    describe('PersonBelongsToOrganization counts only a current relationship of a membership type', () => {
+        interface RelationshipRow {
+            Status: string;
+            StartDate: string | null;
+            EndDate: string | null;
+            RelationshipType: string;
+        }
+        const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+        const current: RelationshipRow = { Status: 'Active', StartDate: day(-30), EndDate: null, RelationshipType: 'Member' };
+
+        /** Evaluates the read's filter against one relationship row, clause by clause, the way the database would. */
+        function matches(row: RelationshipRow, filter: string): boolean {
+            const status = /Status = '([^']+)'/.exec(filter)?.[1];
+            const startedBy = /StartDate IS NULL OR StartDate <= '([^']+)'/.exec(filter)?.[1];
+            const notEndedBy = /EndDate IS NULL OR EndDate >= '([^']+)'/.exec(filter)?.[1];
+            const types = /RelationshipType IN \(([^)]*)\)/.exec(filter)?.[1].split(',').map((t) => t.trim().replace(/^'|'$/g, ''));
+            // A clause the filter does not carry restricts nothing, so a row it should have excluded is returned.
+            if (status != null && row.Status !== status) return false;
+            if (startedBy != null && row.StartDate != null && row.StartDate > startedBy) return false;
+            if (notEndedBy != null && row.EndDate != null && row.EndDate < notEndedBy) return false;
+            if (types != null && !types.includes(row.RelationshipType)) return false;
+            return true;
+        }
+
+        async function belongs(row: RelationshipRow): Promise<boolean> {
+            vi.spyOn(CommitteeOperationSupport, 'Read').mockImplementation(async <T>(params: RunViewParams[]) =>
+                params.map((p) => (p.EntityName === 'MJ_BizApps_Common: Relationships' && matches(row, filterOf(p)) ? [{ ID: 'rel' }] : [])) as T[][]);
+            return new CommitteeOrganizationAccess().PersonBelongsToOrganization(PERSON_ID, ORG_ID, provider);
+        }
+
+        it('counts an Active membership that has started and has not ended', async () => {
+            expect(await belongs(current)).toBe(true);
+            expect(await belongs({ ...current, StartDate: null })).toBe(true);
+            expect(await belongs({ ...current, EndDate: day(30) })).toBe(true);
+        });
+
+        it('does not count one that has not started', async () => {
+            expect(await belongs({ ...current, StartDate: day(5) })).toBe(false);
+        });
+
+        it('does not count one whose end date has passed', async () => {
+            expect(await belongs({ ...current, EndDate: day(-5) })).toBe(false);
+        });
+
+        it('does not count one that is not Active', async () => {
+            expect(await belongs({ ...current, Status: 'Inactive' })).toBe(false);
+        });
+
+        it('does not count a relationship of another type', async () => {
+            expect(await belongs({ ...current, RelationshipType: 'Customer' })).toBe(false);
+            expect(await belongs({ ...current, RelationshipType: 'Volunteer' })).toBe(true);
+        });
+    });
+
     describe('MaySeatPerson', () => {
         it('refuses a person with no relationship to the committee\'s organization', async () => {
             db.memberOf.add(OTHER_ORG_ID);

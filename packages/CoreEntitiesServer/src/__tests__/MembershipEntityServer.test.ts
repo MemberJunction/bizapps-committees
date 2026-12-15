@@ -187,7 +187,7 @@ describe('MembershipEntityServer, a membership saved directly', () => {
         it('refuses taking an officer role away from a saved membership', async () => {
             row.IsSaved = true;
             row.Fields.RoleID = field(MEMBER_ROLE_ID, CHAIR_ROLE_ID);
-            expect(messages(await validate())).toEqual([CommitteeOperationRules.OfficerRoleReason]);
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.OfficerRoleChangeReason]);
         });
 
         it('refuses ending an officer\'s membership, and lets a plain member\'s end', async () => {

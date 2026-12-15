@@ -103,7 +103,8 @@ export class MembershipEntityServer extends MembershipEntityCustom {
         if (!change.AssignsRole && !change.Ends) return null;
         if (!(await this.touchesOfficerRole(change, provider))) return null;
         if (await access.CanAssignOfficerRoles(committee, user, provider)) return null;
-        return change.Ends ? CommitteeOperationRules.OfficerRemovalReason : CommitteeOperationRules.OfficerRoleReason;
+        if (change.Ends) return CommitteeOperationRules.OfficerRemovalReason;
+        return (await this.givesOfficerRole(provider)) ? CommitteeOperationRules.OfficerRoleReason : CommitteeOperationRules.OfficerRoleChangeReason;
     }
 
     /** The committee the term belongs to (a term is a space whose parent is its committee), read as the system user. */
@@ -119,6 +120,15 @@ export class MembershipEntityServer extends MembershipEntityCustom {
             EntityName: 'Committees: Committees', ExtraFilter: `ID = '${committeeID}'`, Fields: ['ID', 'OrganizationID'], MaxRows: 1, ResultType: 'simple',
         }], provider, system, 'membership committee');
         return committees[0] ?? null;
+    }
+
+    /** True when the role this save gives is an officer role; false when only the role it replaces is one. */
+    private async givesOfficerRole(provider: IMetadataProvider): Promise<boolean> {
+        if (!IsValidUUID(this.RoleID)) return false;
+        const [roles] = await CommitteeOperationSupport.Read<RoleRow>([{
+            EntityName: 'Committees: Roles', ExtraFilter: `ID = '${this.RoleID}'`, Fields: ['ID', 'IsOfficer'], MaxRows: 1, ResultType: 'simple',
+        }], provider, CommitteeOperationSupport.SystemUser(), 'membership role');
+        return Boolean(roles[0]?.IsOfficer);
     }
 
     /** True when the role being given, the role being replaced, or the role of the row being ended is an officer role. */

@@ -29,8 +29,9 @@ documents, minutes and comments are not spaces, and a manager saves those direct
 
 ## Who belongs to an organization
 
-A user belongs to the BizApps Common organizations their person has an **Active, unended relationship** to, of type
-`Member`, `Employee`, `Board Member` or `Volunteer`. The person is the user's own People link
+A user belongs to the BizApps Common organizations their person has an **Active relationship** to, of type
+`Member`, `Employee`, `Board Member` or `Volunteer`, that has started (no start date, or one not after today) and has
+not ended. The person is the user's own People link
 (`User.LinkedEntityID` / `LinkedEntityRecordID`, to People or a subtype), or the person whose deprecated
 `LinkedUserID` names the user. Committees of a sub-organization are not included: only a direct relationship counts.
 
@@ -86,6 +87,6 @@ an unfiltered grant on an entity exempts its holder from every row filter on tha
 Not covered: BizApps Common's People and Organizations are not filtered by these roles. A roster screen that picks
 people from Common needs the host to limit that picker.
 
-The integration bundle `organization-scope` (OS1–OS7) proves the reads and the refused writes against the database,
+The integration bundle `organization-scope` (OS1–OS8) proves the reads and the refused writes against the database,
 that a manager creates a committee through `Committees.CreateCommittee` for its own organization only, and that
 Collaboration accepts the committee and term space types.

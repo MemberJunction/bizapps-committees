@@ -61,13 +61,19 @@ The rule is `CommitteeOrganizationAccess` in `@mj-biz-apps/committees-core-entit
 - **Committees staff** act for every organization: users who hold the `Committees Staff` role, or a role the
   `Committee Management` application grants `CanAdmin` (`Developer` by default). Installing the application for
   oneself (`MJ: User Applications`) does not make a user staff: any UI user can do that.
+  - The `Developer` grant is one row, written once by the baseline: the `Committee Management` application's
+    `MJ: Application Roles` row for `Developer`, with `CanAdmin = 1`. A host that gives `Developer` to people who
+    are not Committees staff sets `CanAdmin = 0` on that row (or deletes it). Staff are then the holders of
+    `Committees Staff` only. No later migration or metadata push writes the row back.
+  - A host with its own notion of staff overrides `CommitteeOrganizationAccess.IsCommitteesStaff`.
 - A user **acts for an organization** when they hold the `Committees Organization Manager` role **and** their
-  BizApps Common person belongs to the organization: an Active person-to-organization `Relationship`, not ended,
-  of type `Member`, `Employee`, `Board Member` or `Volunteer` (`MembershipRelationshipTypes`). The person is found
+  BizApps Common person belongs to the organization: an Active person-to-organization `Relationship`, started and not
+  ended, of type `Member`, `Employee`, `Board Member` or `Volunteer` (`MembershipRelationshipTypes`). The person is found
   with Common's `ResolvePersonIDForUser`. Belonging alone grants nothing.
 - An Active **officer** of a committee may also manage that committee's members, but may not give anyone an
   officer role (a `Committees: Roles` row with `IsOfficer`): only staff and those who act for the committee's
-  organization may (`CanAssignOfficerRoles`). That rule also covers changing an existing member's role and
+  organization may (`CanAssignOfficerRoles`). That rule also covers changing the role of a member who holds
+  an officer role (`FORBIDDEN`, "…can change an officer's role."), so one officer cannot demote another, and
   ending the membership of a person who holds an officer role.
 - A person seated on an organization's committee must **belong to that organization** (`MaySeatPerson`, the same
   relationship test as above, applied to the person); `REFUSED` with "This person does not belong to the

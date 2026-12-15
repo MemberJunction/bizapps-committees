@@ -142,7 +142,11 @@ export class CommitteeOrganizationAccess {
         return this.PersonBelongsToOrganization(personID, organizationID, provider);
     }
 
-    /** True when the person has a current relationship to the organization of one of {@link MembershipRelationshipTypes}. */
+    /**
+     * True when the person has a current relationship to the organization of one of {@link MembershipRelationshipTypes}:
+     * Active, started (no start date, or one not after today) and not ended. The rule BizApps Collaboration applies to
+     * an organization's spaces (`SpaceOrganizationAccess`), so a host that runs both judges membership one way.
+     */
     public async PersonBelongsToOrganization(personID: string, organizationID: string, provider: IMetadataProvider): Promise<boolean> {
         if (!IsValidUUID(personID) || !IsValidUUID(organizationID)) return false;
         const types = this.MembershipRelationshipTypes.map((t) => `'${EscapeSQLString(t)}'`).join(', ');
@@ -150,7 +154,7 @@ export class CommitteeOrganizationAccess {
         const [rows] = await CommitteeOperationSupport.Read<IDRow>([{
             EntityName: 'MJ_BizApps_Common: Relationships',
             ExtraFilter: `FromPersonID = '${personID}' AND ToOrganizationID = '${organizationID}' AND Status = 'Active' ` +
-                `AND (EndDate IS NULL OR EndDate >= '${today}') AND RelationshipType IN (${types})`,
+                `AND (StartDate IS NULL OR StartDate <= '${today}') AND (EndDate IS NULL OR EndDate >= '${today}') AND RelationshipType IN (${types})`,
             Fields: ['ID'],
             MaxRows: 1,
             ResultType: 'simple',

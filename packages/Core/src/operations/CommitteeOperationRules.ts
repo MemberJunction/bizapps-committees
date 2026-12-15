@@ -17,6 +17,7 @@ const DISSOLVED_REASON = 'This committee is dissolved; its members cannot change
 const OFFICER_ROLE_REASON = "Only Committees staff or a manager of the committee's organization can give a member an officer role.";
 const ORGANIZATION_FORBIDDEN_REASON = 'You cannot create committees for this organization.';
 const OFFICER_REMOVAL_REASON = "Only Committees staff or a manager of the committee's organization can end an officer's membership.";
+const OFFICER_ROLE_CHANGE_REASON = "Only Committees staff or a manager of the committee's organization can change an officer's role.";
 const PERSON_OUTSIDE_ORGANIZATION_REASON = "This person does not belong to the committee's organization.";
 const NAME_MAX_LENGTH = 255;
 
@@ -42,6 +43,8 @@ export class CommitteeOperationRules {
     public static readonly DissolvedReason: string = DISSOLVED_REASON;
     public static readonly OfficerRoleReason: string = OFFICER_ROLE_REASON;
     public static readonly OfficerRemovalReason: string = OFFICER_REMOVAL_REASON;
+    /** Why a caller who may not assign officer roles cannot move an officer to another role. */
+    public static readonly OfficerRoleChangeReason: string = OFFICER_ROLE_CHANGE_REASON;
     public static readonly OrganizationForbiddenReason: string = ORGANIZATION_FORBIDDEN_REASON;
     public static readonly PersonOutsideOrganizationReason: string = PERSON_OUTSIDE_ORGANIZATION_REASON;
     /** The name of the committee role a new membership gets when the caller names none. */

@@ -34,7 +34,7 @@ export class CommitteeMembersComponent implements OnChanges {
 
     public ngOnChanges(changes: SimpleChanges): void {
         if (changes['CommitteeID'] || changes['Provider']) {
-            void this.Load();
+            void this.load();
         }
     }
 
@@ -61,14 +61,14 @@ export class CommitteeMembersComponent implements OnChanges {
     }
 
     public Initials = Initials;
-    private readonly BrokenPhotos = new Set<string>();
+    private readonly brokenPhotos = new Set<string>();
 
     public ShowPhoto(card: CommitteeMemberCard): boolean {
-        return !!card.PhotoURL && !this.BrokenPhotos.has(card.PersonID);
+        return !!card.PhotoURL && !this.brokenPhotos.has(card.PersonID);
     }
 
     public OnPhotoError(personID: string): void {
-        this.BrokenPhotos.add(personID);
+        this.brokenPhotos.add(personID);
         this.cdr.markForCheck();
     }
 
@@ -102,7 +102,7 @@ export class CommitteeMembersComponent implements OnChanges {
         this.Navigate.emit(nav);
     }
 
-    private async Load(): Promise<void> {
+    private async load(): Promise<void> {
         if (!this.CommitteeID) {
             this.Cards = [];
             return;

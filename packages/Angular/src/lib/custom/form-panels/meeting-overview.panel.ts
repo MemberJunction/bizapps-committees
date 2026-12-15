@@ -214,7 +214,7 @@ export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeeti
     }
 
     public ngOnInit(): void {
-        void this.LoadDetails();
+        void this.loadDetails();
     }
 
     public OnNavigate(event: FormNavigationEvent): void {
@@ -229,7 +229,7 @@ export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeeti
         this.cdr.markForCheck();
     }
 
-    private async LoadDetails(): Promise<void> {
+    private async loadDetails(): Promise<void> {
         const meetingId = this.Record?.MeetingID?.trim();
         if (!meetingId || !IsValidUUID(meetingId)) {
             this.resetFailClosed();
@@ -293,7 +293,7 @@ export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeeti
                     (agendaQueryIdx >= 0 && !agendaRes?.Success ? agendaRes?.ErrorMessage : undefined) ||
                     (meetingQueryIdx >= 0 && !meetingRes?.Success ? meetingRes?.ErrorMessage : undefined) ||
                     'Failed to load meeting overview details.';
-                LogError('MeetingOverviewPanel.LoadDetails', undefined, msg);
+                LogError('MeetingOverviewPanel.loadDetails', undefined, msg);
                 this.AgendaItems = [];
                 this.Meeting = null;
                 this.ErrorMessage = msg;
@@ -306,7 +306,7 @@ export class MeetingOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesMeeti
             this.cdr.markForCheck();
         } catch (e) {
             const err = e instanceof Error ? e : new Error(String(e));
-            LogError('MeetingOverviewPanel.LoadDetails', undefined, err);
+            LogError('MeetingOverviewPanel.loadDetails', undefined, err);
             this.AgendaItems = [];
             this.Meeting = null;
             this.ErrorMessage = err.message;

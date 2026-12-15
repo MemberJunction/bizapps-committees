@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS "IDX_AUTO_MJ_FKEY_Committee_TypeID" ON __mj_BizAppsCo
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
+  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
   v_target_name CONSTANT TEXT := 'vwCommitteesGenerated';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwCommitteesGenerated"
 AS SELECT
@@ -136,7 +136,7 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
+  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
   v_target_name CONSTANT TEXT := 'vwTerms';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwTerms"
 AS SELECT
@@ -222,7 +222,7 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
+  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
   v_target_name CONSTANT TEXT := 'vwCommitteesGenerated';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwCommitteesGenerated"
 AS SELECT
@@ -313,7 +313,7 @@ $do$;
 
 DO $do$
 DECLARE
-  v_target_schema CONSTANT TEXT := '__mj_BizAppsCommittees';
+  v_target_schema CONSTANT TEXT := '__mj_bizappscommittees';
   v_target_name CONSTANT TEXT := 'vwTerms';
   vsql CONSTANT TEXT := $vsql$CREATE OR REPLACE VIEW __mj_BizAppsCommittees."vwTerms"
 AS SELECT
@@ -865,7 +865,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateArtifactType"(
 RETURNS SETOF __mj_BizAppsCommittees."vwArtifactTypes" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -884,7 +884,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
                 CASE WHEN p_ExtendedEntityID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExtendedEntityID, NULL) END,
                 CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."ArtifactType"
@@ -900,7 +901,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Description_Clear = TRUE THEN NULL ELSE COALESCE(p_Description, NULL) END,
                 CASE WHEN p_ExtendedEntityID_Clear = TRUE THEN NULL ELSE COALESCE(p_ExtendedEntityID, NULL) END,
                 CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -946,7 +948,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateArtifact"(
 RETURNS SETOF __mj_BizAppsCommittees."vwArtifacts" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -985,7 +987,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_FileSize_Clear = TRUE THEN NULL ELSE COALESCE(p_FileSize, NULL) END,
                 CASE WHEN p_UploadedByPersonID_Clear = TRUE THEN NULL ELSE COALESCE(p_UploadedByPersonID, NULL) END,
                 CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Artifact"
@@ -1021,7 +1024,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_FileSize_Clear = TRUE THEN NULL ELSE COALESCE(p_FileSize, NULL) END,
                 CASE WHEN p_UploadedByPersonID_Clear = TRUE THEN NULL ELSE COALESCE(p_UploadedByPersonID, NULL) END,
                 CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1059,7 +1063,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateComment"(
 RETURNS SETOF __mj_BizAppsCommittees."vwComments" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1090,7 +1094,8 @@ IF p_ID IS NOT NULL THEN
                 p_CommentText,
                 CASE WHEN p_MentionedPersonIDs_Clear = TRUE THEN NULL ELSE COALESCE(p_MentionedPersonIDs, NULL) END,
                 COALESCE(p_IsResolved, FALSE)
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Comment"
@@ -1118,7 +1123,8 @@ IF p_ID IS NOT NULL THEN
                 p_CommentText,
                 CASE WHEN p_MentionedPersonIDs_Clear = TRUE THEN NULL ELSE COALESCE(p_MentionedPersonIDs, NULL) END,
                 COALESCE(p_IsResolved, FALSE)
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1157,7 +1163,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMeetingGovernance"(
 RETURNS SETOF __mj_BizAppsCommittees."vwMeetingGovernances" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1188,7 +1194,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_PredictedQuorumRiskProbability_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskProbability, NULL) END,
                 CASE WHEN p_PredictedQuorumRiskBand_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskBand, NULL) END,
                 CASE WHEN p_PredictedQuorumRiskScoredAt_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskScoredAt, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."MeetingGovernance"
@@ -1216,7 +1223,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_PredictedQuorumRiskProbability_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskProbability, NULL) END,
                 CASE WHEN p_PredictedQuorumRiskBand_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskBand, NULL) END,
                 CASE WHEN p_PredictedQuorumRiskScoredAt_Clear = TRUE THEN NULL ELSE COALESCE(p_PredictedQuorumRiskScoredAt, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1251,7 +1259,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMembership"(
 RETURNS SETOF __mj_BizAppsCommittees."vwMemberships" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1280,7 +1288,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_EndReason_Clear = TRUE THEN NULL ELSE COALESCE(p_EndReason, NULL) END,
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_RenewalIntent_Clear = TRUE THEN NULL ELSE COALESCE(p_RenewalIntent, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Membership"
@@ -1306,7 +1315,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_EndReason_Clear = TRUE THEN NULL ELSE COALESCE(p_EndReason, NULL) END,
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_RenewalIntent_Clear = TRUE THEN NULL ELSE COALESCE(p_RenewalIntent, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1345,7 +1355,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMinute"(
 RETURNS SETOF __mj_BizAppsCommittees."vwMinutes" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1374,7 +1384,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END,
                 CASE WHEN p_ApprovedArtifactVersionID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedArtifactVersionID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Minute"
@@ -1400,7 +1411,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_MJArtifactID_Clear = TRUE THEN NULL ELSE COALESCE(p_MJArtifactID, NULL) END,
                 CASE WHEN p_ApprovedArtifactVersionID_Clear = TRUE THEN NULL ELSE COALESCE(p_ApprovedArtifactVersionID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1449,7 +1461,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateMotion"(
 RETURNS SETOF __mj_BizAppsCommittees."vwMotions" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1490,7 +1502,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
                 CASE WHEN p_VotingElectionID_Clear = TRUE THEN NULL ELSE COALESCE(p_VotingElectionID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Motion"
@@ -1528,7 +1541,8 @@ IF p_ID IS NOT NULL THEN
                 CASE WHEN p_Notes_Clear = TRUE THEN NULL ELSE COALESCE(p_Notes, NULL) END,
                 CASE WHEN p_CommitteeID_Clear = TRUE THEN NULL ELSE COALESCE(p_CommitteeID, NULL) END,
                 CASE WHEN p_VotingElectionID_Clear = TRUE THEN NULL ELSE COALESCE(p_VotingElectionID, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1558,7 +1572,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateRole"(
 RETURNS SETOF __mj_BizAppsCommittees."vwRoles" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1581,7 +1595,8 @@ IF p_ID IS NOT NULL THEN
                 COALESCE(p_IsVotingRole, TRUE),
                 CASE WHEN p_DefaultPermissionsJSON_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultPermissionsJSON, NULL) END,
                 COALESCE(p_Sequence, 100)
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Role"
@@ -1601,7 +1616,8 @@ IF p_ID IS NOT NULL THEN
                 COALESCE(p_IsVotingRole, TRUE),
                 CASE WHEN p_DefaultPermissionsJSON_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultPermissionsJSON, NULL) END,
                 COALESCE(p_Sequence, 100)
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     
@@ -1631,7 +1647,7 @@ CREATE OR REPLACE FUNCTION __mj_BizAppsCommittees."spCreateType"(
 RETURNS SETOF __mj_BizAppsCommittees."vwTypes" AS
 $$
 DECLARE
-    p___mj_InsertedID UUID := SELECT TOP (1) "ID" FROM p_InsertedRow;
+    p___mj_InsertedID UUID;
 BEGIN
 IF p_ID IS NOT NULL THEN
         -- User provided a value, use it
@@ -1652,7 +1668,8 @@ IF p_ID IS NOT NULL THEN
                 COALESCE(p_IsStandards, FALSE),
                 CASE WHEN p_DefaultTermMonths_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultTermMonths, NULL) END,
                 CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     ELSE
         -- No value provided, let database use its default (e.g., gen_random_uuid())
         INSERT INTO __mj_BizAppsCommittees."Type"
@@ -1670,7 +1687,8 @@ IF p_ID IS NOT NULL THEN
                 COALESCE(p_IsStandards, FALSE),
                 CASE WHEN p_DefaultTermMonths_Clear = TRUE THEN NULL ELSE COALESCE(p_DefaultTermMonths, NULL) END,
                 CASE WHEN p_IconClass_Clear = TRUE THEN NULL ELSE COALESCE(p_IconClass, NULL) END
-            );
+            )
+        RETURNING "ID" INTO p___mj_InsertedID;
     END IF;
     -- return the new record from the base view, which might have some calculated fields
     

@@ -248,6 +248,15 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         ).toBe(true);
     });
 
+    it('keeps every row filter inside what MemberJunction accepts when a filter in use is saved again', () => {
+        // MJ screens a role's row filter on save once a permission uses it, and refuses set operators, comments and statement
+        // separators. A filter that used one would install on an empty database and then refuse every later change to it.
+        const filters = readJson<RLSFilterMetadataEntry[]>('metadata/row-level-security-filters/.row-level-security-filters.json');
+        for (const filter of filters) {
+            expect(filter.fields.FilterText, filter.fields.Name).not.toMatch(/\b(UNION|INTERSECT|EXCEPT)\b|--|\/\*|;/i);
+        }
+    });
+
     it('ships Chief of Staff skill metadata and C4 governance instructions', () => {
         const skillPath = resolve(REPO_ROOT, 'metadata/chief-of-staff-skills/templates/committees-chief-of-staff.skill.md');
         expect(existsSync(skillPath)).toBe(true);

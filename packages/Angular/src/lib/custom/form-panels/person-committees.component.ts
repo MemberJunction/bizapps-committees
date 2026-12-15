@@ -33,7 +33,7 @@ export class PersonCommitteesComponent implements OnChanges {
 
     public ngOnChanges(changes: SimpleChanges): void {
         if (changes['PersonID'] || changes['Provider']) {
-            void this.Load();
+            void this.load();
         }
     }
 
@@ -80,7 +80,7 @@ export class PersonCommitteesComponent implements OnChanges {
         this.Navigate.emit(nav);
     }
 
-    private async Load(): Promise<void> {
+    private async load(): Promise<void> {
         if (!this.PersonID) {
             this.Cards = [];
             return;

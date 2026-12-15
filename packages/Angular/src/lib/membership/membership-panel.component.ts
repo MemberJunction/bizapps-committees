@@ -49,15 +49,15 @@ export class MembershipPanelComponent {
     private cdr = inject(ChangeDetectorRef);
     private roleSequenceMap = new Map<string, number>();
 
-    private _CommitteeID: string | null = null;
+    private _committeeID: string | null = null;
 
     @Input()
     set CommitteeID(value: string | null) {
-        const prev = this._CommitteeID;
-        this._CommitteeID = value;
+        const prev = this._committeeID;
+        this._committeeID = value;
         if (value && value !== prev) this.onCommitteeChanged();
     }
-    get CommitteeID(): string | null { return this._CommitteeID; }
+    get CommitteeID(): string | null { return this._committeeID; }
 
     get FilteredMemberships(): Record<string, unknown>[] {
         if (!this.SelectedTermID) return this.Memberships;

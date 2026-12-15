@@ -48,9 +48,9 @@ const normalizeKey = (value: string | null | undefined): string => (value ?? '')
  */
 @RegisterForStartup()
 export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
-    private _Roles: mjBizAppsCommitteesRoleEntity[] = [];
-    private _CommitteeTypes: mjBizAppsCommitteesTypeEntity[] = [];
-    private _ArtifactTypes: mjBizAppsCommitteesArtifactTypeEntity[] = [];
+    private _roles: mjBizAppsCommitteesRoleEntity[] = [];
+    private _committeeTypes: mjBizAppsCommitteesTypeEntity[] = [];
+    private _artifactTypes: mjBizAppsCommitteesArtifactTypeEntity[] = [];
 
     private _rolesById: Map<string, mjBizAppsCommitteesRoleEntity> | null = null;
     private _rolesByName: Map<string, mjBizAppsCommitteesRoleEntity> | null = null;
@@ -100,31 +100,31 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         if (this.canReadEntity(md, 'Committees: Roles', effectiveUser)) {
             configs.push({
                 EntityName: 'Committees: Roles',
-                PropertyName: '_Roles',
+                PropertyName: '_roles',
                 CacheLocal: true,
             });
         } else {
-            this._Roles = [];
+            this._roles = [];
         }
 
         if (this.canReadEntity(md, 'Committees: Types', effectiveUser)) {
             configs.push({
                 EntityName: 'Committees: Types',
-                PropertyName: '_CommitteeTypes',
+                PropertyName: '_committeeTypes',
                 CacheLocal: true,
             });
         } else {
-            this._CommitteeTypes = [];
+            this._committeeTypes = [];
         }
 
         if (this.canReadEntity(md, 'Committees: Artifact Types', effectiveUser)) {
             configs.push({
                 EntityName: 'Committees: Artifact Types',
-                PropertyName: '_ArtifactTypes',
+                PropertyName: '_artifactTypes',
                 CacheLocal: true,
             });
         } else {
-            this._ArtifactTypes = [];
+            this._artifactTypes = [];
         }
 
         if (configs.length > 0) {
@@ -148,9 +148,9 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         this._cacheInvalidated = true;
         this._loadedForUserId = null;
         this._activeProvider = null;
-        this._Roles = [];
-        this._CommitteeTypes = [];
-        this._ArtifactTypes = [];
+        this._roles = [];
+        this._committeeTypes = [];
+        this._artifactTypes = [];
         this.resetLookupIndexes();
     }
 
@@ -187,27 +187,27 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
 
     /** All committee roles (Chair, Vice Chair, Secretary, Member, Liaison, etc.). */
     public get Roles(): mjBizAppsCommitteesRoleEntity[] {
-        return this._Roles;
+        return this._roles;
     }
 
     /** Officer roles (IsOfficer = true). */
     public get OfficerRoles(): mjBizAppsCommitteesRoleEntity[] {
-        return this._Roles.filter(r => r.IsOfficer);
+        return this._roles.filter(r => r.IsOfficer);
     }
 
     /** Voting roles (IsVotingRole = true). */
     public get VotingRoles(): mjBizAppsCommitteesRoleEntity[] {
-        return this._Roles.filter(r => r.IsVotingRole);
+        return this._roles.filter(r => r.IsVotingRole);
     }
 
     /** All committee types (Standing, Ad Hoc, Workgroup, etc.). */
     public get CommitteeTypes(): mjBizAppsCommitteesTypeEntity[] {
-        return this._CommitteeTypes;
+        return this._committeeTypes;
     }
 
     /** All artifact types used for documents/files attached to committees. */
     public get ArtifactTypes(): mjBizAppsCommitteesArtifactTypeEntity[] {
-        return this._ArtifactTypes;
+        return this._artifactTypes;
     }
 
     // ─── O(1) Lookups ──────────────────────────────────────────────────────────
@@ -216,7 +216,7 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         if (!this._rolesById || !this._rolesByName) {
             const byId = new Map<string, mjBizAppsCommitteesRoleEntity>();
             const byName = new Map<string, mjBizAppsCommitteesRoleEntity>();
-            for (const role of this._Roles) {
+            for (const role of this._roles) {
                 if (role.ID) byId.set(normalizeKey(role.ID), role);
                 if (role.Name) byName.set(normalizeKey(role.Name), role);
             }
@@ -255,7 +255,7 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         if (!this._typesById || !this._typesByName) {
             const byId = new Map<string, mjBizAppsCommitteesTypeEntity>();
             const byName = new Map<string, mjBizAppsCommitteesTypeEntity>();
-            for (const t of this._CommitteeTypes) {
+            for (const t of this._committeeTypes) {
                 if (t.ID) byId.set(normalizeKey(t.ID), t);
                 if (t.Name) byName.set(normalizeKey(t.Name), t);
             }
@@ -284,7 +284,7 @@ export class CommitteesLookupEngine extends BaseEngine<CommitteesLookupEngine> {
         if (!this._artifactTypesById || !this._artifactTypesByName) {
             const byId = new Map<string, mjBizAppsCommitteesArtifactTypeEntity>();
             const byName = new Map<string, mjBizAppsCommitteesArtifactTypeEntity>();
-            for (const a of this._ArtifactTypes) {
+            for (const a of this._artifactTypes) {
                 if (a.ID) byId.set(normalizeKey(a.ID), a);
                 if (a.Name) byName.set(normalizeKey(a.Name), a);
             }

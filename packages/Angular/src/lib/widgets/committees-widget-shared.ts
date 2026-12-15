@@ -86,7 +86,7 @@ export type CommitteesPrimitiveTone = PrimitiveTone;
  * Extended discovery metadata exposed on compiled Committees `BaseDashboardPart` widgets.
  * Satisfies both MJ Core {@link WidgetDiscoveryMetadata} and the Wave S6 catalog contract.
  */
-export interface CommitteesWidgetDiscoveryMetadata extends WidgetDiscoveryMetadata {
+export interface CommitteesWidgetDiscoveryMetadata extends WidgetDiscoveryMetadata {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly id: string;
     readonly title: string;
     readonly description: string;

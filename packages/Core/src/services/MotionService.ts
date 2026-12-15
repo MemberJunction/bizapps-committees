@@ -174,7 +174,7 @@ export interface SyncMotionResultsResult {
     ErrorMessage?: string;
 }
 
-export interface VotingOperationExecutors {
+export interface VotingOperationExecutors {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     createElection?: (input: VotingCreateElectionInput, contextUser?: UserInfo, provider?: IMetadataProvider) => Promise<{
         Success: boolean;
         ElectionID?: string;

@@ -312,6 +312,36 @@ DELETE FROM [${mjSchema}].[EntityUniqueKey]
      '94A59079-7436-4178-A31B-9B42DDA822C1'
  );
 
+IF OBJECT_ID(N'[${mjSchema}].[EntityIndexField]', N'U') IS NOT NULL
+   AND OBJECT_ID(N'[${mjSchema}].[EntityIndex]', N'U') IS NOT NULL
+BEGIN
+    DELETE FROM [${mjSchema}].[EntityIndexField]
+     WHERE [EntityIndexID] IN (
+         SELECT [ID] FROM [${mjSchema}].[EntityIndex]
+          WHERE [EntityID] IN (
+              'E7D9813E-3C34-4233-AFCC-4CB76CFE081C',
+              'D7F80482-E5EE-4DD9-ABAC-1F357D8A76E8',
+              'F7DEBA2D-4E28-4C6E-971B-6099217FAB29',
+              'F11B4DC5-9850-4782-B3A1-7D2277A19837',
+              '194B3496-2829-4806-BC42-CF0724A1DD26',
+              '94A59079-7436-4178-A31B-9B42DDA822C1'
+          )
+     );
+END;
+
+IF OBJECT_ID(N'[${mjSchema}].[EntityIndex]', N'U') IS NOT NULL
+BEGIN
+    DELETE FROM [${mjSchema}].[EntityIndex]
+     WHERE [EntityID] IN (
+         'E7D9813E-3C34-4233-AFCC-4CB76CFE081C',
+         'D7F80482-E5EE-4DD9-ABAC-1F357D8A76E8',
+         'F7DEBA2D-4E28-4C6E-971B-6099217FAB29',
+         'F11B4DC5-9850-4782-B3A1-7D2277A19837',
+         '194B3496-2829-4806-BC42-CF0724A1DD26',
+         '94A59079-7436-4178-A31B-9B42DDA822C1'
+     );
+END;
+
 DELETE FROM [${mjSchema}].[Entity]
  WHERE [ID] IN (
      'E7D9813E-3C34-4233-AFCC-4CB76CFE081C',

@@ -40,6 +40,7 @@ vi.mock('@mj-biz-apps/collaboration-ng-widgets', async () => {
         BaseSpaceTypeUIDriver,
         COLLAB_OPEN_ARTIFACT: Symbol('COLLAB_OPEN_ARTIFACT'),
         CollabSpaceMeetingsTabComponent: class {},
+        SpaceMeetingsTabComponent: class {},
         CollabSpaceLibraryComponent: class {},
         overlayDescriptors: <T extends { key: string; sortKey?: number }>(defaults: readonly T[], own: readonly T[]) => {
             const map = new Map<string, T>();

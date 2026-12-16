@@ -1,5 +1,7 @@
 # @mj-biz-apps/committees-actions
 
+## 1.6.0
+
 ## 1.5.0
 
 ## 1.4.0

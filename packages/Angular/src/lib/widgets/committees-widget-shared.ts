@@ -565,7 +565,7 @@ export abstract class BaseCommitteesWidgetComponent
     @Input() public UserStateScope: string | null = null;
     @Input() public CommitteeId: string | null | undefined = undefined;
     @Input() public MaxItems: number = DEFAULT_WIDGET_MAX_ITEMS;
-    @Output() public UserSettingsChanged = new EventEmitter<CommitteesWidgetJsonObject>();
+    @Output() public UserSettingsChanged: EventEmitter<CommitteesWidgetJsonObject> = new EventEmitter<CommitteesWidgetJsonObject>();
 
     public readonly componentRole = 'widget' as const;
 

@@ -43,3 +43,24 @@ onlyBuiltDependencies:
 
 packages:
   - 'packages/*'
+
+overrides:
+  zod: '^3.25.28'
+  '@types/node': '20.14.2'
+  '@types/express': '^5.0.6'
+  '@angular/animations': '21.2.22'
+  '@angular/cli': '21.2.23'
+  '@angular/common': '21.2.22'
+  '@angular/compiler': '21.2.22'
+  '@angular/compiler-cli': '21.2.22'
+  '@angular/core': '21.2.22'
+  '@angular/forms': '21.2.22'
+  '@angular/localize': '21.2.22'
+  '@angular/platform-browser': '21.2.22'
+  '@angular/platform-browser-dynamic': '21.2.22'
+  '@angular/router': '21.2.22'
+  '@angular/service-worker': '21.2.22'
+  '@memberjunction/*': '6.3.0-edge.4'
+  '@memberjunction/skyway-core': '0.7.1'
+  '@memberjunction/skyway-mssql': '0.7.1'
+  '@memberjunction/skyway-postgres': '0.7.1'

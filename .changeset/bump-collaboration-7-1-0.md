@@ -7,4 +7,4 @@
 "@mj-biz-apps/committees-server": patch
 ---
 
-Bump `@mj-biz-apps/collaboration-*` dependency floor to `7.1.0` (`>=7.1.0 <8.0.0`).
+Bump `@mj-biz-apps/collaboration-*` dependency floor to `7.2.0` (`>=7.2.0 <8.0.0`).

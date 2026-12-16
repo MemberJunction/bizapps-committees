@@ -7,11 +7,11 @@
 *   >>> THE NEXT TIME THIS FILE IS GENERATED
 *
 **********************************************************************************/
-import { Arg, Ctx, Int, Query, Resolver, Field, Float, ObjectType, InputType, Mutation,
-            PubSub, PubSubEngine, ResolverBase, RunViewByIDInput, RunViewByNameInput, RunDynamicViewInput,
+import { Arg, Ctx, Int, Resolver, Field, Float, ObjectType, InputType, Mutation,
+            PubSub, PubSubEngine, ResolverBase,
             AppContext, KeyValuePairInput, DeleteOptionsInput, GraphQLTimestamp as Timestamp,
-            GetReadOnlyProvider, GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
-import { Metadata, EntityPermissionType, CompositeKey, UserInfo } from '@memberjunction/core'
+            GetReadWriteProvider, RestoreContextInput } from '@memberjunction/server';
+import { CompositeKey } from '@memberjunction/core'
 
 import { MaxLength } from 'class-validator';
 import * as mj_core_schema_server_object_types from '@memberjunction/server'
@@ -114,60 +114,8 @@ export class UpdatemjBizAppsCommitteesArtifactTypeInput {
 //****************************************************************************
 // RESOLVER for Committees: Artifact Types
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesArtifactTypeViewResult {
-    @Field(() => [mjBizAppsCommitteesArtifactType_])
-    Results: mjBizAppsCommitteesArtifactType_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesArtifactType_)
 export class mjBizAppsCommitteesArtifactTypeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesArtifactTypeViewResult)
-    async RunmjBizAppsCommitteesArtifactTypeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesArtifactTypeViewResult)
-    async RunmjBizAppsCommitteesArtifactTypeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesArtifactTypeViewResult)
-    async RunmjBizAppsCommitteesArtifactTypeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Artifact Types';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesArtifactType_, { nullable: true })
-    async mjBizAppsCommitteesArtifactType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesArtifactType_ | null> {
-        this.CheckUserReadPermissions('Committees: Artifact Types', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwArtifactTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Artifact Types', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Artifact Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesArtifactType_)
     async CreatemjBizAppsCommitteesArtifactType(
         @Arg('input', () => CreatemjBizAppsCommitteesArtifactTypeInput) input: CreatemjBizAppsCommitteesArtifactTypeInput,
@@ -414,60 +362,8 @@ export class UpdatemjBizAppsCommitteesArtifactInput {
 //****************************************************************************
 // RESOLVER for Committees: Artifacts
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesArtifactViewResult {
-    @Field(() => [mjBizAppsCommitteesArtifact_])
-    Results: mjBizAppsCommitteesArtifact_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesArtifact_)
 export class mjBizAppsCommitteesArtifactResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesArtifactViewResult)
-    async RunmjBizAppsCommitteesArtifactViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesArtifactViewResult)
-    async RunmjBizAppsCommitteesArtifactViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesArtifactViewResult)
-    async RunmjBizAppsCommitteesArtifactDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Artifacts';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesArtifact_, { nullable: true })
-    async mjBizAppsCommitteesArtifact(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesArtifact_ | null> {
-        this.CheckUserReadPermissions('Committees: Artifacts', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwArtifacts')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Artifacts', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Artifacts', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesArtifact_)
     async CreatemjBizAppsCommitteesArtifact(
         @Arg('input', () => CreatemjBizAppsCommitteesArtifactInput) input: CreatemjBizAppsCommitteesArtifactInput,
@@ -685,60 +581,8 @@ export class UpdatemjBizAppsCommitteesCommentInput {
 //****************************************************************************
 // RESOLVER for Committees: Comments
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesCommentViewResult {
-    @Field(() => [mjBizAppsCommitteesComment_])
-    Results: mjBizAppsCommitteesComment_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesComment_)
 export class mjBizAppsCommitteesCommentResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesCommentViewResult)
-    async RunmjBizAppsCommitteesCommentViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesCommentViewResult)
-    async RunmjBizAppsCommitteesCommentViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesCommentViewResult)
-    async RunmjBizAppsCommitteesCommentDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Comments';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesComment_, { nullable: true })
-    async mjBizAppsCommitteesComment(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesComment_ | null> {
-        this.CheckUserReadPermissions('Committees: Comments', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwComments')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Comments', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Comments', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesComment_)
     async CreatemjBizAppsCommitteesComment(
         @Arg('input', () => CreatemjBizAppsCommitteesCommentInput) input: CreatemjBizAppsCommitteesCommentInput,
@@ -862,6 +706,34 @@ export class mjBizAppsCommitteesCommittee_ {
     ImageURL?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    PriorityLevel?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    ObjectiveSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    KpiTargetSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    CalendarSyncProvider?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(450)
+    CalendarSyncBindingID?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    AssistantIndexingPolicy?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    ContactPrivacyLevel?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(36)
     OrganizationID?: string;
         
@@ -953,6 +825,27 @@ export class CreatemjBizAppsCommitteesCommitteeInput {
     ImageURL: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID: string | null;
 
     @Field(() => RestoreContextInput, { nullable: true })
@@ -1035,6 +928,27 @@ export class UpdatemjBizAppsCommitteesCommitteeInput {
     ImageURL?: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary?: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary?: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID?: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
@@ -1047,60 +961,8 @@ export class UpdatemjBizAppsCommitteesCommitteeInput {
 //****************************************************************************
 // RESOLVER for Committees: Committees
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesCommitteeViewResult {
-    @Field(() => [mjBizAppsCommitteesCommittee_])
-    Results: mjBizAppsCommitteesCommittee_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesCommittee_)
 export class mjBizAppsCommitteesCommitteeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesCommitteeViewResult)
-    async RunmjBizAppsCommitteesCommitteeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesCommitteeViewResult)
-    async RunmjBizAppsCommitteesCommitteeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesCommitteeViewResult)
-    async RunmjBizAppsCommitteesCommitteeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Committees';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesCommittee_, { nullable: true })
-    async mjBizAppsCommitteesCommittee(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesCommittee_ | null> {
-        this.CheckUserReadPermissions('Committees: Committees', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwCommittees')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Committees', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Committees', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesCommittee_)
     async CreatemjBizAppsCommitteesCommittee(
         @Arg('input', () => CreatemjBizAppsCommitteesCommitteeInput) input: CreatemjBizAppsCommitteesCommitteeInput,
@@ -1282,60 +1144,8 @@ export class UpdatemjBizAppsCommitteesMeetingGovernanceInput {
 //****************************************************************************
 // RESOLVER for Committees: Meeting Governances
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesMeetingGovernanceViewResult {
-    @Field(() => [mjBizAppsCommitteesMeetingGovernance_])
-    Results: mjBizAppsCommitteesMeetingGovernance_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesMeetingGovernance_)
 export class mjBizAppsCommitteesMeetingGovernanceResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
-    async RunmjBizAppsCommitteesMeetingGovernanceViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
-    async RunmjBizAppsCommitteesMeetingGovernanceViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMeetingGovernanceViewResult)
-    async RunmjBizAppsCommitteesMeetingGovernanceDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Meeting Governances';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesMeetingGovernance_, { nullable: true })
-    async mjBizAppsCommitteesMeetingGovernance(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMeetingGovernance_ | null> {
-        this.CheckUserReadPermissions('Committees: Meeting Governances', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMeetingGovernances')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Meeting Governances', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Meeting Governances', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesMeetingGovernance_)
     async CreatemjBizAppsCommitteesMeetingGovernance(
         @Arg('input', () => CreatemjBizAppsCommitteesMeetingGovernanceInput) input: CreatemjBizAppsCommitteesMeetingGovernanceInput,
@@ -1515,60 +1325,8 @@ export class UpdatemjBizAppsCommitteesMembershipInput {
 //****************************************************************************
 // RESOLVER for Committees: Memberships
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesMembershipViewResult {
-    @Field(() => [mjBizAppsCommitteesMembership_])
-    Results: mjBizAppsCommitteesMembership_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesMembership_)
 export class mjBizAppsCommitteesMembershipResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesMembershipViewResult)
-    async RunmjBizAppsCommitteesMembershipViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMembershipViewResult)
-    async RunmjBizAppsCommitteesMembershipViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMembershipViewResult)
-    async RunmjBizAppsCommitteesMembershipDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Memberships';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesMembership_, { nullable: true })
-    async mjBizAppsCommitteesMembership(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMembership_ | null> {
-        this.CheckUserReadPermissions('Committees: Memberships', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMemberships')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Memberships', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Memberships', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesMembership_)
     async CreatemjBizAppsCommitteesMembership(
         @Arg('input', () => CreatemjBizAppsCommitteesMembershipInput) input: CreatemjBizAppsCommitteesMembershipInput,
@@ -1756,60 +1514,8 @@ export class UpdatemjBizAppsCommitteesMinuteInput {
 //****************************************************************************
 // RESOLVER for Committees: Minutes
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesMinuteViewResult {
-    @Field(() => [mjBizAppsCommitteesMinute_])
-    Results: mjBizAppsCommitteesMinute_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesMinute_)
 export class mjBizAppsCommitteesMinuteResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesMinuteViewResult)
-    async RunmjBizAppsCommitteesMinuteViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMinuteViewResult)
-    async RunmjBizAppsCommitteesMinuteViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMinuteViewResult)
-    async RunmjBizAppsCommitteesMinuteDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Minutes';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesMinute_, { nullable: true })
-    async mjBizAppsCommitteesMinute(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMinute_ | null> {
-        this.CheckUserReadPermissions('Committees: Minutes', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMinutes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Minutes', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Minutes', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesMinute_)
     async CreatemjBizAppsCommitteesMinute(
         @Arg('input', () => CreatemjBizAppsCommitteesMinuteInput) input: CreatemjBizAppsCommitteesMinuteInput,
@@ -2050,60 +1756,8 @@ export class UpdatemjBizAppsCommitteesMotionInput {
 //****************************************************************************
 // RESOLVER for Committees: Motions
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesMotionViewResult {
-    @Field(() => [mjBizAppsCommitteesMotion_])
-    Results: mjBizAppsCommitteesMotion_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesMotion_)
 export class mjBizAppsCommitteesMotionResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesMotionViewResult)
-    async RunmjBizAppsCommitteesMotionViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMotionViewResult)
-    async RunmjBizAppsCommitteesMotionViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesMotionViewResult)
-    async RunmjBizAppsCommitteesMotionDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Motions';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesMotion_, { nullable: true })
-    async mjBizAppsCommitteesMotion(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesMotion_ | null> {
-        this.CheckUserReadPermissions('Committees: Motions', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwMotions')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Motions', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Motions', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesMotion_)
     async CreatemjBizAppsCommitteesMotion(
         @Arg('input', () => CreatemjBizAppsCommitteesMotionInput) input: CreatemjBizAppsCommitteesMotionInput,
@@ -2239,60 +1893,8 @@ export class UpdatemjBizAppsCommitteesRoleInput {
 //****************************************************************************
 // RESOLVER for Committees: Roles
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesRoleViewResult {
-    @Field(() => [mjBizAppsCommitteesRole_])
-    Results: mjBizAppsCommitteesRole_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesRole_)
 export class mjBizAppsCommitteesRoleResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesRoleViewResult)
-    async RunmjBizAppsCommitteesRoleViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesRoleViewResult)
-    async RunmjBizAppsCommitteesRoleViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesRoleViewResult)
-    async RunmjBizAppsCommitteesRoleDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Roles';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesRole_, { nullable: true })
-    async mjBizAppsCommitteesRole(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesRole_ | null> {
-        this.CheckUserReadPermissions('Committees: Roles', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwRoles')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Roles', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Roles', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesRole_)
     async CreatemjBizAppsCommitteesRole(
         @Arg('input', () => CreatemjBizAppsCommitteesRoleInput) input: CreatemjBizAppsCommitteesRoleInput,
@@ -2402,6 +2004,34 @@ export class mjBizAppsCommitteesTerm_ {
     ImageURL?: string;
         
     @Field({nullable: true}) 
+    @MaxLength(20)
+    PriorityLevel?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    ObjectiveSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(500)
+    KpiTargetSummary?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    CalendarSyncProvider?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(450)
+    CalendarSyncBindingID?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    AssistantIndexingPolicy?: string;
+        
+    @Field({nullable: true}) 
+    @MaxLength(20)
+    ContactPrivacyLevel?: string;
+        
+    @Field({nullable: true}) 
     @MaxLength(36)
     OrganizationID?: string;
         
@@ -2471,6 +2101,27 @@ export class CreatemjBizAppsCommitteesTermInput {
 
     @Field({ nullable: true })
     ImageURL: string | null;
+
+    @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
 
     @Field({ nullable: true })
     OrganizationID: string | null;
@@ -2543,6 +2194,27 @@ export class UpdatemjBizAppsCommitteesTermInput {
     ImageURL?: string | null;
 
     @Field({ nullable: true })
+    PriorityLevel?: string;
+
+    @Field({ nullable: true })
+    ObjectiveSummary?: string | null;
+
+    @Field({ nullable: true })
+    KpiTargetSummary?: string | null;
+
+    @Field({ nullable: true })
+    CalendarSyncProvider?: string;
+
+    @Field({ nullable: true })
+    CalendarSyncBindingID?: string | null;
+
+    @Field({ nullable: true })
+    AssistantIndexingPolicy?: string;
+
+    @Field({ nullable: true })
+    ContactPrivacyLevel?: string;
+
+    @Field({ nullable: true })
     OrganizationID?: string | null;
 
     @Field(() => [KeyValuePairInput], { nullable: true })
@@ -2555,60 +2227,8 @@ export class UpdatemjBizAppsCommitteesTermInput {
 //****************************************************************************
 // RESOLVER for Committees: Terms
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesTermViewResult {
-    @Field(() => [mjBizAppsCommitteesTerm_])
-    Results: mjBizAppsCommitteesTerm_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesTerm_)
 export class mjBizAppsCommitteesTermResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesTermViewResult)
-    async RunmjBizAppsCommitteesTermViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesTermViewResult)
-    async RunmjBizAppsCommitteesTermViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesTermViewResult)
-    async RunmjBizAppsCommitteesTermDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Terms';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesTerm_, { nullable: true })
-    async mjBizAppsCommitteesTerm(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesTerm_ | null> {
-        this.CheckUserReadPermissions('Committees: Terms', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwTerms')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Terms', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Terms', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesTerm_)
     async CreatemjBizAppsCommitteesTerm(
         @Arg('input', () => CreatemjBizAppsCommitteesTermInput) input: CreatemjBizAppsCommitteesTermInput,
@@ -2736,60 +2356,8 @@ export class UpdatemjBizAppsCommitteesTypeInput {
 //****************************************************************************
 // RESOLVER for Committees: Types
 //****************************************************************************
-@ObjectType()
-export class RunmjBizAppsCommitteesTypeViewResult {
-    @Field(() => [mjBizAppsCommitteesType_])
-    Results: mjBizAppsCommitteesType_[];
-
-    @Field(() => String, {nullable: true})
-    UserViewRunID?: string;
-
-    @Field(() => Int, {nullable: true})
-    RowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    TotalRowCount: number;
-
-    @Field(() => Int, {nullable: true})
-    ExecutionTime: number;
-
-    @Field({nullable: true})
-    ErrorMessage?: string;
-
-    @Field(() => Boolean, {nullable: false})
-    Success: boolean;
-}
-
 @Resolver(mjBizAppsCommitteesType_)
 export class mjBizAppsCommitteesTypeResolver extends ResolverBase {
-    @Query(() => RunmjBizAppsCommitteesTypeViewResult)
-    async RunmjBizAppsCommitteesTypeViewByID(@Arg('input', () => RunViewByIDInput) input: RunViewByIDInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByIDGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesTypeViewResult)
-    async RunmjBizAppsCommitteesTypeViewByName(@Arg('input', () => RunViewByNameInput) input: RunViewByNameInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        return super.RunViewByNameGeneric(input, provider, userPayload, pubSub);
-    }
-
-    @Query(() => RunmjBizAppsCommitteesTypeViewResult)
-    async RunmjBizAppsCommitteesTypeDynamicView(@Arg('input', () => RunDynamicViewInput) input: RunDynamicViewInput, @Ctx() { providers, userPayload }: AppContext, @PubSub() pubSub: PubSubEngine) {
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        input.EntityName = 'Committees: Types';
-        return super.RunDynamicViewGeneric(input, provider, userPayload, pubSub);
-    }
-    @Query(() => mjBizAppsCommitteesType_, { nullable: true })
-    async mjBizAppsCommitteesType(@Arg('ID', () => String) ID: string, @Ctx() { userPayload, providers }: AppContext, @PubSub() pubSub: PubSubEngine): Promise<mjBizAppsCommitteesType_ | null> {
-        this.CheckUserReadPermissions('Committees: Types', userPayload);
-        const provider = GetReadOnlyProvider(providers, { allowFallbackToReadWrite: true });
-        const sSQL = `SELECT * FROM ${provider.QuoteSchemaAndView('__mj_BizAppsCommittees', 'vwTypes')} WHERE ${provider.QuoteIdentifier('ID')}=${provider.BuildParameterPlaceholder(0)} ` + this.getRowLevelSecurityWhereClause(provider, 'Committees: Types', userPayload, EntityPermissionType.Read, 'AND');
-        const rows = await provider.ExecuteSQL(sSQL, [ID], undefined, this.GetUserFromPayload(userPayload));
-        const result = await this.MapFieldNamesToCodeNames('Committees: Types', rows && rows.length > 0 ? rows[0] : null, this.GetUserFromPayload(userPayload));
-        return result;
-    }
-    
     @Mutation(() => mjBizAppsCommitteesType_)
     async CreatemjBizAppsCommitteesType(
         @Arg('input', () => CreatemjBizAppsCommitteesTypeInput) input: CreatemjBizAppsCommitteesTypeInput,

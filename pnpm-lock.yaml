@@ -131,7 +131,7 @@ importers:
         version: 6.3.0-edge.4
       '@mj-biz-apps/tasks-actions':
         specifier: 7.0.0
-        version: 7.0.0(cbbac3c38df6aaaf687045c52a8fc0ce)
+        version: 7.0.0(ce793e4d5a5c9de41292690a68b578f1)
       '@mj-biz-apps/tasks-entities':
         specifier: 7.0.0
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
@@ -454,25 +454,25 @@ importers:
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/collaboration-server':
         specifier: 7.0.0
-        version: 7.0.0(4318169b885e1c39f4ffc7f71aefb1d8)
+        version: 7.0.0(950506e2ba4e090de912975bcf76af04)
       '@mj-biz-apps/common-entities':
         specifier: 7.0.2
         version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-actions':
         specifier: 7.0.0
-        version: 7.0.0(67ce5a816a8ed328eda0664205021e68)
+        version: 7.0.0(1893aee779c61e41faca934103015b93)
       '@mj-biz-apps/tasks-entities':
         specifier: 7.0.0
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-server':
         specifier: 7.0.0
-        version: 7.0.0(bcc6d01d4346d2627a38719a2e5b4cd3)
+        version: 7.0.0(31c94b8fb9070dab8162162c4bc41bb8)
       '@mj-biz-apps/voting-entities':
         specifier: 7.0.0
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/voting-server':
         specifier: 7.0.0
-        version: 7.0.0(087e075a45a4f5934c570d0e20461c76)
+        version: 7.0.0(a6448de8d8be2f02b83dec2df0a38e25)
       '@types/node':
         specifier: 20.14.2
         version: 20.14.2
@@ -522,6 +522,9 @@ importers:
       '@mj-biz-apps/collaboration-core-entities-server':
         specifier: 7.0.0
         version: 7.0.0(9ab67078b5a79adad8dfa7ac9455ddbd)
+      '@mj-biz-apps/common-entities':
+        specifier: 7.0.2
+        version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -12533,7 +12536,7 @@ snapshots:
       - canvas
     optional: true
 
-  '@hyperframes/engine@0.8.134':
+  '@hyperframes/engine@0.8.134(@types/node@20.14.2)':
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
@@ -12543,6 +12546,7 @@ snapshots:
       puppeteer: 25.18.1
       puppeteer-core: 25.18.1
     transitivePeerDependencies:
+      - '@types/node'
       - bufferutil
       - canvas
       - proxy-agent
@@ -12579,7 +12583,7 @@ snapshots:
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@20.14.2)
@@ -22264,7 +22268,7 @@ snapshots:
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@20.14.2)':
     dependencies:
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@20.14.2)
@@ -22666,13 +22670,13 @@ snapshots:
       - '@memberjunction/ng-artifacts'
       - '@memberjunction/ng-base-types'
 
-  '@mj-biz-apps/collaboration-server@7.0.0(4318169b885e1c39f4ffc7f71aefb1d8)':
+  '@mj-biz-apps/collaboration-server@7.0.0(950506e2ba4e090de912975bcf76af04)':
     dependencies:
       '@memberjunction/communication-engine': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/communication-types': 6.3.0-edge.5
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/core-entities': 6.3.0-edge.4
-      '@memberjunction/generic-database-provider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/generic-database-provider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/server': 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
@@ -22725,7 +22729,7 @@ snapshots:
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       rxjs: 7.8.2
 
-  '@mj-biz-apps/tasks-actions@7.0.0(67ce5a816a8ed328eda0664205021e68)':
+  '@mj-biz-apps/tasks-actions@7.0.0(1893aee779c61e41faca934103015b93)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/actions-base': 6.3.0-edge.4
@@ -22735,7 +22739,7 @@ snapshots:
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/core-entities': 6.3.0-edge.4
       '@memberjunction/credentials': 6.3.0-edge.5
-      '@memberjunction/generic-database-provider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/generic-database-provider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/meeting-providers': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
@@ -22743,7 +22747,7 @@ snapshots:
       '@mj-biz-apps/tasks-core': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
 
-  '@mj-biz-apps/tasks-actions@7.0.0(cbbac3c38df6aaaf687045c52a8fc0ce)':
+  '@mj-biz-apps/tasks-actions@7.0.0(ce793e4d5a5c9de41292690a68b578f1)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/actions-base': 6.3.0-edge.4
@@ -22753,7 +22757,7 @@ snapshots:
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/core-entities': 6.3.0-edge.4
       '@memberjunction/credentials': 6.3.0-edge.5
-      '@memberjunction/generic-database-provider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/generic-database-provider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/meeting-providers': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
@@ -22882,7 +22886,7 @@ snapshots:
     transitivePeerDependencies:
       - '@memberjunction/ng-base-types'
 
-  '@mj-biz-apps/tasks-server@7.0.0(bcc6d01d4346d2627a38719a2e5b4cd3)':
+  '@mj-biz-apps/tasks-server@7.0.0(31c94b8fb9070dab8162162c4bc41bb8)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/ai-agents': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
@@ -22894,10 +22898,10 @@ snapshots:
       '@memberjunction/scheduling-base-types': 6.3.0-edge.5
       '@memberjunction/scheduling-engine': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/server': 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
-      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/task-graph': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/tasks-actions': 7.0.0(67ce5a816a8ed328eda0664205021e68)
+      '@mj-biz-apps/tasks-actions': 7.0.0(1893aee779c61e41faca934103015b93)
       '@mj-biz-apps/tasks-core': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities-server': 7.0.0(f3a55c78468716d73e4b299b0c5b3bcc)
@@ -22924,12 +22928,12 @@ snapshots:
       '@mj-biz-apps/voting-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       zod: 3.25.76
 
-  '@mj-biz-apps/voting-core-entities-server@7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))':
+  '@mj-biz-apps/voting-core-entities-server@7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))':
     dependencies:
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/core-entities': 6.3.0-edge.4
       '@memberjunction/global': 6.3.0-edge.4
-      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@mj-biz-apps/voting-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
 
   '@mj-biz-apps/voting-engine-base@7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
@@ -22979,7 +22983,7 @@ snapshots:
     transitivePeerDependencies:
       - '@angular/platform-browser'
 
-  '@mj-biz-apps/voting-server@7.0.0(087e075a45a4f5934c570d0e20461c76)':
+  '@mj-biz-apps/voting-server@7.0.0(a6448de8d8be2f02b83dec2df0a38e25)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/actions-base': 6.3.0-edge.4
@@ -22989,16 +22993,16 @@ snapshots:
       '@memberjunction/core-entities': 6.3.0-edge.4
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
       '@memberjunction/encryption': 6.3.0-edge.5(typescript@5.9.3)
-      '@memberjunction/generic-database-provider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/generic-database-provider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/scheduling-base-types': 6.3.0-edge.5
       '@memberjunction/scheduling-engine': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/server': 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
       '@memberjunction/server-extensions-core': 6.3.0-edge.4
-      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/sqlserver-dataprovider': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/voting-actions': 7.0.0(@memberjunction/actions-base@6.3.0-edge.4)(@memberjunction/actions@6.3.0-edge.4)(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/voting-core-entities-server': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))
+      '@mj-biz-apps/voting-core-entities-server': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@memberjunction/sqlserver-dataprovider@6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76))
       '@mj-biz-apps/voting-engine-base': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/voting-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       body-parser: 2.3.0

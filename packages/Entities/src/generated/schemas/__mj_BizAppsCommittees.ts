@@ -409,6 +409,34 @@ export const mjBizAppsCommitteesCommitteeSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    PriorityLevel: z.string().describe(`
+        * * Field Name: PriorityLevel
+        * * Display Name: Priority Level
+        * * SQL Data Type: nvarchar(20)`),
+    ObjectiveSummary: z.string().nullable().describe(`
+        * * Field Name: ObjectiveSummary
+        * * Display Name: Objective Summary
+        * * SQL Data Type: nvarchar(500)`),
+    KpiTargetSummary: z.string().nullable().describe(`
+        * * Field Name: KpiTargetSummary
+        * * Display Name: Kpi Target Summary
+        * * SQL Data Type: nvarchar(500)`),
+    CalendarSyncProvider: z.string().describe(`
+        * * Field Name: CalendarSyncProvider
+        * * Display Name: Calendar Sync Provider
+        * * SQL Data Type: nvarchar(20)`),
+    CalendarSyncBindingID: z.string().nullable().describe(`
+        * * Field Name: CalendarSyncBindingID
+        * * Display Name: Calendar Sync Binding ID
+        * * SQL Data Type: nvarchar(450)`),
+    AssistantIndexingPolicy: z.string().describe(`
+        * * Field Name: AssistantIndexingPolicy
+        * * Display Name: Assistant Indexing Policy
+        * * SQL Data Type: nvarchar(20)`),
+    ContactPrivacyLevel: z.string().describe(`
+        * * Field Name: ContactPrivacyLevel
+        * * Display Name: Contact Privacy Level
+        * * SQL Data Type: nvarchar(20)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization ID
@@ -967,6 +995,34 @@ export const mjBizAppsCommitteesTermSchema = z.object({
         * * Field Name: ImageURL
         * * Display Name: Image URL
         * * SQL Data Type: nvarchar(MAX)`),
+    PriorityLevel: z.string().describe(`
+        * * Field Name: PriorityLevel
+        * * Display Name: Priority Level
+        * * SQL Data Type: nvarchar(20)`),
+    ObjectiveSummary: z.string().nullable().describe(`
+        * * Field Name: ObjectiveSummary
+        * * Display Name: Objective Summary
+        * * SQL Data Type: nvarchar(500)`),
+    KpiTargetSummary: z.string().nullable().describe(`
+        * * Field Name: KpiTargetSummary
+        * * Display Name: Kpi Target Summary
+        * * SQL Data Type: nvarchar(500)`),
+    CalendarSyncProvider: z.string().describe(`
+        * * Field Name: CalendarSyncProvider
+        * * Display Name: Calendar Sync Provider
+        * * SQL Data Type: nvarchar(20)`),
+    CalendarSyncBindingID: z.string().nullable().describe(`
+        * * Field Name: CalendarSyncBindingID
+        * * Display Name: Calendar Sync Binding
+        * * SQL Data Type: nvarchar(450)`),
+    AssistantIndexingPolicy: z.string().describe(`
+        * * Field Name: AssistantIndexingPolicy
+        * * Display Name: Assistant Indexing Policy
+        * * SQL Data Type: nvarchar(20)`),
+    ContactPrivacyLevel: z.string().describe(`
+        * * Field Name: ContactPrivacyLevel
+        * * Display Name: Contact Privacy Level
+        * * SQL Data Type: nvarchar(20)`),
     OrganizationID: z.string().nullable().describe(`
         * * Field Name: OrganizationID
         * * Display Name: Organization

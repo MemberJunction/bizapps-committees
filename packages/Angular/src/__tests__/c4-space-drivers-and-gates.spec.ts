@@ -24,6 +24,43 @@ vi.mock('@mj-biz-apps/voting-ng', () => ({
 vi.mock('@mj-biz-apps/collaboration-ng', () => ({
     CollabSpaceWorkWorkspaceComponent: class CollabSpaceWorkWorkspaceComponentStub {},
 }));
+vi.mock('@mj-biz-apps/collaboration-ng-widgets', async () => {
+    const actual = await vi.importActual<typeof import('@mj-biz-apps/collaboration-ng-widgets')>(
+        '@mj-biz-apps/collaboration-ng-widgets'
+    ).catch(() => null);
+    if (actual) return actual;
+    class BaseSpaceTab {}
+    class BaseSpaceOverviewCard {}
+    class BaseSpaceTypeUIDriver {
+        public GetTabLabel(_ctx: unknown, _key: string, fallback: string): string {
+            return fallback;
+        }
+        public GetTabs(): unknown[] {
+            return [];
+        }
+        public GetOverviewCards(): unknown[] {
+            return [];
+        }
+        public GetHeaderActions(): unknown[] {
+            return [];
+        }
+    }
+    return {
+        BaseSpaceTab,
+        BaseSpaceOverviewCard,
+        BaseSpaceTypeUIDriver,
+        COLLAB_OPEN_ARTIFACT: Symbol('COLLAB_OPEN_ARTIFACT'),
+        CollabSpaceMeetingsTabComponent: class {},
+        SpaceMeetingsTabComponent: class {},
+        CollabSpaceLibraryComponent: class {},
+        overlayDescriptors: <T extends { key: string; sortKey?: number }>(defaults: readonly T[], own: readonly T[]) => {
+            const map = new Map<string, T>();
+            for (const d of defaults) map.set(d.key.toLowerCase(), d);
+            for (const o of own) map.set(o.key.toLowerCase(), o);
+            return [...map.values()].sort((a, b) => (a.sortKey ?? 100) - (b.sortKey ?? 100));
+        },
+    };
+});
 
 import {
     BaseSpaceTab,

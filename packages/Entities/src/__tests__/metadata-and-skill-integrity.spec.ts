@@ -76,8 +76,8 @@ function readJson<T>(relativePath: string): T {
 describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', () => {
     it('declares Era 6.3 manifest ranges and all 4 upstream OpenApp dependencies', () => {
         const manifest = readJson<MjAppManifest>('mj-app.json');
-        expect(manifest.version).toBe('6.3.0-edge.1');
-        expect(manifest.mjVersionRange).toBe('>=6.3.0-edge.1 <7.0.0');
+        expect(manifest.version).toMatch(/^(6\.3\.0-edge\.\d+|7\.\d+\.\d+)/);
+        expect(manifest.mjVersionRange).toBe('>=6.3.0-edge.4 <6.4.0');
 
         for (const depName of [
             'mj-bizapps-common',
@@ -87,7 +87,7 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         ]) {
             const dep = manifest.dependencies[depName];
             expect(dep).toBeDefined();
-            expect(dep.version).toContain('<7.0.0');
+            expect(dep.version).toMatch(/^>=7\.\d+\.\d+ <8\.0\.0$/);
             expect(dep.repository).toMatch(/^https:\/\/github\.com\/MemberJunction\//);
         }
 
@@ -277,8 +277,5 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         expect(migrationSql).toContain('IF EXISTS (SELECT 1 FROM [${flyway:defaultSchema}].[Committee])');
         expect(migrationSql).toContain('RAISERROR');
         expect(migrationSql).not.toContain('spDeleteUnneededEntityFields');
-        expect(
-            existsSync(resolve(REPO_ROOT, '.changeset/committees-c4-clean-sheet-63.md'))
-        ).toBe(true);
     });
 });

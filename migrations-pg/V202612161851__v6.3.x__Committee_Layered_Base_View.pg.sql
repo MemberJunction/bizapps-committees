@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612081151__v6.3.x__Committee_Layered_Base_View.sql source-sha256=976cc2041290a5c0f080d1c8634d068cf99cf491dd697b4a944760f87598450b mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612161851__v6.3.x__Committee_Layered_Base_View.sql source-sha256=8f6085845912ec21d04ada1807103e2a151e24a0b94045490a7f93f9f7625cb3 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline

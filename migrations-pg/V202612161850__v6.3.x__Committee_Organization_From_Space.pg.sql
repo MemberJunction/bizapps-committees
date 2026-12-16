@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612081150__v6.3.x__Committee_Organization_From_Space.sql source-sha256=1e4e10e27af3b27709f43461de7e6d80c76ede3dc090d28ba7e8dc8f53b7efd4 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612161850__v6.3.x__Committee_Organization_From_Space.sql source-sha256=7db719ac7345037d0368870546be5670b422454163a970324499e36866c5c01f mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration
 -- Converted from SQL Server using TypeScript conversion pipeline
@@ -39,14 +39,14 @@ SET standard_conforming_strings = on;
 -- ===================== DDL: Tables, PKs, Indexes =====================
 
 -- Hand-ported: stop with a clear message when BizApps Collaboration's Space."OrganizationID" (its migration
--- V202612081140) is not there yet. Both apps are 6.3.0-edge.1 on `next`, so no version range orders the two.
+-- V202612161700) is not there yet. It is in no Collaboration release yet, and the manifest admits 7.0 and 7.1.
 DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = '__mj_bizappscollaboration' AND table_name = 'Space' AND column_name = 'OrganizationID'
     ) THEN
-        RAISE EXCEPTION 'bizapps-committees V202612081150 needs Space.OrganizationID from bizapps-collaboration (its migration V202612081140). Upgrade bizapps-collaboration first, then run this migration again.';
+        RAISE EXCEPTION 'bizapps-committees V202612161850 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.';
     END IF;
 END
 $$;
@@ -438,7 +438,7 @@ CREATE TRIGGER "trgUpdateCommittee"
 -- ===================== Data (INSERT/UPDATE/DELETE) =====================
 
 -- =============================================================================
--- Migration: V202612081150__v6.3.x__Committee_Organization_From_Space.sql
+-- Migration: V202612161850__v6.3.x__Committee_Organization_From_Space.sql
 --
 -- A committee's organization is its space's organization.
 --
@@ -610,7 +610,7 @@ DO $$ BEGIN GRANT EXECUTE ON FUNCTION __mj_BizAppsCommittees."spDeleteCommittee"
 /*
  * ==== CODEGEN OUTPUT - DO NOT EDIT BELOW THIS LINE ====
  * Generated automatically by MemberJunction CodeGen (this repo's mj.config.cjs) after the DDL above, with
- * Committees: Committees set to a layered base view (vwCommitteesGenerated); see V202612081151.
+ * Committees: Committees set to a layered base view (vwCommitteesGenerated); see V202612161851.
  */
 
 /* SQL text to update existing entities from schema */

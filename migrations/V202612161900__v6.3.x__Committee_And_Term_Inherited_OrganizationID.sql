@@ -1,9 +1,9 @@
 -- =============================================================================
--- Migration: V202612081800__v6.3.x__Committee_And_Term_Inherited_OrganizationID.sql
+-- Migration: V202612161900__v6.3.x__Committee_And_Term_Inherited_OrganizationID.sql
 --
--- The CodeGen pass V202612081150 needed on a fresh install. No hand-written DDL.
+-- The CodeGen pass V202612161850 needed on a fresh install. No hand-written DDL.
 --
--- V202612081150 dropped Committee.OrganizationID in favour of the OrganizationID a committee inherits from its
+-- V202612161850 dropped Committee.OrganizationID in favour of the OrganizationID a committee inherits from its
 -- space. Committees: Committees kept its original OrganizationID EntityField row, and on a fresh install the schema
 -- sync marks that row virtual with AllowUpdateAPI = 0. A field CodeGen does not treat as an IS-A parent field
 -- (IsVirtual AND AllowUpdateAPI on a child entity) is never written to the parent: a committee created or edited
@@ -13,7 +13,7 @@
 --
 -- The CodeGen run below converts the Committee row into the inherited field, adds the Term field, regenerates both
 -- entities' views and procedures over them, and syncs the schema's index metadata. It was captured from a database
--- built fresh from every migration through V202612081151.
+-- built fresh from every migration through V202612161851.
 -- =============================================================================
 
 
@@ -68,7 +68,7 @@
 /*
  * ==== CODEGEN OUTPUT - DO NOT EDIT BELOW THIS LINE ====
  * Generated automatically by MemberJunction CodeGen (this repo's mj.config.cjs) on a fresh install through
- * V202612081151, with Committees: Committees set to a layered base view (vwCommitteesGenerated).
+ * V202612161851, with Committees: Committees set to a layered base view (vwCommitteesGenerated).
  */
 
 /* SQL text to update existing entities from schema */

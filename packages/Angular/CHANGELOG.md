@@ -1,5 +1,13 @@
 # @mj-biz-apps/committees-ng
 
+## 1.6.0
+
+### Patch Changes
+
+- Updated dependencies [3bc2c79]
+  - @mj-biz-apps/committees-entities@1.6.0
+  - @mj-biz-apps/committees-core@1.6.0
+
 ## 1.5.0
 
 ### Patch Changes

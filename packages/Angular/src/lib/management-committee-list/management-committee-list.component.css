@@ -1,4 +1,4 @@
-/* Management Committee List — uses MJ design tokens */
+/* Management Committee List — uses MJ design tokens (--mj-*) */
 
 /* Page header — actions group keeps Bulk Import next to New Committee */
 .page-header-actions {
@@ -7,8 +7,35 @@
     flex-wrap: wrap;
 }
 
-.committee-card {
+.mcl-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--mj-space-3);
+    margin-bottom: var(--mj-space-5);
+}
+
+.list-toolbar-surface {
+    margin-bottom: var(--mj-space-6);
+}
+
+.list-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0;
+}
+
+.committee-card-shell {
     position: relative;
+}
+
+.committee-card-shell.inactive {
+    opacity: 0.55;
+}
+
+.committee-card {
+    height: 100%;
+    padding: var(--mj-space-5);
 }
 
 /* Settings button — borderless, colors from MJ tokens, only visible on card hover */
@@ -29,9 +56,10 @@
     font-size: var(--mj-text-sm);
     opacity: 0;
     transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+    z-index: 1;
 }
 
-.committee-card:hover .btn-edit {
+.committee-card-shell:hover .btn-edit {
     opacity: 1;
 }
 
@@ -48,7 +76,22 @@
 
 /* Reserve space in the header so the title doesn't run into the edit button */
 .card-header {
-    padding-right: var(--mj-space-9);
+    padding-right: var(--mj-space-8);
+    margin-bottom: 0;
+}
+
+.card-body-content {
+    gap: var(--mj-space-2);
+}
+
+.card-footer {
+    justify-content: flex-start;
+    gap: var(--mj-space-3);
+    padding-top: var(--mj-space-3);
+}
+
+.status-badge-slot {
+    margin-left: auto;
 }
 
 /* Expand chevron in the footer */
@@ -56,25 +99,20 @@
     font-size: var(--mj-text-xs);
     color: var(--mj-text-disabled);
     transition: transform 0.2s ease;
-    margin-left: auto;
 }
 
-.committee-card.expanded {
+.committee-card-shell.expanded .committee-card {
     box-shadow: var(--mj-shadow-md);
-    cursor: default;
-}
-
-.committee-card.expanded:hover {
-    transform: none;
 }
 
 .inline-membership {
     border-top: 1px solid var(--mj-border-subtle);
-    margin: var(--mj-space-5) calc(-1 * var(--mj-space-6)) calc(-1 * var(--mj-space-6)) calc(-1 * var(--mj-space-6));
-    padding: var(--mj-space-5) var(--mj-space-6);
-    background: var(--mj-bg-surface-card);
-    border-bottom-left-radius: var(--mj-radius-xl);
-    border-bottom-right-radius: var(--mj-radius-xl);
+    margin: var(--mj-space-3) 0 0 0;
+    padding: var(--mj-space-4) 0 0 0;
+}
+
+.empty-state-card {
+    margin-top: var(--mj-space-4);
 }
 
 /* Workspace mode — paint the page token so the strip behind the back link
@@ -92,7 +130,7 @@
     margin: 12px 0 0 16px;
     padding: 6px 12px;
     border: 1px solid var(--mj-border-subtle);
-    border-radius: 8px;
+    border-radius: var(--mj-radius-md);
     background: var(--mj-bg-surface-card);
     color: var(--mj-text-secondary);
     font: inherit;

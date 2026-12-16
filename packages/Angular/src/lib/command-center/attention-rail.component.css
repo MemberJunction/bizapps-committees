@@ -3,35 +3,28 @@
 .rail-body {
     padding-top: 2px;
     padding-bottom: 2px;
+    gap: 0;
 }
 .rail-empty {
     padding: 20px 12px;
 }
 
-.attn {
-    display: flex;
-    gap: 10px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--mj-border-subtle);
+.attn-row {
+    --mj-row-padding-inline: 0;
+    --mj-row-padding-block: 10px;
+    --mj-row-gap: 10px;
+    --mj-row-radius: 0px;
     align-items: flex-start;
-    width: 100%;
-    background: none;
-    border-left: none;
-    border-right: none;
-    border-top: none;
-    font: inherit;
-    text-align: left;
-    color: inherit;
-    cursor: pointer;
+    border-bottom: 1px solid var(--mj-border-subtle);
 }
-.attn:last-child {
+.attn-row:last-child {
     border-bottom: none;
 }
-.attn:hover .attn-text b {
+.attn-row:hover .attn-text b {
     color: var(--mj-text-link-hover);
     text-decoration: underline;
 }
-.attn .aicon {
+.attn-row .aicon {
     width: 26px;
     height: 26px;
     flex: none;
@@ -39,14 +32,14 @@
     display: grid;
     place-items: center;
 }
-.attn .aicon i {
+.attn-row .aicon i {
     font-size: 12px;
 }
-.attn .aicon.warn {
+.attn-row .aicon.warn {
     background: var(--mj-status-warning-bg);
     color: var(--mj-status-warning-text);
 }
-.attn .aicon.err {
+.attn-row .aicon.err {
     background: var(--mj-status-error-bg);
     color: var(--mj-status-error-text);
 }
@@ -65,12 +58,12 @@
     color: var(--mj-text-muted);
     font-size: var(--mj-text-xs);
 }
-.attn .go {
+.attn-row .go {
     margin-left: auto;
     align-self: center;
     color: var(--mj-text-disabled);
     flex: none;
 }
-.attn .go i {
+.attn-row .go i {
     font-size: 11px;
 }

@@ -1,0 +1,169 @@
+<mj-surface
+    class="cw-surface"
+    [class.cw-compact]="IsCompactSurface"
+    Level="bare"
+    [Frameless]="true"
+    Padding="none"
+    Radius="none"
+    [attr.data-surface]="surface"
+    [attr.data-size]="sizeClass"
+    aria-label="Upcoming Meetings">
+    <mj-card class="cw-shell" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Upcoming Meetings">
+        <div mjCardHeader class="cw-header">
+            <div class="cw-title-group">
+                <div class="cw-title-row">
+                    <mj-icon Name="activity" Size="sm" Tone="info" [Decorative]="true" />
+                    <span class="cw-title">Upcoming Meetings</span>
+                    @if (!ErrorMessage && Summary.HasLoadedOnce) {
+                        <mj-badge
+                            [Tone]="Summary.StatusTone"
+                            Variant="subtle"
+                            [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                            [Pill]="true"
+                            [Dot]="Summary.TotalUpcomingCount > 0">
+                            {{ Summary.StatusLabel }}
+                        </mj-badge>
+                    }
+                </div>
+                @if (!IsCompactSurface) {
+                    <span class="cw-subtitle">Next {{ Summary.HorizonDays }} days across scoped committees</span>
+                }
+            </div>
+            <div class="cw-header-actions">
+                <mj-badge
+                    Tone="neutral"
+                    Variant="subtle"
+                    Size="xs"
+                    [Pill]="true"
+                    [Interactive]="true"
+                    AriaLabel="Refresh upcoming meetings"
+                    (Activated)="loadContent()">
+                    {{ IsLoading ? 'Loading…' : 'Refresh' }}
+                </mj-badge>
+            </div>
+        </div>
+
+        <div mjCardBody class="cw-body">
+            <div class="cw-kpi-grid" [class.cw-kpi-grid-compact]="IsCompactSurface">
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="ErrorMessage ? 'error' : Summary.StatusTone"
+                    Label="Upcoming"
+                    [Value]="ErrorMessage ? '—' : Summary.TotalUpcomingCount"
+                    IconName="activity"
+                    [IconTone]="ErrorMessage ? 'error' : Summary.StatusTone"
+                    [BadgeText]="Summary.HorizonDays + 'd window'"
+                    BadgeTone="neutral"
+                    BadgeVariant="subtle" />
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.ThisWeekCount > 0 ? 'info' : 'neutral'"
+                    Label="Next 7 Days"
+                    [Value]="ErrorMessage ? '—' : Summary.ThisWeekCount"
+                    IconName="check"
+                    [IconTone]="Summary.ThisWeekCount > 0 ? 'info' : 'neutral'" />
+                @if (!IsCompactSurface) {
+                    <mj-card class="cw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="xs" [Tone]="Summary.QuorumWatchCount > 0 ? 'warning' : 'neutral'">
+                        <mj-metric
+                            Label="Quorum Watch"
+                            [Value]="ErrorMessage ? '—' : Summary.QuorumWatchCount"
+                            Size="sm"
+                            Density="sm"
+                            Tone="neutral" />
+                    </mj-card>
+                }
+            </div>
+
+            @if (IsLoading && !Summary.HasLoadedOnce) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" aria-busy="true">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">Loading upcoming meetings…</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Loading</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (ErrorMessage) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" Tone="error" data-state="error">
+                    <mj-row Density="sm" Tone="error">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text" role="alert">{{ ErrorMessage }}</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (Summary.VisibleMeetings.length === 0) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" data-state="empty">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">
+                            {{ HasResolvedScope ? 'No upcoming committee meetings in this window.' : 'No committee scope resolved for upcoming meetings.' }}
+                        </span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Empty</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else {
+                <mj-card class="cw-list-card" Level="base" Elevation="none" Padding="xs" Gap="xs" AriaLabel="Upcoming committee meetings list">
+                    @for (meeting of Summary.VisibleMeetings; track meeting.MeetingID) {
+                        <mj-row
+                            class="cw-item-row"
+                            [attr.data-meeting-id]="meeting.MeetingID"
+                            [Density]="IsCompactSurface ? 'sm' : 'md'"
+                            [Interactive]="true"
+                            [Tone]="meeting.Tone"
+                            (AfterSelect)="OnOpenMeeting(meeting)">
+                            <span mjRowLeading aria-hidden="true">
+                                <mj-icon
+                                    [Name]="meeting.IconName"
+                                    Size="sm"
+                                    [Tone]="meeting.Tone"
+                                    [Decorative]="true" />
+                            </span>
+                            <div mjRowContent class="cw-row-content">
+                                <span class="cw-row-title">{{ meeting.Name }}</span>
+                                <span class="cw-row-meta">
+                                    <span>{{ meeting.CommitteeName }}</span>
+                                    <span>· {{ meeting.ScheduleLabel }}</span>
+                                    @if (!IsCompactSurface) {
+                                        <span>· {{ meeting.LocationLabel }}</span>
+                                    }
+                                </span>
+                            </div>
+                            <div mjRowTrailing class="cw-row-trailing">
+                                @if (meeting.AgendaItemCount > 0 && !IsCompactSurface) {
+                                    <mj-badge Tone="neutral" Variant="outline" Size="xs" [Pill]="true">
+                                        {{ meeting.AgendaItemCount }} agenda
+                                    </mj-badge>
+                                }
+                                <mj-badge [Tone]="meeting.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                                    {{ meeting.StatusLabel }}
+                                </mj-badge>
+                            </div>
+                        </mj-row>
+                    }
+                </mj-card>
+            }
+        </div>
+
+        <div mjCardFooter class="cw-footer">
+            <span>Showing {{ Summary.ShowingCount }} of {{ Summary.TotalUpcomingCount }}</span>
+            <span>Surface: {{ surface }}</span>
+        </div>
+    </mj-card>
+</mj-surface>

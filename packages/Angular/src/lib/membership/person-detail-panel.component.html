@@ -1,5 +1,5 @@
-<div class="dialog-backdrop" (click)="OnClose()"></div>
-<div class="dialog-panel">
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
+<div class="dialog-panel" role="dialog" aria-modal="true">
 
     <!-- Header -->
     <div class="dialog-header">
@@ -38,7 +38,7 @@
             <!-- Identity -->
             <div class="person-identity">
                 @if (Person.PhotoURL) {
-                    <img class="person-avatar" [src]="Person.PhotoURL" [alt]="DisplayName" />
+                    <img class="person-avatar" [src]="Person.PhotoURL" alt="{{ DisplayName }}" />
                 } @else {
                     <div class="person-avatar-placeholder">
                         <i class="fa-solid fa-user"></i>

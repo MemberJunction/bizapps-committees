@@ -23,12 +23,12 @@ export interface PersonPickerSelection {
         .person-select {
             width: 100%;
             padding: 10px 14px;
-            border: 2px solid #e2e8f0;
+            border: 2px solid var(--mj-border-default);
             border-radius: 10px;
             font-size: 15px;
             font-weight: 500;
-            color: #1e293b;
-            background: #fff;
+            color: var(--mj-text-primary);
+            background: var(--mj-bg-surface);
             outline: none;
             cursor: pointer;
             appearance: none;
@@ -40,8 +40,8 @@ export interface PersonPickerSelection {
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
         .person-select:focus {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+            border-color: var(--mj-border-focus);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--mj-brand-primary) 12%, transparent);
         }
     `],
     changeDetection: ChangeDetectionStrategy.OnPush

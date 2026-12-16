@@ -2,14 +2,18 @@ import { UUIDsEqual } from '@memberjunction/global';
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, EventEmitter, Input, OnDestroy, OnInit, Output, inject } from '@angular/core';
 import { Metadata, RunView } from '@memberjunction/core';
 import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
-import { BallotService, MotionService, VoteTally, OutcomeForecast } from '@mj-biz-apps/committees-core';
+import type { MotionVoteTally } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
-import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 import {
-    mjBizAppsCommitteesMeetingEntity, mjBizAppsCommitteesAgendaItemEntity,
-    mjBizAppsCommitteesMotionEntity, mjBizAppsCommitteesVoteEntity,
-    mjBizAppsCommitteesAttendanceEntity, mjBizAppsCommitteesMinuteEntity,
+    mjBizAppsCommitteesMinuteEntity,
+    mjBizAppsCommitteesMotionEntity,
 } from '@mj-biz-apps/committees-entities';
+import {
+    mjBizAppsTasksMeetingAgendaItemEntity,
+    mjBizAppsTasksMeetingAttendeeEntity,
+    mjBizAppsTasksMeetingEntity,
+} from '@mj-biz-apps/tasks-entities';
+import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
 
 interface MeetingRow {
     ID: string; CommitteeID: string; Committee: string; Name: string;
@@ -25,16 +29,14 @@ interface MemberRow {
     ID: string; PersonID: string; Person: string; Role: string; RoleID: string; TermID: string;
 }
 interface RoleRow { ID: string; IsVotingRole: boolean; }
-interface TermRow { ID: string; CommitteeID: string; Status: string; }
+interface TermRow { ID: string; ParentID: string; Status: string; }
 interface AttendanceRow { ID: string; PersonID: string; Person: string; AttendanceStatus: string; JoinedAt: Date | null; }
 interface MotionRowLocal {
     ID: string; AgendaItemID: string | null; Name: string; Description: string | null;
     MovedByMembershipID: string | null; SecondedByMembershipID: string | null;
     Result: string; YesCount: number | null; NoCount: number | null; AbstainCount: number | null;
 }
-interface VoteRowLocal { ID: string; MotionID: string; MembershipID: string; VoteValue: string; Notes: string | null; }
 
-/** One member line in the live roll call. */
 interface RollCallRow {
     MembershipID: string;
     PersonID: string;
@@ -45,14 +47,19 @@ interface RollCallRow {
     Vote: string | null;
 }
 
-/** A confirmed minutes-rail entry (one per accepted agenda item section). */
+interface LiveOutcomeForecast {
+    RequiredYes: number;
+    IsDecided: boolean;
+    DecidedReason: 'ThresholdMet' | 'CannotReachThreshold' | null;
+}
+
 interface MinutesEntry { Heading: string; Body: string; Provenance: string; }
 
 /**
- * Live Meeting Mode — UX v2 screen 03. A deliberate full-screen chrome
- * exception: fixed-position overlay entered from the workspace Meetings tab,
- * exited explicitly. Everything on screen is entity writes — attendance,
- * agenda progression, motions, votes, and the minutes draft.
+ * Live Meeting Mode — UX v2 screen 03.
+ * Backed by `MJ_BizApps_Tasks: Meetings`, `MJ_BizApps_Tasks: Meeting Agenda Items`,
+ * `MJ_BizApps_Tasks: Meeting Attendees`, `Committees: Meeting Governances`,
+ * `Committees: Motions`, and `Committees: Minutes`.
  */
 @Component({
     standalone: false,
@@ -82,17 +89,15 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     RollCall: RollCallRow[] = [];
     CurrentItemID: string | null = null;
     FloorMotion: MotionRowLocal | null = null;
-    MotionVotes = new Map<string, VoteRowLocal>();
+    private localVotesByMotion = new Map<string, Map<string, 'Yes' | 'No' | 'Abstain'>>();
     ShowAttendance = false;
     ShowNewMotion = false;
 
-    // New-motion form
     NewMotionTitle = '';
     NewMotionText = '';
     NewMotionMovedBy = '';
     NewMotionSecondedBy = '';
 
-    // Minutes rail
     MinutesEntries: MinutesEntry[] = [];
     DraftText = '';
     IsDraftAI = false;
@@ -101,16 +106,13 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     private minuteID: string | null = null;
 
     ElapsedLabel = '';
-    /** When the live session actually began: scheduled start, or now when started early. */
     private liveAnchor: Date | null = null;
     private elapsedTimer: ReturnType<typeof setInterval> | null = null;
     private attendanceByPerson = new Map<string, AttendanceRow>();
     private allMotions: MotionRowLocal[] = [];
-    private allVotes: VoteRowLocal[] = [];
 
     private cdr = inject(ChangeDetectorRef);
 
-    /** Scribe controls are for officers/staff; everyone else observes. */
     CanDrive = false;
 
     private assertDrive(): boolean {
@@ -134,8 +136,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         if (this.elapsedTimer) clearInterval(this.elapsedTimer);
     }
 
-    // ── Loading ─────────────────────────────────────────────────
-
     async Load(): Promise<void> {
         if (!this._meetingID) return;
         this.IsLoading = true;
@@ -145,29 +145,107 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
             const rv = new RunView();
             const id = this._meetingID;
             await CommitteesLookupEngine.Instance.Config();
-            const [meeting, agenda, attendance, motions, votesRes, terms, memberships, minutes] = await rv.RunViews([
-                { EntityName: 'Committees: Meetings', ExtraFilter: `ID = '${id}'`, ResultType: 'simple' },
-                { EntityName: 'Committees: Agenda Items', ExtraFilter: `MeetingID = '${id}'`, OrderBy: 'Sequence ASC', ResultType: 'simple' },
-                { EntityName: 'Committees: Attendances', ExtraFilter: `MeetingID = '${id}'`, ResultType: 'simple' },
-                { EntityName: 'Committees: Motions', ExtraFilter: `MeetingID = '${id}'`, OrderBy: 'Sequence ASC', ResultType: 'simple' },
-                { EntityName: 'Committees: Votes', ExtraFilter: `MotionID IN (SELECT ID FROM [__mj_BizAppsCommittees].[vwMotions] WHERE MeetingID = '${id}')`, ResultType: 'simple' },
-                { EntityName: 'Committees: Terms', ExtraFilter: "Status = 'Active'", Fields: ['ID', 'CommitteeID', 'Status'], ResultType: 'simple' },
-                { EntityName: 'Committees: Memberships', ExtraFilter: "Status = 'Active'", Fields: ['ID', 'PersonID', 'Person', 'Role', 'RoleID', 'TermID'], ResultType: 'simple' },
-                { EntityName: 'Committees: Minutes', ExtraFilter: `MeetingID = '${id}'`, ResultType: 'simple' },
+            const [meetingR, govR, agendaR, attendanceR, motionsR, termsR, membershipsR, minutesR] = await rv.RunViews([
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meetings',
+                    ExtraFilter: `ID = '${id}'`,
+                    Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'TimeZone', 'LocationType', 'Location', 'Status'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Meeting Governances',
+                    ExtraFilter: `MeetingID = '${id}'`,
+                    Fields: ['ID', 'CommitteeID', 'Committee'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
+                    ExtraFilter: `MeetingID = '${id}'`,
+                    Fields: ['ID', 'ParentID', 'Sequence', 'Name', 'Description', 'PresenterPerson', 'DurationMinutes', 'Type', 'Status', 'Outcome'],
+                    OrderBy: 'Sequence ASC',
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
+                    ExtraFilter: `MeetingID = '${id}'`,
+                    Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus', 'JoinedAt'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Motions',
+                    ExtraFilter: `MeetingID = '${id}'`,
+                    OrderBy: 'Sequence ASC',
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Terms',
+                    ExtraFilter: "Status = 'Active'",
+                    Fields: ['ID', 'ParentID', 'Status'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Memberships',
+                    ExtraFilter: "Status = 'Active'",
+                    Fields: ['ID', 'PersonID', 'Person', 'Role', 'RoleID', 'TermID'],
+                    ResultType: 'simple',
+                },
+                {
+                    EntityName: 'Committees: Minutes',
+                    ExtraFilter: `MeetingID = '${id}'`,
+                    Fields: ['ID', 'Content'],
+                    ResultType: 'simple',
+                },
             ]);
-            this.Meeting = ((meeting.Success ? meeting.Results : []) as unknown as MeetingRow[])[0] ?? null;
-            this.Agenda = (agenda.Success ? agenda.Results : []) as unknown as AgendaRow[];
-            this.allMotions = (motions.Success ? motions.Results : []) as unknown as MotionRowLocal[];
-            this.allVotes = (votesRes.Success ? votesRes.Results : []) as unknown as VoteRowLocal[];
-            this.indexAttendance((attendance.Success ? attendance.Results : []) as unknown as AttendanceRow[]);
+
+            const rawMeetings = meetingR.Success ? (meetingR.Results as Array<{
+                ID: string; Name: string; StartsAt: Date; EndsAt: Date | null;
+                TimeZone: string | null; LocationType: string | null; Location: string | null; Status: string;
+            }>) : [];
+            const govRows = govR.Success ? (govR.Results as Array<{ CommitteeID: string; Committee: string }>) : [];
+            const rawMeeting = rawMeetings[0] ?? null;
+
+            this.Meeting = rawMeeting ? {
+                ID: rawMeeting.ID,
+                CommitteeID: govRows[0]?.CommitteeID ?? '',
+                Committee: govRows[0]?.Committee ?? 'Committee',
+                Name: rawMeeting.Name,
+                StartDateTime: rawMeeting.StartsAt,
+                EndDateTime: rawMeeting.EndsAt,
+                TimeZone: rawMeeting.TimeZone,
+                LocationType: rawMeeting.LocationType,
+                LocationText: rawMeeting.Location,
+                Status: rawMeeting.Status,
+            } : null;
+
+            const rawAgenda = agendaR.Success ? (agendaR.Results as Array<{
+                ID: string; ParentID: string | null; Sequence: number; Name: string;
+                Description: string | null; PresenterPerson: string | null;
+                DurationMinutes: number | null; Type: string | null; Status: string; Outcome: string | null;
+            }>) : [];
+            this.Agenda = rawAgenda.map(a => ({
+                ID: a.ID,
+                ParentAgendaItemID: a.ParentID,
+                Sequence: a.Sequence,
+                Name: a.Name,
+                Description: a.Description,
+                PresenterPerson: a.PresenterPerson,
+                DurationMinutes: a.DurationMinutes,
+                ItemType: a.Type ?? 'Discussion',
+                RelatedDocumentURL: null,
+                Status: a.Status === 'Done' ? 'Completed' : a.Status === 'Deferred' ? 'Tabled' : a.Status,
+                Notes: a.Outcome,
+            }));
+
+            this.allMotions = (motionsR.Success ? motionsR.Results : []) as MotionRowLocal[];
+            this.indexAttendance((attendanceR.Success ? attendanceR.Results : []) as AttendanceRow[]);
             this.buildRollCall(
-                (terms.Success ? terms.Results : []) as unknown as TermRow[],
-                (memberships.Success ? memberships.Results : []) as unknown as MemberRow[],
-                // Roles come from the process-wide lookup engine — no per-load query.
-                CommitteesLookupEngine.Instance.Roles.map(r => ({ ID: r.ID, IsVotingRole: r.IsVotingRole })));
+                (termsR.Success ? termsR.Results : []) as TermRow[],
+                (membershipsR.Success ? membershipsR.Results : []) as MemberRow[],
+                CommitteesLookupEngine.Instance.Roles.map(r => ({ ID: r.ID, IsVotingRole: r.IsVotingRole }))
+            );
             this.pickCurrentItem();
             this.refreshFloorMotion();
-            this.loadMinutes(((minutes.Success ? minutes.Results : []) as unknown as { ID: string; Content: string | null }[])[0] ?? null);
+            this.loadMinutes(((minutesR.Success ? minutesR.Results : []) as Array<{ ID: string; Content: string | null }>)[0] ?? null);
             this.updateElapsed();
         } catch (err) {
             this.ErrorMessage = err instanceof Error ? err.message : 'Failed to load meeting';
@@ -183,7 +261,7 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     private buildRollCall(terms: TermRow[], memberships: MemberRow[], roles: RoleRow[]): void {
         if (!this.Meeting) { this.RollCall = []; return; }
         const committeeID = this.Meeting.CommitteeID.toLowerCase();
-        const termIDs = new Set(terms.filter(t => t.CommitteeID.toLowerCase() === committeeID).map(t => t.ID.toLowerCase()));
+        const termIDs = new Set(terms.filter(t => t.ParentID.toLowerCase() === committeeID).map(t => t.ID.toLowerCase()));
         const votingRoleIDs = new Set(roles.filter(r => r.IsVotingRole).map(r => r.ID.toLowerCase()));
         this.RollCall = memberships
             .filter(m => termIDs.has(m.TermID.toLowerCase()))
@@ -193,28 +271,34 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
                 PersonName: m.Person,
                 RoleName: m.Role,
                 IsVoting: votingRoleIDs.has(m.RoleID.toLowerCase()),
-                AttendanceStatus: this.attendanceByPerson.get(m.PersonID.toLowerCase())?.AttendanceStatus ?? 'Expected',
+                AttendanceStatus: this.attendanceByPerson.get(m.PersonID.toLowerCase())?.AttendanceStatus ?? 'Unknown',
                 Vote: null,
             }))
             .sort((a, b) => Number(b.IsVoting) - Number(a.IsVoting) || a.PersonName.localeCompare(b.PersonName));
         this.applyVotesToRollCall();
     }
 
-    private applyVotesToRollCall(): void {
-        this.MotionVotes.clear();
-        if (this.FloorMotion) {
-            for (const v of this.allVotes.filter(v => v.MotionID.toLowerCase() === this.FloorMotion!.ID.toLowerCase())) {
-                this.MotionVotes.set(v.MembershipID.toLowerCase(), v);
-            }
+    private currentMotionVoteMap(): Map<string, 'Yes' | 'No' | 'Abstain'> {
+        if (!this.FloorMotion) return new Map();
+        const key = this.FloorMotion.ID.toLowerCase();
+        let map = this.localVotesByMotion.get(key);
+        if (!map) {
+            map = new Map();
+            this.localVotesByMotion.set(key, map);
         }
+        return map;
+    }
+
+    private applyVotesToRollCall(): void {
+        const voteMap = this.currentMotionVoteMap();
         for (const row of this.RollCall) {
-            row.Vote = this.MotionVotes.get(row.MembershipID.toLowerCase())?.VoteValue ?? null;
+            row.Vote = voteMap.get(row.MembershipID.toLowerCase()) ?? null;
         }
     }
 
     private pickCurrentItem(): void {
-        const current = this.Agenda.find(a => a.Status === 'Pending' && !a.ParentAgendaItemID)
-            ?? this.Agenda.find(a => a.Status === 'Pending');
+        const current = this.Agenda.find(a => (a.Status === 'Planned' || a.Status === 'InProgress') && !a.ParentAgendaItemID)
+            ?? this.Agenda.find(a => a.Status === 'Planned' || a.Status === 'InProgress');
         this.CurrentItemID = current?.ID ?? null;
     }
 
@@ -233,8 +317,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.refreshDraftProposal();
     }
 
-    // ── Derived view state ──────────────────────────────────────
-
     get CurrentItem(): AgendaRow | null {
         return this.Agenda.find(a => UUIDsEqual(a.ID, this.CurrentItemID)) ?? null;
     }
@@ -242,7 +324,7 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     get TopLevelAgenda(): AgendaRow[] { return this.Agenda; }
 
     get PresentVotingCount(): number {
-        return this.RollCall.filter(r => r.IsVoting && (r.AttendanceStatus === 'Present' || r.AttendanceStatus === 'Partial')).length;
+        return this.RollCall.filter(r => r.IsVoting && (r.AttendanceStatus === 'Present' || r.AttendanceStatus === 'Late' || r.AttendanceStatus === 'LeftEarly')).length;
     }
 
     get VotingCount(): number { return this.RollCall.filter(r => r.IsVoting).length; }
@@ -255,14 +337,42 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
 
     get NonVotingRollCall(): RollCallRow[] { return this.RollCall.filter(r => !r.IsVoting); }
 
-    get Tally(): VoteTally {
-        const votes = [...this.MotionVotes.values()];
+    get Tally(): MotionVoteTally {
+        const voteMap = this.currentMotionVoteMap();
+        let yes = 0;
+        let no = 0;
+        let abstain = 0;
+        for (const val of voteMap.values()) {
+            if (val === 'Yes') yes++;
+            else if (val === 'No') no++;
+            else abstain++;
+        }
         const eligible = this.RollCall.filter(r => r.IsVoting && r.AttendanceStatus !== 'Excused' && r.AttendanceStatus !== 'Absent').length;
-        return BallotService.ComputeTally(votes, eligible);
+        const cast = yes + no + abstain;
+        return {
+            Yes: yes,
+            No: no,
+            Abstain: abstain,
+            Cast: cast,
+            Outstanding: Math.max(0, eligible - cast),
+        };
     }
 
-    get Forecast(): OutcomeForecast {
-        return BallotService.ForecastOutcome(this.Tally, 'SimpleMajority', 'VotesCast', this.Tally.Cast + this.Tally.Outstanding);
+    get Forecast(): LiveOutcomeForecast {
+        const tally = this.Tally;
+        const totalPool = tally.Cast + tally.Outstanding;
+        const requiredYes = Math.floor(Math.max(totalPool, 1) / 2) + 1;
+        let decidedReason: LiveOutcomeForecast['DecidedReason'] = null;
+        if (tally.Yes >= requiredYes) {
+            decidedReason = 'ThresholdMet';
+        } else if (tally.Yes + tally.Outstanding < requiredYes) {
+            decidedReason = 'CannotReachThreshold';
+        }
+        return {
+            RequiredYes: requiredYes,
+            IsDecided: decidedReason !== null,
+            DecidedReason: decidedReason,
+        };
     }
 
     get TallyYesPct(): number {
@@ -288,9 +398,9 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     }
 
     ItemTypeClass(itemType: string): string {
-        switch (itemType) {
-            case 'Vote': case 'Action': return 'vote';
-            case 'Report': return 'report';
+        switch ((itemType ?? '').toLowerCase()) {
+            case 'vote': case 'action': return 'vote';
+            case 'report': return 'report';
             default: return 'discussion';
         }
     }
@@ -298,8 +408,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
     private updateElapsed(): void {
         if (!this.Meeting || !this.IsInProgress) { this.ElapsedLabel = ''; return; }
         if (!this.liveAnchor) {
-            // Session already InProgress when loaded: anchor at the scheduled
-            // start, unless that's still in the future (started early).
             const scheduled = new Date(this.Meeting.StartDateTime).getTime();
             this.liveAnchor = new Date(Math.min(scheduled, Date.now()));
         }
@@ -310,8 +418,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         const m = totalMin % 60;
         this.ElapsedLabel = h > 0 ? `${h}:${String(m).padStart(2, '0')}` : `${m}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
     }
-
-    // ── Meeting lifecycle ───────────────────────────────────────
 
     async OnStartMeeting(): Promise<void> {
         if (!this.assertDrive()) return;
@@ -327,14 +433,14 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
 
     OnExit(): void { this.Exited.emit(); }
 
-    private async saveMeetingStatus(status: string): Promise<void> {
+    private async saveMeetingStatus(status: mjBizAppsTasksMeetingEntity['Status']): Promise<void> {
         if (!this.Meeting || this.IsActing) return;
         this.IsActing = true;
         try {
             const md = new Metadata();
-            const meeting = await md.GetEntityObject<mjBizAppsCommitteesMeetingEntity>('Committees: Meetings');
+            const meeting = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings');
             if (!await meeting.Load(this.Meeting.ID)) throw new Error('Meeting not found');
-            meeting.Status = status as mjBizAppsCommitteesMeetingEntity['Status'];
+            meeting.Status = status;
             if (!await meeting.Save()) throw new Error(meeting.LatestResult?.CompleteMessage ?? 'Status change failed');
             this.Meeting = { ...this.Meeting, Status: status };
         } catch (err) {
@@ -344,8 +450,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    // ── Agenda progression ──────────────────────────────────────
-
     SelectItem(item: AgendaRow): void {
         this.CurrentItemID = item.ID;
         this.refreshFloorMotion();
@@ -353,21 +457,25 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    async CompleteCurrentItem(): Promise<void> { await this.setItemStatus('Completed', true); }
-    async SkipCurrentItem(): Promise<void> { await this.setItemStatus('Skipped', true); }
-    async TableCurrentItem(): Promise<void> { await this.setItemStatus('Tabled', true); }
+    async CompleteCurrentItem(): Promise<void> { await this.setItemStatus('Done', 'Completed', true); }
+    async SkipCurrentItem(): Promise<void> { await this.setItemStatus('Skipped', 'Skipped', true); }
+    async TableCurrentItem(): Promise<void> { await this.setItemStatus('Deferred', 'Tabled', true); }
 
-    private async setItemStatus(status: string, advance: boolean): Promise<void> {
+    private async setItemStatus(
+        entityStatus: mjBizAppsTasksMeetingAgendaItemEntity['Status'],
+        displayStatus: string,
+        advance: boolean
+    ): Promise<void> {
         const item = this.CurrentItem;
         if (!item || this.IsActing) return;
         this.IsActing = true;
         try {
             const md = new Metadata();
-            const entity = await md.GetEntityObject<mjBizAppsCommitteesAgendaItemEntity>('Committees: Agenda Items');
+            const entity = await md.GetEntityObject<mjBizAppsTasksMeetingAgendaItemEntity>('MJ_BizApps_Tasks: Meeting Agenda Items');
             if (!await entity.Load(item.ID)) throw new Error('Agenda item not found');
-            entity.Status = status as mjBizAppsCommitteesAgendaItemEntity['Status'];
+            entity.Status = entityStatus;
             if (!await entity.Save()) throw new Error(entity.LatestResult?.CompleteMessage ?? 'Agenda update failed');
-            item.Status = status;
+            item.Status = displayStatus;
             if (advance) { this.pickCurrentItem(); this.refreshFloorMotion(); this.refreshDraftProposal(); }
         } catch (err) {
             this.ErrorMessage = err instanceof Error ? err.message : 'Failed to update agenda item';
@@ -376,8 +484,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    // ── Motions & voting ────────────────────────────────────────
-
     async OnCreateMotion(): Promise<void> {
         if (!this.assertDrive()) return;
         if (!this.Meeting || !this.NewMotionTitle.trim() || this.IsActing) return;
@@ -385,6 +491,8 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         try {
             const md = new Metadata();
             const motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
+            motion.NewRecord();
+            motion.CommitteeID = this.Meeting.CommitteeID || null;
             motion.MeetingID = this.Meeting.ID;
             if (this.CurrentItemID) motion.AgendaItemID = this.CurrentItemID;
             motion.Name = this.NewMotionTitle.trim();
@@ -410,29 +518,12 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    async OnCastVote(row: RollCallRow, value: 'Yes' | 'No' | 'Abstain'): Promise<void> {
+    OnCastVote(row: RollCallRow, value: 'Yes' | 'No' | 'Abstain'): void {
         if (!this.assertDrive()) return;
         if (!this.FloorMotion || this.IsActing || this.FloorMotion.Result !== 'Pending') return;
-        this.IsActing = true;
-        try {
-            const md = new Metadata();
-            const existing = this.MotionVotes.get(row.MembershipID.toLowerCase());
-            const vote = await md.GetEntityObject<mjBizAppsCommitteesVoteEntity>('Committees: Votes');
-            if (existing) {
-                if (!await vote.Load(existing.ID)) throw new Error('Vote not found');
-            } else {
-                vote.MotionID = this.FloorMotion.ID;
-                vote.MembershipID = row.MembershipID;
-            }
-            vote.VoteValue = value;
-            if (!await vote.Save()) throw new Error(vote.LatestResult?.CompleteMessage ?? 'Vote failed');
-            const record: VoteRowLocal = { ID: vote.ID, MotionID: this.FloorMotion.ID, MembershipID: row.MembershipID, VoteValue: value, Notes: null };
-            this.allVotes = this.allVotes.filter(v => !UUIDsEqual(v.ID, record.ID)).concat(record);
-            this.applyVotesToRollCall();
-        } catch (err) {
-            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to record vote';
-        }
-        this.IsActing = false;
+        const map = this.currentMotionVoteMap();
+        map.set(row.MembershipID.toLowerCase(), value);
+        this.applyVotesToRollCall();
         this.cdr.detectChanges();
     }
 
@@ -442,8 +533,8 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.IsActing = true;
         try {
             const tally = this.Tally;
-            const outcome = BallotService.ForecastOutcome({ ...tally, Outstanding: 0 }, 'SimpleMajority', 'VotesCast', tally.Cast);
-            const result = outcome.Outcome === 'Passed' ? 'Passed' : 'Failed';
+            const passed = tally.Yes > tally.No && tally.Yes >= Math.floor(Math.max(tally.Cast, 1) / 2) + 1;
+            const result = passed ? 'Passed' : 'Failed';
             const md = new Metadata();
             const motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
             if (!await motion.Load(this.FloorMotion.ID)) throw new Error('Motion not found');
@@ -464,8 +555,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    // ── Attendance ──────────────────────────────────────────────
-
     async OnSetAttendance(row: RollCallRow, status: 'Present' | 'Absent' | 'Excused'): Promise<void> {
         if (!this.assertDrive()) return;
         if (!this.Meeting || this.IsActing) return;
@@ -473,10 +562,11 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         try {
             const md = new Metadata();
             const existing = this.attendanceByPerson.get(row.PersonID.toLowerCase());
-            const att = await md.GetEntityObject<mjBizAppsCommitteesAttendanceEntity>('Committees: Attendances');
+            const att = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
             if (existing) {
                 if (!await att.Load(existing.ID)) throw new Error('Attendance not found');
             } else {
+                att.NewRecord();
                 att.MeetingID = this.Meeting.ID;
                 att.PersonID = row.PersonID;
             }
@@ -495,8 +585,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    // ── Minutes rail ────────────────────────────────────────────
-
     private parseSections(content: string): MinutesEntry[] {
         const entries: MinutesEntry[] = [];
         const parts = content.split(/^## /m).filter(p => p.trim().length > 0);
@@ -510,7 +598,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         return entries;
     }
 
-    /** Compose the provisional draft for the current item from the recorded facts. */
     private refreshDraftProposal(): void {
         const item = this.CurrentItem;
         if (!item) { this.DraftText = ''; return; }
@@ -553,7 +640,6 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
     }
 
-    /** The recorded facts, serialized for the AI drafter. */
     private composeFactsTranscript(): string {
         const lines: string[] = [];
         for (const item of this.Agenda) {
@@ -579,11 +665,11 @@ export class LiveMeetingComponent implements OnInit, OnDestroy {
             if (this.minuteID) {
                 if (!await minute.Load(this.minuteID)) throw new Error('Minute not found');
             } else {
+                minute.NewRecord();
                 minute.MeetingID = this.Meeting.ID;
                 minute.ApprovalStatus = 'Draft';
             }
             const u = new Metadata().CurrentUser;
-            // Name is often the login email — prefer the human display name
             const user = [u?.FirstName, u?.LastName].filter(Boolean).join(' ') || u?.Name || 'Secretary';
             const stamp = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
             const provenance = this.IsDraftAI

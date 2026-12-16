@@ -1,13 +1,14 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { Metadata, RunView } from '@memberjunction/core';
-import { BallotThresholdType } from '@mj-biz-apps/committees-core';
-import { mjBizAppsCommitteesBallotEntity, mjBizAppsCommitteesMotionEntity } from '@mj-biz-apps/committees-entities';
+import { MotionService } from '@mj-biz-apps/committees-core';
+import { mjBizAppsCommitteesMotionEntity } from '@mj-biz-apps/committees-entities';
+import type { VotingSecrecyMode, VotingThresholdKind } from '@mj-biz-apps/voting-entities';
 
 interface CommitteeOption { ID: string; Name: string; }
 
 /**
- * New E-Ballot dialog (UX v2 screen 04): creates a meeting-less Motion plus
- * its Ballot in one step. Voting happens on the Motions & Ballots page.
+ * New E-Ballot dialog (UX v2 screen 04): creates a meeting-less `Committees: Motions`
+ * record and launches a `MJ_BizApps_Voting: Elections` ballot via `MotionService`.
  */
 @Component({
     standalone: false,
@@ -17,7 +18,6 @@ interface CommitteeOption { ID: string; Name: string; }
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EBallotDialogComponent implements OnInit {
-    /** Preselects the committee (workspace Motions tab passes this). */
     private _committeeID: string | null = null;
     @Output() DialogClosed = new EventEmitter<boolean>();
 
@@ -26,21 +26,21 @@ export class EBallotDialogComponent implements OnInit {
     IsSaving = false;
     ErrorMessage = '';
 
-    // Form state
     CommitteeID = '';
     Name = '';
     MotionText = '';
-    Threshold: BallotThresholdType = 'SimpleMajority';
+    Threshold: VotingThresholdKind = 'Majority';
     ClosesAtLocal = '';
     IsSealed = true;
 
-    readonly ThresholdOptions: { Value: BallotThresholdType; Label: string }[] = [
-        { Value: 'SimpleMajority', Label: 'Simple majority of voting members' },
-        { Value: 'TwoThirds', Label: '⅔ of voting members' },
+    readonly ThresholdOptions: { Value: VotingThresholdKind; Label: string }[] = [
+        { Value: 'Majority', Label: 'Simple majority of voting members' },
+        { Value: 'TwoThirds', Label: 'Supermajority (2/3 of voting members)' },
         { Value: 'Unanimous', Label: 'Unanimous' },
     ];
 
     private cdr = inject(ChangeDetectorRef);
+    private motionService = new MotionService();
 
     @Input()
     set PreselectedCommitteeID(value: string | null) {
@@ -51,16 +51,15 @@ export class EBallotDialogComponent implements OnInit {
 
     async ngOnInit(): Promise<void> {
         const rv = new RunView();
-        const result = await rv.RunView({
+        const result = await rv.RunView<CommitteeOption>({
             EntityName: 'Committees: Committees',
             ExtraFilter: "Status = 'Active'",
             Fields: ['ID', 'Name'],
             OrderBy: 'Name ASC',
             ResultType: 'simple',
         });
-        this.Committees = (result.Success ? result.Results : []) as unknown as CommitteeOption[];
+        this.Committees = result.Success ? (result.Results ?? []) : [];
         if (this._committeeID) this.CommitteeID = this._committeeID;
-        // Default close: one week out, end of day
         const close = new Date();
         close.setDate(close.getDate() + 7);
         close.setHours(18, 0, 0, 0);
@@ -87,32 +86,38 @@ export class EBallotDialogComponent implements OnInit {
         try {
             const md = new Metadata();
             const motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
+            motion.NewRecord();
+            motion.CommitteeID = this.CommitteeID;
             motion.Name = this.Name.trim();
             if (this.MotionText.trim()) motion.Description = this.MotionText.trim();
             motion.Result = 'Pending';
             if (!await motion.Save()) throw new Error(motion.LatestResult?.CompleteMessage ?? 'Failed to create motion');
 
-            const ballot = await md.GetEntityObject<mjBizAppsCommitteesBallotEntity>('Committees: Ballots');
-            ballot.CommitteeID = this.CommitteeID;
-            ballot.MotionID = motion.ID;
-            ballot.OpensAt = new Date();
-            ballot.ClosesAt = closesAt;
-            ballot.ThresholdType = this.Threshold;
-            ballot.IsSealed = this.IsSealed;
-            ballot.Status = 'Open';
-            if (!await ballot.Save()) throw new Error(ballot.LatestResult?.CompleteMessage ?? 'Failed to create ballot');
-
+            const secrecyMode: VotingSecrecyMode = this.IsSealed ? 'Secret' : 'Open';
+            const launch = await this.motionService.LaunchMotionVote(
+                {
+                    MotionID: motion.ID,
+                    CommitteeID: this.CommitteeID,
+                    SecrecyMode: secrecyMode,
+                    Threshold: this.Threshold,
+                    ClosesAt: closesAt.toISOString(),
+                },
+                undefined,
+                Metadata.Provider
+            );
+            if (!launch.Success) {
+                throw new Error(launch.ErrorMessage ?? 'Failed to launch Voting election for motion');
+            }
             this.DialogClosed.emit(true);
+            return;
         } catch (err) {
-            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to create e-ballot';
-            this.IsSaving = false;
-            this.cdr.detectChanges();
+            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to create ballot';
         }
+        this.IsSaving = false;
+        this.cdr.detectChanges();
     }
 
-    OnCancel(): void {
-        this.DialogClosed.emit(false);
-    }
+    OnCancel(): void { this.DialogClosed.emit(false); }
 
     private toLocalInputValue(d: Date): string {
         const pad = (n: number) => String(n).padStart(2, '0');

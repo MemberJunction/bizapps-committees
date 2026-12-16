@@ -131,9 +131,9 @@
         <div>
             <mj-explorer-entity-data-grid
                 [Params]="BuildRelationshipViewParamsByEntityName('Committees: Motions','SecondedByMembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Motions')"
+                [NewRecordValues]="NewRecordValues('Committees: Motions','SecondedByMembershipID')"
                 [AllowLoad]="IsSectionExpanded('committeesMotionsSecondedByMembershipID')"
-                [ShowToolbar]="false"
+                [ShowToolbar]="true"
                 (Navigate)="OnFormNavigate($event)"
                 (AfterDataLoad)="SetSectionRowCount('committeesMotionsSecondedByMembershipID', $event.totalRowCount)"
                 >
@@ -156,61 +156,11 @@
         <div>
             <mj-explorer-entity-data-grid
                 [Params]="BuildRelationshipViewParamsByEntityName('Committees: Motions','MovedByMembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Motions')"
+                [NewRecordValues]="NewRecordValues('Committees: Motions','MovedByMembershipID')"
                 [AllowLoad]="IsSectionExpanded('committeesMotionsMovedByMembershipID')"
-                [ShowToolbar]="false"
+                [ShowToolbar]="true"
                 (Navigate)="OnFormNavigate($event)"
                 (AfterDataLoad)="SetSectionRowCount('committeesMotionsMovedByMembershipID', $event.totalRowCount)"
-                >
-            </mj-explorer-entity-data-grid>
-        </div>
-        }
-    </mj-collapsible-panel>
-
-    <!-- Votes Section -->
-    <mj-collapsible-panel
-        SectionKey="committeesVotes"
-        SectionName="Votes"
-        Icon="fa fa-table"
-        Variant="related-entity"
-        [Form]="this"
-        [FormContext]="formContext"
-        [BadgeCount]="GetSectionRowCount('committeesVotes')"
-        [DefaultExpanded]="false">
-        @if (record.IsSaved) {
-        <div>
-            <mj-explorer-entity-data-grid
-                [Params]="BuildRelationshipViewParamsByEntityName('Committees: Votes','MembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Votes')"
-                [AllowLoad]="IsSectionExpanded('committeesVotes')"
-                [ShowToolbar]="false"
-                (Navigate)="OnFormNavigate($event)"
-                (AfterDataLoad)="SetSectionRowCount('committeesVotes', $event.totalRowCount)"
-                >
-            </mj-explorer-entity-data-grid>
-        </div>
-        }
-    </mj-collapsible-panel>
-
-    <!-- Ballots Section -->
-    <mj-collapsible-panel
-        SectionKey="committeesBallots"
-        SectionName="Ballots"
-        Icon="fa fa-table"
-        Variant="related-entity"
-        [Form]="this"
-        [FormContext]="formContext"
-        [BadgeCount]="GetSectionRowCount('committeesBallots')"
-        [DefaultExpanded]="false">
-        @if (record.IsSaved) {
-        <div>
-            <mj-explorer-entity-data-grid
-                [Params]="BuildRelationshipViewParamsByEntityName('Committees: Ballots','CreatedByMembershipID')"
-                [NewRecordValues]="NewRecordValues('Committees: Ballots')"
-                [AllowLoad]="IsSectionExpanded('committeesBallots')"
-                [ShowToolbar]="false"
-                (Navigate)="OnFormNavigate($event)"
-                (AfterDataLoad)="SetSectionRowCount('committeesBallots', $event.totalRowCount)"
                 >
             </mj-explorer-entity-data-grid>
         </div>

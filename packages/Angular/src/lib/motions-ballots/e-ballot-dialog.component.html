@@ -1,8 +1,8 @@
 <!-- Backdrop -->
-<div class="dialog-backdrop" (click)="OnCancel()"></div>
+<div class="dialog-backdrop" role="presentation" (click)="OnCancel()"></div>
 
 <!-- Dialog -->
-<div class="dialog-panel">
+<div class="dialog-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <h2 class="dialog-title">New E-Ballot</h2>
         <button class="dialog-close" (click)="OnCancel()" [disabled]="IsSaving">

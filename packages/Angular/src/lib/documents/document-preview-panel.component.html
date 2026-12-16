@@ -1,5 +1,5 @@
-<div class="dialog-backdrop" (click)="OnClose()"></div>
-<div class="dialog-panel preview-panel">
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
+<div class="dialog-panel preview-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <div class="header-info">
             <h2 class="dialog-title">{{ FileName }}</h2>

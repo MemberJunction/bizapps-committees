@@ -1,5 +1,14 @@
 /* Governance health grid — token-only colors (--mj-*). */
 
+.hg-surface {
+    gap: 0;
+    min-width: 0;
+}
+.hg-body {
+    gap: 0;
+    min-width: 0;
+}
+
 .signals-note {
     white-space: nowrap;
     overflow: hidden;
@@ -8,6 +17,8 @@
 
 .tbl-scroll {
     overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
 }
 
 .tbl {
@@ -128,4 +139,13 @@
 
 .next-cell {
     white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .signals-note {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        flex-basis: 100%;
+    }
 }

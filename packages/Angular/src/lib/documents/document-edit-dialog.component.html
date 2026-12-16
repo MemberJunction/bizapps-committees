@@ -1,5 +1,5 @@
-<div class="dialog-backdrop" (click)="OnClose()"></div>
-<div class="dialog-panel">
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
+<div class="dialog-panel" role="dialog" aria-modal="true">
     <div class="dialog-header">
         <h2 class="dialog-title">{{ DialogTitle }}</h2>
         <button class="dialog-close" (click)="OnClose()">
@@ -49,11 +49,15 @@
                     <label class="form-label">Select File</label>
                     @if (!SelectedFile) {
                         <div class="drop-zone"
+                            role="button"
+                            tabindex="0"
                             [class.dragging]="IsDragging"
                             (dragover)="OnDragOver($event)"
                             (dragleave)="OnDragLeave($event)"
                             (drop)="OnDrop($event)"
-                            (click)="fileInput.click()">
+                            (click)="fileInput.click()"
+                            (keydown.enter)="fileInput.click()"
+                            (keydown.space)="$event.preventDefault(); fileInput.click()">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
                             <p class="drop-text">Drag & drop a file here, or click to browse</p>
                             <p class="drop-hint">PDF, Word, Excel, images, and more</p>

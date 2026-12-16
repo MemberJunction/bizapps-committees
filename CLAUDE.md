@@ -322,19 +322,69 @@ Source maps are scoped to local packages only (`apps/MJAPI/**`, `packages/Entiti
 
 ---
 
-## Performance Best Practices
+## Performance & Caching — 5-Rule BizApps Standard
 
-### Batch Database Operations
-- Use `RunViews` (plural) instead of multiple `RunView` calls
-- Group related queries together in a single batch operation
+> Also summarized in [`AGENTS.md`](AGENTS.md) for all coding agents working in this repository.
 
-### Avoid Per-Item Queries in Loops
-- **NEVER** make RunView calls inside loops
-- Load all data once, then process client-side
+Every `RunView` is a network + database round trip. All new and modified code in `bizapps-committees` **MUST** follow the **5-Rule BizApps Performance & Caching Standard**:
+
+1. **`BaseEngine` Taxonomy & Lookup Caching (`CommitteesLookupEngine`):**
+   - Never re-query bounded, slow-changing taxonomy/lookup tables (`Committees: Roles`, `Committees: Types`, `Committees: Artifact Types`, `Committees: Video Providers`) in Angular components, dialogs, or server services.
+   - Always read from `CommitteesLookupEngine.Instance` (`@mj-biz-apps/committees-core/lookup` in browser packages, `@mj-biz-apps/committees-core` on server) using its O(1) lookup helpers (`RoleById`, `RoleByName`, `IsOfficerRole`, `IsVotingRole`, `CommitteeTypeById`, `CommitteeTypeByName`, `ArtifactTypeById`, `VideoProviderById`, `DefaultVideoProvider`, `ActiveVideoProviders`).
+   - Use `CacheLocal: true` ONLY on shared, non-RLS reference tables (`Roles`, `Types`, `Artifact Types`).
+
+2. **Multi-Provider, Impersonation & RLS `CacheLocal` Safety:**
+   - Every `BaseEngine` subclass **MUST** override `public override get ProviderToUse(): IMetadataProvider` to return the active provider passed to `Config()` (falling back to `Metadata.Provider`), preventing `BaseEngine`'s first-wins `_provider` latch from serving stale-user data during impersonation or multi-provider requests.
+   - Track `_loadedForUserId` and force a reload whenever the effective user changes; expose `InvalidateCache()` for mutations and persona switches.
+   - Set **`CacheLocal: false`** on any RLS-scoped, user-scoped, or role-restricted entity (such as `Committees: Video Providers`) so IndexedDB never leaks rows across personas.
+   - Gate optional/restricted entities on `EntityInfo.GetUserPermisions(user)?.CanRead` before adding them to `BaseEngine.Load()` configs so restricted roles never fail engine startup.
+   - Session caches (like `CommitteePermissionHelper`) MUST reset on user change and deduplicate concurrent in-flight promises.
+
+3. **Batch Independent Queries with `rv.RunViews([...])`:**
+   - **NEVER** wrap multiple independent `rv.RunView(...)` calls in `Promise.all([...])` or await independent `rv.RunView(...)` calls sequentially — collapse them into a single **`rv.RunViews([...])`** GraphQL/DB batch call.
+   - Route `RunView` through the active provider (`RunView.FromMetadataProvider(this.ProviderToUse)` inside entity subclasses/engines instead of casting `as unknown as IRunViewProvider` or calling bare `new RunView()`).
+   - Use `ResultType: 'simple'` with explicit `Fields: [...]` whenever mutation/save is not needed; reserve `ResultType: 'entity_object'` for write paths.
+   - **NEVER** issue `RunView` calls inside loops — batch upfront and join in memory.
+
+4. **`ConversationEngine`-Style Bounded Container Caching (No Unbounded/Filtered List Caches):**
+   - For hot, bounded parent containers (such as a single active form/committee/meeting structure loaded across tabs), cache by container ID with an explicit entry cap (LRU), in-flight promise deduplication, user-switch clearing, and automatic invalidation on `BaseEntity` save/delete events.
+   - **NEVER** cache unbounded transactional tables (`Meetings`, `Votes`, `Comments`, `Attendances`, `Ballots`, `Memberships`) globally in a `BaseEngine`, and **NEVER** cache arbitrary filtered list queries.
+
+5. **RLS-Safe Two-Step Entity Reads (Zero Raw Cross-View SQL Subqueries):**
+   - **NEVER** bypass entity row-level security with raw SQL subqueries inside `ExtraFilter` (e.g. `ID IN (SELECT ... FROM [__mj_BizAppsCommittees].[vwMeetings] ...)` or `[__mj_BizAppsTasks].[vwTaskAssignments]`).
+   - Instead, resolve accessible parent IDs via a first-class `RunView` (with fast-path empty return when 0 rows), chunk `ID IN (...)` filters (e.g. 400 IDs per batch via `rv.RunViews`), UUID-validate any interpolated ID, and explicitly check `result.Success`.
 
 ### Use View Fields Instead of Lookups
 - Most MJ views include denormalized fields from related entities
 - Use the denormalized field directly instead of a separate lookup query
+
+---
+
+## MJ Docs (`MJ: Artifacts`) vs. `MJ: Comments` vs. Quick Notes
+
+Use this three-category rubric when modeling textual content in `bizapps-committees` so governance records stay clean, auditable, and free of over-engineering:
+
+| Category | Backing Store | When to Use | Committees Examples |
+|---|---|---|---|
+| **Category A — Rich / Versioned Governance Documents** | **MJ Docs** (`MJ: Artifacts` + `MJ: Artifact Versions`) linked via nullable `MJArtifactID` (and optional `ApprovedArtifactVersionID` for immutable governance snapshots), rendered with `<mj-artifact-viewer-panel>` from `@memberjunction/ng-artifacts` | Long-form, multi-revision, formatted, or formally approved documents needing version history, immutable approval pinning, AI extraction/refinement, or rich inline preview | `Committees: Minutes` (`MJArtifactID` + `ApprovedArtifactVersionID`; legacy `Minute.Content` preserved via dual-read + opt-in bridge), native `Committees: Artifacts` (`MJArtifactID` alongside external URLs) |
+| **Category B — Threaded Review Discussions** | **`MJ: Comments`** / `Committees: Comments` (threaded `ParentCommentID` hierarchy) | Conversational back-and-forth, review feedback, questions, and discussion threads attached to a committee, meeting, motion, task, or artifact | Meeting prep discussions, review commentary on draft minutes, task/artifact comment threads |
+| **Category C — Short Relational Quick Notes** | **Relational `Notes` / text columns** directly on the domain table (NEVER migrate to `MJ: Artifacts`) | Short, atomic, row-scoped annotations, rationales, or clerical remarks tied 1:1 to a transactional record | `Committees: Motions.Notes`, `Committees: Votes.Notes`, `Committees: Attendances.Notes` |
+
+### Key Invariants for Category A Dual-Read & Pinning
+- **Strictly additive (`PUBLISH_NO_BREAK_POLICY.md`)**: Never drop or rename `Minute.Content`, `Minute.ArtifactID`, or external URL `Artifact` fields.
+- **Pinning consistency (`MinuteEntityCustom`)**: `ApprovedArtifactVersionID` cannot be set when `MJArtifactID` is `NULL`, and must reference a version belonging to the linked `MJArtifactID`.
+- **Single-batch dual-read (`MinuteArtifactBridgeService`)**: Load `MJ: Artifacts` and `MJ: Artifact Versions` in one chunked `rv.RunViews([...])` call (`ResultType: 'simple'`). When `ApprovedArtifactVersionID` is set, render that immutable version read-only; when `NULL`, float on the latest draft version; when `MJArtifactID` is `NULL`, render legacy `Minute.Content` with an opt-in bridge helper that leaves `Minute.Content` intact.
+
+---
+
+## Showcase Seeding, Live Integration Tests & README Screenshots
+
+- **More Cheese (ICF) Showcase Seed**: `pnpm run seed:showcase` (`scripts/seed-more-cheese-committees.mjs`) — idempotently populates the International Cheese Federation governance world (8 committees, nested subcommittee, 11 terms, 10 meetings + `MeetingGovernance`, 8 motions + 3 live `mj-bizapps-voting` elections, 7 dual-band `MJ Docs`, 20 ICF personas including 3 multi-persona RLS accounts).
+- **Live Full-Stack Integration Suite**: `pnpm run test:integration:live` (`test-harnesses/integration-live.mjs`) — executes live DB + live GraphQL wire RLS + live-LLM Chief of Staff skill verification against an isolated `MJAPI` instance.
+- **Automated README Screenshot Refresh**: `pnpm run screenshots:refresh` (`scripts/capture-readme-screenshots.mjs`) — drives `playwright-cli` at `1440×900` (`@2x` HiDPI), asserts `0` console errors, optimizes PNGs under `500 KB`, and refreshes `docs/images/readme/01..08.png`.
+- **Reusable Skill & Playbook**:
+  - Skill: [`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md) (also mirrored in [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md))
+  - Playbook: [`docs/README_SCREENSHOTS_PLAYBOOK.md`](docs/README_SCREENSHOTS_PLAYBOOK.md)
 
 ---
 

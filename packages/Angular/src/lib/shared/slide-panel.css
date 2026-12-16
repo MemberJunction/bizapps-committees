@@ -16,7 +16,7 @@
 .dialog-backdrop {
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, var(--mj-bg-overlay, #000) 45%, transparent);
+    background: color-mix(in srgb, var(--mj-bg-overlay) 45%, transparent);
     animation: backdropIn 0.2s ease;
 }
 
@@ -24,11 +24,12 @@
     position: relative;
     background: var(--mj-bg-surface);
     width: 520px;
+    max-width: 100vw;
     height: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    box-shadow: -8px 0 40px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--mj-shadow-xl);
     animation: panelSlideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -176,7 +177,7 @@ select.form-input {
 .toggle { position: relative; display: inline-block; width: 44px; height: 24px; cursor: pointer; }
 .toggle input { opacity: 0; width: 0; height: 0; }
 .toggle-slider { position: absolute; inset: 0; background: var(--mj-bg-surface-active); border-radius: 24px; transition: background 0.2s ease; }
-.toggle-slider::before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: var(--mj-bg-surface); border-radius: 50%; transition: transform 0.2s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.toggle-slider::before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: var(--mj-bg-surface); border-radius: 50%; transition: transform 0.2s ease; box-shadow: var(--mj-shadow-sm); }
 .toggle input:checked + .toggle-slider { background: var(--mj-brand-primary); }
 .toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
 
@@ -285,8 +286,11 @@ select.form-input {
 
 /* ─── Responsive ─── */
 @media (max-width: 640px) {
-    .dialog-panel { width: 100%; }
+    .dialog-panel { width: 100%; max-width: 100vw; }
+    .dialog-header { padding: var(--mj-space-4); gap: var(--mj-space-2); }
+    .dialog-title { min-width: 0; overflow-wrap: anywhere; }
+    .dialog-body { padding: var(--mj-space-4); }
     .form-row { flex-direction: column; gap: 0; }
-    .dialog-actions { flex-wrap: wrap; gap: var(--mj-space-2); }
+    .dialog-actions { padding: var(--mj-space-3) var(--mj-space-4); flex-wrap: wrap; gap: var(--mj-space-2); }
     .actions-spacer { display: none; }
 }

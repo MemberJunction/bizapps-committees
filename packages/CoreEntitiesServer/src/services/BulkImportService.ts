@@ -1,10 +1,12 @@
 import { Metadata, RunView, UserInfo, LogError, LogStatus } from '@memberjunction/core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
-import { UUIDsEqual } from '@memberjunction/global';
+import { EscapeSQLString, UUIDsEqual } from '@memberjunction/global';
 import { AgentRunner } from '@memberjunction/ai-agents';
 import { AIEngine } from '@memberjunction/aiengine';
 import { MJAIAgentEntityExtended } from '@memberjunction/ai-core-plus';
 import {
+    CommitteeEntityCustom,
+    TermEntityCustom,
     mjBizAppsCommitteesCommitteeEntity,
     mjBizAppsCommitteesTermEntity,
     mjBizAppsCommitteesMembershipEntity,
@@ -319,6 +321,8 @@ export class BulkImportService {
                 entity.Description = row.Description ?? null;
                 entity.TypeID = typeID;
                 entity.Status = 'Active';
+                entity.SpaceTypeID = CommitteeEntityCustom.SPACE_TYPE_ID;
+                entity.OwnerID = contextUser.ID;
 
                 const saved = await entity.Save();
                 if (!saved) {
@@ -358,11 +362,16 @@ export class BulkImportService {
                 const endDate = row.EndDate ? this.parseDate(row.EndDate) : null;
 
                 const entity = await md.GetEntityObject<mjBizAppsCommitteesTermEntity>('Committees: Terms', contextUser);
-                entity.CommitteeID = committeeID;
+                entity.ParentID = committeeID;
                 entity.Name = row.Year ? String(row.Year) : `${startDate.getFullYear()}`;
-                entity.StartDate = startDate;
-                entity.EndDate = endDate;
-                entity.Status = this.deriveTermStatus(startDate, endDate);
+                entity.StartedAt = startDate;
+                entity.PlannedCloseAt = endDate;
+                const derivedStatus = this.deriveTermStatus(startDate, endDate);
+                entity.Status = derivedStatus;
+                entity.SpaceTypeID = TermEntityCustom.SPACE_TYPE_ID;
+                entity.OwnerID = contextUser.ID;
+                entity.InheritsMembership = true;
+                entity.ClosedAt = derivedStatus === 'Completed' ? endDate : null;
 
                 const saved = await entity.Save();
                 if (!saved) {
@@ -497,7 +506,7 @@ export class BulkImportService {
     private async loadExistingPersonIDs(emails: string[], contextUser: UserInfo): Promise<Map<string, string>> {
         if (emails.length === 0) return new Map();
         const list = [...new Set(emails.map(e => e.toLowerCase()))]
-            .map(e => `'${e.replace(/'/g, "''")}'`).join(',');
+            .map(e => `'${EscapeSQLString(e)}'`).join(',');
         const rv = new RunView();
         const result = await rv.RunView({
             EntityName: 'MJ_BizApps_Common: People',

@@ -42,7 +42,12 @@
             <button type="button" class="ord-btn" [disabled]="last || IsSaving" (click)="Move(row, 1)" aria-label="Move down"><i class="fa-solid fa-chevron-down"></i></button>
           </div>
           <span class="ticon" [class.vote]="row.ItemType === 'Vote'"><i [class]="TypeIcon(row.ItemType)"></i></span>
-          <div class="a-txt" (click)="ToggleEdit(row)">
+          <div class="a-txt"
+               role="button"
+               tabindex="0"
+               (click)="ToggleEdit(row)"
+               (keydown.enter)="ToggleEdit(row)"
+               (keydown.space)="$event.preventDefault(); ToggleEdit(row)">
             <b>{{ row.Name }}</b>
             <small>
               {{ row.ItemType }}
@@ -73,8 +78,8 @@
             </label>
             <label class="fld">
               <span>Type</span>
-              <select [(ngModel)]="row.ItemType">
-                @for (t of ItemTypes; track t) { <option [value]="t">{{ t }}</option> }
+              <select [(ngModel)]="row.TypeID">
+                @for (t of ItemTypes; track t.ID) { <option [value]="t.ID">{{ t.Name }}</option> }
               </select>
             </label>
             <label class="fld">
@@ -111,8 +116,8 @@
     <div class="add">
       <i class="fa-solid fa-plus"></i>
       <input type="text" [(ngModel)]="NewName" (keyup.enter)="OnAdd()" placeholder="Add an agenda item — type a title and press Enter…" />
-      <select [(ngModel)]="NewType" aria-label="New item type">
-        @for (t of ItemTypes; track t) { <option [value]="t">{{ t }}</option> }
+      <select [(ngModel)]="NewTypeId" aria-label="New item type">
+        @for (t of ItemTypes; track t.ID) { <option [value]="t.ID">{{ t.Name }}</option> }
       </select>
       <button type="button" class="btn sm primary" [disabled]="IsSaving || !NewName.trim()" (click)="OnAdd()">Add</button>
     </div>

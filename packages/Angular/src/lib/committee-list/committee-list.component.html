@@ -45,9 +45,13 @@
             <div class="committee-grid">
                 @for (committee of FilteredCommittees; track committee['ID']) {
                     <div class="committee-card"
+                         role="button"
+                         tabindex="0"
                          [class.inactive]="committee['Status'] === 'Inactive'"
                          [class.clickable]="IsMemberOf($any(committee['ID']))"
-                         (click)="OnEditCommittee($any(committee['ID']))">
+                         (click)="OnEditCommittee($any(committee['ID']))"
+                         (keydown.enter)="OnEditCommittee($any(committee['ID']))"
+                         (keydown.space)="$event.preventDefault(); OnEditCommittee($any(committee['ID']))">
                         <div class="card-header">
                             <h3 class="committee-name">{{ committee['Name'] }}</h3>
                             @if (committee['Type']) {

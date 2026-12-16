@@ -47,7 +47,12 @@
             } @else {
                 <div class="meeting-grid">
                     @for (meeting of UpcomingMeetings; track meeting['ID']) {
-                        <div class="meeting-card" (click)="OnOpenMeeting($any(meeting['ID']), false)">
+                        <div class="meeting-card"
+                            role="button"
+                            tabindex="0"
+                            (click)="OnOpenMeeting($any(meeting['ID']), false)"
+                            (keydown.enter)="OnOpenMeeting($any(meeting['ID']), false)"
+                            (keydown.space)="$event.preventDefault(); OnOpenMeeting($any(meeting['ID']), false)">
                             <div class="meeting-date-block">
                                 <span class="month">{{ $any(meeting['StartDateTime']) | date:'MMM' }}</span>
                                 <span class="day">{{ $any(meeting['StartDateTime']) | date:'d' }}</span>
@@ -71,7 +76,10 @@
                             </div>
                             @if (meeting['VideoJoinURL']) {
                                 <div class="meeting-actions">
-                                    <button class="btn btn-join" (click)="OnJoinMeeting($event, $any(meeting['VideoJoinURL']))">
+                                    <button class="btn btn-join"
+                                        (click)="OnJoinMeeting($event, $any(meeting['VideoJoinURL']))"
+                                        (keydown.enter)="$event.stopPropagation()"
+                                        (keydown.space)="$event.stopPropagation()">
                                         <i class="fa-solid fa-video"></i> Join
                                     </button>
                                 </div>
@@ -92,7 +100,12 @@
             } @else {
                 <div class="meeting-grid">
                     @for (meeting of PastMeetings; track meeting['ID']) {
-                        <div class="meeting-card past" (click)="OnOpenMeeting($any(meeting['ID']), true)">
+                        <div class="meeting-card past"
+                            role="button"
+                            tabindex="0"
+                            (click)="OnOpenMeeting($any(meeting['ID']), true)"
+                            (keydown.enter)="OnOpenMeeting($any(meeting['ID']), true)"
+                            (keydown.space)="$event.preventDefault(); OnOpenMeeting($any(meeting['ID']), true)">
                             <div class="meeting-date-block">
                                 <span class="month">{{ $any(meeting['StartDateTime']) | date:'MMM' }}</span>
                                 <span class="day">{{ $any(meeting['StartDateTime']) | date:'d' }}</span>

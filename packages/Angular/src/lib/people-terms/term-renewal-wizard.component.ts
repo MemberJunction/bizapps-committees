@@ -230,16 +230,16 @@ export class TermRenewalWizardComponent {
         const name = this.escapeSqlString(this.TermName.trim());
         const existing = await rv.RunView<mjBizAppsCommitteesTermEntity>({
             EntityName: 'Committees: Terms',
-            ExtraFilter: `CommitteeID = '${this._committeeID}' AND Name = '${name}'`,
+            ExtraFilter: `ParentID = '${this._committeeID}' AND Name = '${name}'`,
             ResultType: 'entity_object',
         });
         const term = existing.Success && existing.Results && existing.Results.length > 0
             ? existing.Results[0]
             : await md.GetEntityObject<mjBizAppsCommitteesTermEntity>('Committees: Terms');
-        term.CommitteeID = this._committeeID!;
+        term.ParentID = this._committeeID!;
         term.Name = this.TermName.trim();
-        term.StartDate = new Date(this.StartDateStr + 'T00:00:00Z');
-        term.EndDate = new Date(this.EndDateStr + 'T00:00:00Z');
+        term.StartedAt = new Date(this.StartDateStr + 'T00:00:00Z');
+        term.PlannedCloseAt = new Date(this.EndDateStr + 'T00:00:00Z');
         term.Status = this.DerivedStatus;
         if (!await term.Save()) throw new Error(term.LatestResult?.CompleteMessage ?? 'term save failed');
         return term.ID;

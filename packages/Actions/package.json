@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-actions",
   "type": "module",
-  "version": "1.6.0",
+  "version": "7.0.0",
   "description": "Action subclasses for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -14,25 +14,42 @@
   "scripts": {
     "start": "ts-node-dev src/index.ts",
     "build": "tsc && tsc-alias -f",
-    "test": "echo \"No tests configured yet\""
+    "test": "vitest run"
   },
   "author": "MemberJunction.com",
   "license": "BUSL-1.1",
   "devDependencies": {
+    "@memberjunction/actions": "6.3.0-edge.4",
+    "@memberjunction/actions-base": "6.3.0-edge.4",
+    "@memberjunction/ai": "6.3.0-edge.4",
+    "@memberjunction/aiengine": "6.3.0-edge.4",
+    "@memberjunction/core": "6.3.0-edge.4",
+    "@memberjunction/core-entities": "6.3.0-edge.4",
+    "@memberjunction/core-entities-server": "6.3.0-edge.4",
+    "@memberjunction/global": "6.3.0-edge.4",
+    "@mj-biz-apps/tasks-actions": "7.0.0",
+    "@mj-biz-apps/tasks-entities": "7.0.0",
+    "@mj-biz-apps/voting-entities": "7.0.0",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "1.6.1"
   },
   "peerDependencies": {
-    "@memberjunction/actions-base": ">=6.1.5 <6.2.0",
-    "@memberjunction/actions": ">=6.1.5 <6.2.0",
-    "@memberjunction/global": ">=6.1.5 <6.2.0",
-    "@memberjunction/core": ">=6.1.5 <6.2.0",
-    "@memberjunction/core-entities": ">=6.1.5 <6.2.0",
-    "@memberjunction/core-entities-server": ">=6.1.5 <6.2.0",
-    "@memberjunction/ai": ">=6.1.5 <6.2.0",
-    "@memberjunction/aiengine": ">=6.1.5 <6.2.0"
+    "@memberjunction/actions-base": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/actions": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/core-entities": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/core-entities-server": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/ai": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/aiengine": ">=6.3.0-edge.4 <6.4.0",
+    "@mj-biz-apps/tasks-actions": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/tasks-entities": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0"
   },
   "dependencies": {
+    "@mj-biz-apps/committees-core": "7.0.0",
+    "@mj-biz-apps/committees-entities": "7.0.0",
     "zod": "^3.25.28"
   },
   "repository": {

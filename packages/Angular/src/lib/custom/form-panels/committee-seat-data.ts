@@ -3,6 +3,7 @@
  * so Person and Committee forms can show seats without a CommitteeID on Membership.
  */
 import { RunView, type IMetadataProvider } from '@memberjunction/core';
+import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 
 export interface SeatTerm {
     MembershipID: string;
@@ -48,12 +49,13 @@ interface MembershipRow {
 
 interface TermRow {
     ID: string;
-    CommitteeID: string;
+    ParentID: string;
     Name: string;
-    StartDate?: string | Date | null;
-    EndDate?: string | Date | null;
+    StartedAt?: string | Date | null;
+    PlannedCloseAt?: string | Date | null;
+    ClosedAt?: string | Date | null;
     Status?: string;
-    Committee?: string;
+    Parent?: string;
 }
 
 interface RoleRow {
@@ -108,14 +110,17 @@ async function LoadPersonPhotos(
 async function LoadRoles(provider: IMetadataProvider | undefined, ids: string[]): Promise<Map<string, RoleRow>> {
     const map = new Map<string, RoleRow>();
     if (ids.length === 0) return map;
-    const res = await ViewOf(provider).RunView<RoleRow>({
-        EntityName: 'Committees: Roles',
-        ExtraFilter: `ID IN (${InList(ids)})`,
-        Fields: ['ID', 'Name', 'IsOfficer', 'IsVotingRole'],
-        ResultType: 'simple',
-    });
-    for (const row of res.Results ?? []) {
-        map.set(row.ID, row);
+    await CommitteesLookupEngine.Instance.Config(false, undefined, provider);
+    for (const id of ids) {
+        const role = CommitteesLookupEngine.Instance.RoleById(id);
+        if (role) {
+            map.set(id, {
+                ID: role.ID,
+                Name: role.Name,
+                IsOfficer: role.IsOfficer,
+                IsVotingRole: role.IsVotingRole,
+            });
+        }
     }
     return map;
 }
@@ -136,8 +141,8 @@ function ToSeat(
         IsOfficer: role?.IsOfficer === true || RoleLooksOfficer(roleName),
         IsVoting: role?.IsVotingRole !== false,
         MembershipStatus: m.Status || 'Active',
-        Start: AsDate(m.StartDate) ?? AsDate(term?.StartDate),
-        End: AsDate(m.EndDate) ?? AsDate(term?.EndDate),
+        Start: AsDate(m.StartDate) ?? AsDate(term?.StartedAt),
+        End: AsDate(m.EndDate) ?? AsDate(term?.ClosedAt ?? term?.PlannedCloseAt),
         RenewalIntent: m.RenewalIntent ?? null,
     };
 }
@@ -170,7 +175,7 @@ export async function LoadCommitteesForPerson(
         ViewOf(provider).RunView<TermRow>({
             EntityName: 'Committees: Terms',
             ExtraFilter: `ID IN (${InList(termIDs)})`,
-            Fields: ['ID', 'CommitteeID', 'Name', 'StartDate', 'EndDate', 'Status', 'Committee'],
+            Fields: ['ID', 'ParentID', 'Name', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status', 'Parent'],
             ResultType: 'simple',
         }),
         LoadRoles(provider, roleIDs),
@@ -180,7 +185,7 @@ export async function LoadCommitteesForPerson(
     const byCommittee = new Map<string, PersonCommitteeCard>();
     for (const m of rows) {
         const term = terms.get(m.TermID);
-        const committeeID = term?.CommitteeID;
+        const committeeID = term?.ParentID;
         if (!committeeID) continue;
         const seat = ToSeat(m, term, roles.get(m.RoleID));
         const existing = byCommittee.get(committeeID);
@@ -189,7 +194,7 @@ export async function LoadCommitteesForPerson(
         } else {
             byCommittee.set(committeeID, {
                 CommitteeID: committeeID,
-                CommitteeName: term?.Committee || 'Committee',
+                CommitteeName: term?.Parent || 'Committee',
                 Terms: [seat],
             });
         }
@@ -211,8 +216,8 @@ export async function LoadMembersForCommittee(
 ): Promise<CommitteeMemberCard[]> {
     const termsRes = await ViewOf(provider).RunView<TermRow>({
         EntityName: 'Committees: Terms',
-        ExtraFilter: `CommitteeID = '${Quote(committeeID)}'`,
-        Fields: ['ID', 'CommitteeID', 'Name', 'StartDate', 'EndDate', 'Status', 'Committee'],
+        ExtraFilter: `ParentID = '${Quote(committeeID)}'`,
+        Fields: ['ID', 'ParentID', 'Name', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status', 'Parent'],
         ResultType: 'simple',
     });
     const terms = termsRes.Results ?? [];

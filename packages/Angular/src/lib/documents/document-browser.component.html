@@ -82,7 +82,12 @@
         } @else {
             <div class="document-grid">
                 @for (file of FilteredFiles; track file['ID']) {
-                    <div class="document-card" (click)="OnPreviewDocument($any(file['ID']))">
+                    <div class="document-card"
+                         role="button"
+                         tabindex="0"
+                         (click)="OnPreviewDocument($any(file['ID']))"
+                         (keydown.enter)="OnPreviewDocument($any(file['ID']))"
+                         (keydown.space)="$event.preventDefault(); OnPreviewDocument($any(file['ID']))">
                         <div class="doc-icon">
                             <i [class]="GetDocIcon($any(file['Category']))"></i>
                         </div>
@@ -118,7 +123,9 @@
                         <div class="doc-actions">
                             @if (file['ProviderKey']) {
                                 <button class="btn-icon" title="Open in new tab"
-                                    (click)="OnOpenDocument($any(file['ProviderKey']), $event)">
+                                    (click)="OnOpenDocument($any(file['ProviderKey']), $event)"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()">
                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                 </button>
                             }

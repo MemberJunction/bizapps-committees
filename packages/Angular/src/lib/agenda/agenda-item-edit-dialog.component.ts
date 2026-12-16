@@ -1,10 +1,10 @@
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { Metadata, RunView } from '@memberjunction/core';
-import { mjBizAppsCommitteesAgendaItemEntity } from '@mj-biz-apps/committees-entities';
+import { mjBizAppsTasksMeetingAgendaItemEntity } from '@mj-biz-apps/tasks-entities';
 
 export interface AgendaItemDialogResult {
     Saved: boolean;
-    AgendaItem: mjBizAppsCommitteesAgendaItemEntity | null;
+    AgendaItem: mjBizAppsTasksMeetingAgendaItemEntity | null;
 }
 
 @Component({
@@ -20,16 +20,16 @@ export class AgendaItemEditDialogComponent implements OnInit {
     @Input() NextSequence = 1;
     @Output() DialogClosed = new EventEmitter<AgendaItemDialogResult>();
 
-    AgendaItem: mjBizAppsCommitteesAgendaItemEntity | null = null;
+    AgendaItem: mjBizAppsTasksMeetingAgendaItemEntity | null = null;
     IsLoading = true;
     IsSaving = false;
     ErrorMessage = '';
     ShowDeleteConfirm = false;
 
     People: { ID: string; DisplayName: string }[] = [];
+    ItemTypes: { ID: string; Name: string }[] = [];
 
-    readonly ItemTypeOptions = ['Information', 'Discussion', 'Action', 'Vote', 'Report', 'Other'] as const;
-    readonly StatusOptions = ['Pending', 'Discussed', 'Completed', 'Tabled', 'Skipped'] as const;
+    readonly StatusOptions = ['Planned', 'InProgress', 'Done', 'Skipped', 'Deferred'] as const;
 
     private cdr = inject(ChangeDetectorRef);
 
@@ -46,6 +46,9 @@ export class AgendaItemEditDialogComponent implements OnInit {
             this.loadLookups(),
             this.loadOrCreateItem()
         ]);
+        if (this.IsNew && this.AgendaItem && !this.AgendaItem.TypeID && this.ItemTypes.length > 0) {
+            this.AgendaItem.TypeID = this.ItemTypes[0].ID;
+        }
         this.IsLoading = false;
         this.cdr.markForCheck();
     }
@@ -124,29 +127,39 @@ export class AgendaItemEditDialogComponent implements OnInit {
 
     private async loadOrCreateItem(): Promise<void> {
         const md = new Metadata();
+        this.AgendaItem = await md.GetEntityObject<mjBizAppsTasksMeetingAgendaItemEntity>('MJ_BizApps_Tasks: Meeting Agenda Items');
         if (this.IsNew) {
-            this.AgendaItem = await md.GetEntityObject<mjBizAppsCommitteesAgendaItemEntity>('Committees: Agenda Items');
+            this.AgendaItem.NewRecord();
             this.AgendaItem.MeetingID = this.MeetingID!;
             this.AgendaItem.Sequence = this.NextSequence;
-            this.AgendaItem.ItemType = 'Discussion';
-            this.AgendaItem.Status = 'Pending';
+            this.AgendaItem.Status = 'Planned';
         } else {
-            this.AgendaItem = await md.GetEntityObject<mjBizAppsCommitteesAgendaItemEntity>('Committees: Agenda Items');
             await this.AgendaItem.Load(this.AgendaItemID!);
         }
     }
 
     private async loadLookups(): Promise<void> {
         const rv = new RunView();
-        const result = await rv.RunView<{ ID: string; DisplayName: string }>({
-            EntityName: 'MJ_BizApps_Common: People',
-            Fields: ['ID', 'DisplayName'],
-            OrderBy: 'DisplayName ASC',
-            MaxRows: 500,
-            ResultType: 'simple'
-        });
-        if (result.Success) {
-            this.People = result.Results;
+        const [peopleResult, typesResult] = await rv.RunViews([
+            {
+                EntityName: 'MJ_BizApps_Common: People',
+                Fields: ['ID', 'DisplayName'],
+                OrderBy: 'DisplayName ASC',
+                MaxRows: 500,
+                ResultType: 'simple'
+            },
+            {
+                EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Item Types',
+                Fields: ['ID', 'Name'],
+                OrderBy: 'Name ASC',
+                ResultType: 'simple'
+            },
+        ]);
+        if (peopleResult.Success) {
+            this.People = peopleResult.Results as { ID: string; DisplayName: string }[];
+        }
+        if (typesResult.Success) {
+            this.ItemTypes = typesResult.Results as { ID: string; Name: string }[];
         }
     }
 }

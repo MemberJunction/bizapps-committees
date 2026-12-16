@@ -1,8 +1,18 @@
 /**
- * Shared helpers. Every write goes through BaseEntity on the check's provider —
- * the same path Explorer uses. No raw INSERT, no Demos/*.sql.
+ * Shared helpers. Every write goes through strongly typed BaseEntity subclasses on the check's
+ * provider.
  */
-import { BaseEntity, CompositeKey, RunView, UserInfo, type IMetadataProvider } from '@memberjunction/core';
+import { BaseAction } from '@memberjunction/actions';
+import { type ActionParam, type ActionResultSimple } from '@memberjunction/actions-base';
+import {
+    BaseEntity,
+    CompositeKey,
+    RunView,
+    UserInfo,
+    type IMetadataProvider,
+} from '@memberjunction/core';
+import type { MJActionEntity } from '@memberjunction/core-entities';
+import { MJGlobal } from '@memberjunction/global';
 import { Assert, type IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
 import { E_USER, E_USER_ROLE, WORLD_MARK } from './entity-names.js';
 
@@ -17,7 +27,7 @@ export function ProviderOf(ctx: IntegrationCheckContext): IMetadataProvider {
 }
 
 export function View(ctx: IntegrationCheckContext): RunView {
-    return RunView.FromMetadataProvider(ctx.Provider as IMetadataProvider);
+    return RunView.FromMetadataProvider(ctx.Provider);
 }
 
 export function UtcToday(): Date {
@@ -31,7 +41,7 @@ export function UtcDay(offsetDays: number): Date {
     return day;
 }
 
-/** Next occurrence of weekday (0=Sun … 4=Thu) at `hourUtc`, at least `minDays` from today. */
+/** Next occurrence of weekday (0=Sun … 6=Sat) at `hourUtc`, at least `minDays` from today. */
 export function UpcomingWeekday(weekday: number, hourUtc: number, minDays = 1): Date {
     const day = UtcToday();
     day.setUTCDate(day.getUTCDate() + minDays);
@@ -91,39 +101,45 @@ export function WorldDescription(key: string, rest: string): string {
     return `${WORLD_MARK}:${key} — ${rest}`;
 }
 
-export type MutableRecord = {
-    NewRecord: () => void;
-    Load?: (id: string) => Promise<boolean>;
-    InnerLoad: (key: CompositeKey) => Promise<boolean>;
-    Save: () => Promise<boolean>;
-    Set: (field: string, value: unknown) => void;
-    Get: (field: string) => unknown;
-    LatestResult?: { CompleteMessage?: string; Message?: string };
-};
+export async function GetTypedEntity<T extends BaseEntity>(
+    ctx: IntegrationCheckContext,
+    entityName: string,
+): Promise<T> {
+    return ProviderOf(ctx).GetEntityObject<T>(entityName, ctx.User);
+}
 
-/** Generated subclasses have Load(id). People/Orgs often fall back to BaseEntity — InnerLoad only. */
-export async function LoadExisting(row: MutableRecord, id: string): Promise<boolean> {
-    if (typeof row.Load === 'function') {
-        return row.Load(id);
-    }
+export async function LoadById<T extends BaseEntity>(row: T, id: string): Promise<boolean> {
     const key = new CompositeKey();
     key.KeyValuePairs.push({ FieldName: 'ID', Value: id });
     return row.InnerLoad(key);
 }
 
-export async function EntityOf(ctx: IntegrationCheckContext, entityName: string): Promise<MutableRecord> {
-    return (await ProviderOf(ctx).GetEntityObject(entityName, ctx.User)) as unknown as MutableRecord;
+interface UserRow {
+    ID: string;
+    Name: string;
+    FirstName: string;
+    LastName: string;
+    Email: string;
+    Type: string;
+    IsActive: boolean;
 }
 
-interface UserRow { ID: string; Name: string; FirstName: string; LastName: string; Email: string; Type: string; IsActive: boolean }
-interface UserRoleRow { RoleID: string; Role: string }
+interface UserRoleRow {
+    RoleID: string;
+    Role: string;
+}
 
 /**
- * A persona as MJAPI would see them: a UserInfo with their MJ roles, so a RunView run as them applies the row filters
- * their roles carry. The harness's own user (the owner) sees everything; the personas see what a member sees.
+ * A persona as MJAPI sees them: a UserInfo with their MJ roles, so a RunView run as them
+ * applies the row-level security filters their roles carry.
  */
 export async function PersonaUser(ctx: IntegrationCheckContext, email: string): Promise<UserInfo> {
-    const [row] = await FindRows<UserRow>(ctx, E_USER, `Email = '${Quote(email)}'`, ['ID', 'Name', 'FirstName', 'LastName', 'Email', 'Type', 'IsActive']);
+    const [row] = await FindRows<UserRow>(
+        ctx,
+        E_USER,
+        `Email = '${Quote(email)}'`,
+        ['ID', 'Name', 'FirstName', 'LastName', 'Email', 'Type', 'IsActive'],
+    );
     Assert(!!row, `MJ user ${email} exists (the committees-world bundle creates the persona users)`);
     const roles = await FindRows<UserRoleRow>(ctx, E_USER_ROLE, `UserID = '${row.ID}'`, ['RoleID', 'Role']);
     Assert(roles.length > 0, `${email} holds at least one MJ role`);
@@ -139,18 +155,58 @@ export async function PersonaUser(ctx: IntegrationCheckContext, email: string): 
     });
 }
 
-/** Rows read as a persona: the same view the owner's FindRows uses, run as the persona (their row filters apply). */
-export async function FindRowsAs<T extends object>(ctx: IntegrationCheckContext, user: UserInfo, entityName: string, extraFilter: string, fields: string[]): Promise<T[]> {
-    const result = await View(ctx).RunView<T>({ EntityName: entityName, ExtraFilter: extraFilter || undefined, Fields: fields, ResultType: 'simple' }, user);
+/** Rows read as a persona: the same view the owner's FindRows uses, run as the persona (RLS applies). */
+export async function FindRowsAs<T extends object>(
+    ctx: IntegrationCheckContext,
+    user: UserInfo,
+    entityName: string,
+    extraFilter: string,
+    fields: string[],
+): Promise<T[]> {
+    const result = await View(ctx).RunView<T>(
+        { EntityName: entityName, ExtraFilter: extraFilter || undefined, Fields: fields, ResultType: 'simple' },
+        user,
+    );
     Assert(result.Success, `RunView ${entityName} as ${user.Email} failed — ${result.ErrorMessage ?? 'unknown error'}`);
     return result.Results ?? [];
 }
 
-/** Deletes one row through BaseEntity as the harness's user; a missing row is not an error (teardown is idempotent). */
+/** Deletes one row through BaseEntity as the harness's user; a missing row is not an error. */
 export async function DeleteRow(ctx: IntegrationCheckContext, entityName: string, id: string): Promise<void> {
-    const entity = (await ProviderOf(ctx).GetEntityObject(entityName, ctx.User)) as BaseEntity;
+    const entity = await ProviderOf(ctx).GetEntityObject<BaseEntity>(entityName, ctx.User);
     const key = new CompositeKey();
     key.KeyValuePairs.push({ FieldName: 'ID', Value: id });
     if (!(await entity.InnerLoad(key))) return;
     Assert(await entity.Delete(), `delete ${entityName} ${id}: ${entity.LatestResult?.CompleteMessage ?? 'failed'}`);
+}
+
+/** Instantiates and executes a registered MJ Action subclass with typed RunActionParams. */
+export async function RunRegisteredAction(
+    ctx: IntegrationCheckContext,
+    driverClass: string,
+    params: ActionParam[],
+): Promise<ActionResultSimple> {
+    const action = MJGlobal.Instance.ClassFactory.CreateInstance<BaseAction>(BaseAction, driverClass);
+    Assert(!!action, `Action '${driverClass}' must be registered in ClassFactory`);
+    const actionEntity = await GetTypedEntity<MJActionEntity>(ctx, 'MJ: Actions');
+    const existingId = await FindId(
+        ctx,
+        'MJ: Actions',
+        `DriverClass = '${Quote(driverClass)}' OR Name = '${Quote(driverClass)}'`,
+    );
+    if (existingId) {
+        await LoadById(actionEntity, existingId);
+    } else {
+        actionEntity.NewRecord();
+        actionEntity.Name = driverClass;
+        actionEntity.DriverClass = driverClass;
+    }
+    return action!.Run({
+        Action: actionEntity,
+        Params: params,
+        ContextUser: ctx.User,
+        Provider: ProviderOf(ctx),
+        Filters: [],
+        SkipActionLog: true,
+    });
 }

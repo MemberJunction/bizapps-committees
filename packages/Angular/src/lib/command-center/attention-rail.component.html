@@ -1,12 +1,12 @@
-<section class="card" aria-labelledby="attn-title">
-    <div class="card-h">
+<mj-card class="rail-card" Level="elevated" Elevation="sm" Padding="none" Gap="none" aria-labelledby="attn-title">
+    <div mjCardHeader class="card-h">
         <i class="fa-regular fa-bell"></i>
         <h2 id="attn-title">Needs your attention</h2>
         @if (Items.length > 0) {
-            <span class="badge error">{{ Items.length }}</span>
+            <mj-badge Tone="error" Variant="subtle" Size="xs" Pill>{{ Items.length }}</mj-badge>
         }
     </div>
-    <div class="card-b rail-body">
+    <div mjCardBody class="card-b rail-body">
         @if (Items.length === 0) {
             <div class="empty rail-empty">
                 <b>All clear</b>
@@ -14,16 +14,20 @@
             </div>
         }
         @for (item of Items; track item.CommitteeID + item.Kind) {
-            <button type="button" class="attn" (click)="ItemSelected.emit(item)">
-                <span [class]="'aicon ' + IconTone(item.Kind)">
+            <mj-row
+                class="attn-row"
+                Density="md"
+                [Interactive]="true"
+                (AfterSelect)="ItemSelected.emit(item)">
+                <span mjRowLeading [class]="'aicon ' + IconTone(item.Kind)">
                     <i [class]="IconClass(item.Kind)"></i>
                 </span>
-                <div class="attn-text">
+                <div mjRowContent class="attn-text">
                     <b>{{ item.Name }}</b>
                     <small>{{ item.Detail }}</small>
                 </div>
-                <span class="go"><i class="fa-solid fa-chevron-right"></i></span>
-            </button>
+                <span mjRowTrailing class="go"><i class="fa-solid fa-chevron-right"></i></span>
+            </mj-row>
         }
     </div>
-</section>
+</mj-card>

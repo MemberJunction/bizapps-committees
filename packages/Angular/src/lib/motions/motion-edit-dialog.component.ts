@@ -1,24 +1,18 @@
-import { UUIDsEqual } from '@memberjunction/global';
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { Metadata, RunView } from '@memberjunction/core';
+import { MotionService } from '@mj-biz-apps/committees-core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
-import { mjBizAppsCommitteesMotionEntity, mjBizAppsCommitteesVoteEntity } from '@mj-biz-apps/committees-entities';
+import { mjBizAppsCommitteesMotionEntity } from '@mj-biz-apps/committees-entities';
 
 export interface MotionDialogResult {
     Saved: boolean;
     Motion: mjBizAppsCommitteesMotionEntity | null;
 }
 
-interface VoterRow {
-    MembershipID: string;
-    PersonName: string;
-    RoleName: string;
-    IsVotingRole: boolean;
-    VoteID: string | null;
-    VoteValue: 'Yes' | 'No' | 'Abstain' | 'Absent' | null;
-    Changed: boolean;
-}
-
+/**
+ * Staff Motion editor backed by `Committees: Motions`, `MJ_BizApps_Tasks: Meeting Agenda Items`,
+ * and `MotionService` (`LaunchMotionVote` / `SyncMotionResultsFromVoting` against Voting).
+ */
 @Component({
     standalone: false,
     selector: 'motion-edit-dialog',
@@ -35,28 +29,23 @@ export class MotionEditDialogComponent implements OnInit {
     Motion: mjBizAppsCommitteesMotionEntity | null = null;
     IsLoading = true;
     IsSaving = false;
+    IsSyncingVote = false;
     ErrorMessage = '';
 
     AgendaItems: { ID: string; Name: string }[] = [];
     Members: { ID: string; Person: string; Role: string; IsVotingRole: boolean }[] = [];
-    Voters: VoterRow[] = [];
 
     readonly ResultOptions = ['Pending', 'Passed', 'Failed', 'Tabled', 'Withdrawn'] as const;
-    readonly VoteOptions = ['Yes', 'No', 'Abstain', 'Absent'] as const;
 
-    private cdr = inject(ChangeDetectorRef);
+    private readonly cdr = inject(ChangeDetectorRef);
+    private readonly motionService = new MotionService();
 
     get IsNew(): boolean { return this.MotionID == null; }
     get DialogTitle(): string { return this.IsNew ? 'New Motion' : 'Edit Motion'; }
 
-    get YesCount(): number { return this.Voters.filter(v => v.VoteValue === 'Yes').length; }
-    get NoCount(): number { return this.Voters.filter(v => v.VoteValue === 'No').length; }
-    get AbstainCount(): number { return this.Voters.filter(v => v.VoteValue === 'Abstain').length; }
-    get AbsentCount(): number { return this.Voters.filter(v => v.VoteValue === 'Absent').length; }
-    get NotVotedCount(): number { return this.Voters.filter(v => v.VoteValue == null && v.IsVotingRole).length; }
-
     get TallyText(): string {
-        return `${this.YesCount} Yes · ${this.NoCount} No · ${this.AbstainCount} Abstain`;
+        if (!this.Motion) return '0 Yes · 0 No · 0 Abstain';
+        return `${this.Motion.YesCount ?? 0} Yes · ${this.Motion.NoCount ?? 0} No · ${this.Motion.AbstainCount ?? 0} Abstain`;
     }
 
     async ngOnInit(): Promise<void> {
@@ -64,22 +53,7 @@ export class MotionEditDialogComponent implements OnInit {
             this.loadLookups(),
             this.loadOrCreateMotion()
         ]);
-        if (!this.IsNew) {
-            await this.loadVotes();
-        } else {
-            this.initVoterRows();
-        }
         this.IsLoading = false;
-        this.cdr.markForCheck();
-    }
-
-    OnVote(voter: VoterRow, value: 'Yes' | 'No' | 'Abstain' | 'Absent'): void {
-        if (voter.VoteValue === value) {
-            voter.VoteValue = null;
-        } else {
-            voter.VoteValue = value;
-        }
-        voter.Changed = true;
         this.cdr.markForCheck();
     }
 
@@ -97,39 +71,77 @@ export class MotionEditDialogComponent implements OnInit {
         this.ErrorMessage = '';
         this.cdr.markForCheck();
 
-        // Update tally
-        this.Motion.YesCount = this.YesCount;
-        this.Motion.NoCount = this.NoCount;
-        this.Motion.AbstainCount = this.AbstainCount;
         this.Motion.ResultSummary = this.TallyText;
-
         const saved = await this.Motion.Save();
+        this.IsSaving = false;
+
         if (!saved) {
-            this.IsSaving = false;
-            this.ErrorMessage = 'Failed to save motion.';
+            this.ErrorMessage = this.Motion.LatestResult?.CompleteMessage ?? 'Failed to save motion.';
             this.cdr.markForCheck();
             return;
         }
 
-        // Save votes
-        await this.saveVotes();
-
-        this.IsSaving = false;
         this.DialogClosed.emit({ Saved: true, Motion: this.Motion });
+    }
+
+    async OnLaunchElection(): Promise<void> {
+        if (!this.Motion || this.IsSyncingVote) return;
+        this.IsSyncingVote = true;
+        this.ErrorMessage = '';
+        this.cdr.markForCheck();
+        try {
+            if (this.Motion.Dirty || !this.Motion.IsSaved) {
+                const ok = await this.Motion.Save();
+                if (!ok) throw new Error(this.Motion.LatestResult?.CompleteMessage ?? 'Failed to save motion before launch.');
+            }
+            const res = await this.motionService.LaunchMotionVote(
+                {
+                    MotionID: this.Motion.ID,
+                    CommitteeID: this.CommitteeID ?? this.Motion.CommitteeID ?? undefined,
+                    SecrecyMode: 'Open',
+                    Threshold: 'Majority',
+                },
+                undefined,
+                Metadata.Provider
+            );
+            if (!res.Success) {
+                throw new Error(res.ErrorMessage ?? 'Failed to launch Voting election.');
+            }
+            await this.Motion.Load(this.Motion.ID);
+        } catch (err) {
+            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to launch election.';
+        } finally {
+            this.IsSyncingVote = false;
+            this.cdr.markForCheck();
+        }
+    }
+
+    async OnSyncFromVoting(): Promise<void> {
+        if (!this.Motion || !this.Motion.VotingElectionID || this.IsSyncingVote) return;
+        this.IsSyncingVote = true;
+        this.ErrorMessage = '';
+        this.cdr.markForCheck();
+        try {
+            const res = await this.motionService.SyncMotionResultsFromVoting(
+                this.Motion.ID,
+                undefined,
+                Metadata.Provider,
+                { syncWhileRunning: true }
+            );
+            if (!res.Success) {
+                throw new Error(res.ErrorMessage ?? 'Failed to sync results from Voting.');
+            }
+            await this.Motion.Load(this.Motion.ID);
+        } catch (err) {
+            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to sync results.';
+        } finally {
+            this.IsSyncingVote = false;
+            this.cdr.markForCheck();
+        }
     }
 
     OnClose(): void {
         this.DialogClosed.emit({ Saved: false, Motion: null });
-    }
-
-    GetVoteClass(value: string | null): string {
-        switch (value) {
-            case 'Yes': return 'vote-yes';
-            case 'No': return 'vote-no';
-            case 'Abstain': return 'vote-abstain';
-            case 'Absent': return 'vote-absent';
-            default: return '';
-        }
     }
 
     private validate(): string | null {
@@ -139,28 +151,32 @@ export class MotionEditDialogComponent implements OnInit {
 
     private async loadOrCreateMotion(): Promise<void> {
         const md = new Metadata();
+        this.Motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
         if (this.IsNew) {
-            this.Motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
+            this.Motion.NewRecord();
+            this.Motion.CommitteeID = this.CommitteeID;
             this.Motion.MeetingID = this.MeetingID!;
             this.Motion.Sequence = 1;
             this.Motion.Result = 'Pending';
         } else {
-            this.Motion = await md.GetEntityObject<mjBizAppsCommitteesMotionEntity>('Committees: Motions');
             await this.Motion.Load(this.MotionID!);
         }
     }
 
     private async loadLookups(): Promise<void> {
-        // Roles come from the process-wide lookup engine — no per-open query.
         await CommitteesLookupEngine.Instance.Config();
         const votingRoleIDs = new Set(
             CommitteesLookupEngine.Instance.Roles.filter(r => r.IsVotingRole).map(r => r.ID));
 
         const rv = new RunView();
         const queries: Parameters<typeof rv.RunViews>[0] = [];
+        let agendaIdx = -1;
+        let termsIdx = -1;
+
         if (this.MeetingID) {
+            agendaIdx = queries.length;
             queries.push({
-                EntityName: 'Committees: Agenda Items',
+                EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items',
                 Fields: ['ID', 'Name'],
                 ExtraFilter: `MeetingID = '${this.MeetingID}'`,
                 OrderBy: 'Sequence ASC',
@@ -168,16 +184,18 @@ export class MotionEditDialogComponent implements OnInit {
             });
         }
         if (this.CommitteeID) {
+            termsIdx = queries.length;
             queries.push({
                 EntityName: 'Committees: Terms',
-                ExtraFilter: `CommitteeID = '${this.CommitteeID}'`,
+                ExtraFilter: `ParentID = '${this.CommitteeID}'`,
                 Fields: ['ID'],
                 ResultType: 'simple'
             });
         }
+
         const results = queries.length > 0 ? await rv.RunViews(queries) : [];
-        const agendaResult = this.MeetingID ? results[0] : undefined;
-        const termsResult = this.CommitteeID ? results[this.MeetingID ? 1 : 0] : undefined;
+        const agendaResult = agendaIdx >= 0 ? results[agendaIdx] : undefined;
+        const termsResult = termsIdx >= 0 ? results[termsIdx] : undefined;
 
         if (agendaResult?.Success) {
             this.AgendaItems = agendaResult.Results as { ID: string; Name: string }[];
@@ -185,7 +203,6 @@ export class MotionEditDialogComponent implements OnInit {
         await this.loadMembersForTerms(rv, termsResult, votingRoleIDs);
     }
 
-    /** Committee members resolve through terms — dependent on the terms read above. */
     private async loadMembersForTerms(
         rv: RunView,
         termsResult: { Success: boolean; Results: unknown[] } | undefined,
@@ -208,70 +225,6 @@ export class MotionEditDialogComponent implements OnInit {
                 Role: m.Role,
                 IsVotingRole: votingRoleIDs.has(m.RoleID)
             }));
-        }
-    }
-
-    private initVoterRows(): void {
-        this.Voters = this.Members.map(m => ({
-            MembershipID: m.ID,
-            PersonName: m.Person,
-            RoleName: m.Role,
-            IsVotingRole: m.IsVotingRole,
-            VoteID: null,
-            VoteValue: null,
-            Changed: false,
-        }));
-    }
-
-    private async loadVotes(): Promise<void> {
-        this.initVoterRows();
-
-        const rv = new RunView();
-        const result = await rv.RunView<{ ID: string; MembershipID: string; VoteValue: string }>({
-            EntityName: 'Committees: Votes',
-            ExtraFilter: `MotionID = '${this.MotionID}'`,
-            Fields: ['ID', 'MembershipID', 'VoteValue'],
-            ResultType: 'simple'
-        });
-
-        if (result.Success) {
-            for (const vote of result.Results) {
-                const voter = this.Voters.find(v => UUIDsEqual(v.MembershipID, vote.MembershipID));
-                if (voter) {
-                    voter.VoteID = vote.ID;
-                    voter.VoteValue = vote.VoteValue as VoterRow['VoteValue'];
-                }
-            }
-        }
-    }
-
-    private async saveVotes(): Promise<void> {
-        const md = new Metadata();
-        const changedVoters = this.Voters.filter(v => v.Changed);
-
-        for (const voter of changedVoters) {
-            if (voter.VoteID) {
-                // Update existing vote
-                if (voter.VoteValue) {
-                    const vote = await md.GetEntityObject<mjBizAppsCommitteesVoteEntity>('Committees: Votes');
-                    await vote.Load(voter.VoteID);
-                    vote.VoteValue = voter.VoteValue;
-                    await vote.Save();
-                } else {
-                    // Clear vote — delete it
-                    const vote = await md.GetEntityObject<mjBizAppsCommitteesVoteEntity>('Committees: Votes');
-                    await vote.Load(voter.VoteID);
-                    try { await vote.Delete(); } catch { /* ignore */ }
-                }
-            } else if (voter.VoteValue) {
-                // Create new vote
-                const vote = await md.GetEntityObject<mjBizAppsCommitteesVoteEntity>('Committees: Votes');
-                vote.NewRecord();
-                vote.MotionID = this.Motion!.ID;
-                vote.MembershipID = voter.MembershipID;
-                vote.VoteValue = voter.VoteValue;
-                await vote.Save();
-            }
         }
     }
 }

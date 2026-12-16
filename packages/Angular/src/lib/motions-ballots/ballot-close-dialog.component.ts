@@ -1,41 +1,23 @@
 import { Component, ChangeDetectionStrategy, ChangeDetectorRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
-import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
-import { VoteTally } from '@mj-biz-apps/committees-core';
+import { Metadata } from '@memberjunction/core';
+import { MotionService, type MotionVoteTally } from '@mj-biz-apps/committees-core';
+import {
+    VotingCancelElectionOperation,
+    VotingCloseElectionOperation,
+} from '@mj-biz-apps/voting-entities';
 import { BallotView, BallotVoterChip } from './motions-ballots.component';
 
-/** The CloseBallot mutation's payload (committees-server BallotCloseResolver). */
-interface CloseBallotPayload {
-    Success: boolean;
-    ErrorMessage?: string | null;
-    Result: 'Passed' | 'Failed' | 'Cancelled' | null;
-    Yes: number;
-    No: number;
-    Abstain: number;
-    Cast: number;
-    VotingMemberCount: number;
-    RequiredYes: number;
-    ResultNotes: string | null;
-}
-
-/** What the server revealed when it closed the ballot. */
+/** What Voting revealed when closing the election. */
 export interface RevealedTally {
-    Tally: VoteTally;
+    Tally: MotionVoteTally;
     RequiredYes: number;
     VotingMemberCount: number;
 }
-
-const CLOSE_BALLOT = `mutation CloseBallot($input: CloseBallotInput!) {
-    CloseBallot(input: $input) {
-        Success ErrorMessage Result Yes No Abstain Cast VotingMemberCount RequiredYes ResultNotes
-    }
-}`;
 
 /**
- * Ballot-close ceremony (Phase 4 feature 2, server-side since C0). Closing a ballot is the governance act: this
- * dialog shows participation and the threshold BEFORE the chair commits, then reveals the tally the server computed.
- * The browser never sees other members' choices while a ballot is open (the Votes row filter), so the tally, the
- * outcome and the Motion stamp come from the CloseBallot mutation, which reads the votes as the system user. Sealed
- * ballots reveal the tally only; individual choices stay sealed permanently. Also carries the cancel path.
+ * Ballot-close ceremony: closes or cancels a `MJ_BizApps_Voting: Elections` ballot
+ * via `VotingCloseElectionOperation` / `VotingCancelElectionOperation`, then syncs
+ * the tally and outcome back onto `Committees: Motions` via `MotionService`.
  */
 @Component({
     standalone: false,
@@ -46,7 +28,6 @@ const CLOSE_BALLOT = `mutation CloseBallot($input: CloseBallotInput!) {
 })
 export class BallotCloseDialogComponent implements OnInit {
     @Input() View!: BallotView;
-    /** Emits true when the ballot was closed or cancelled (parent reloads). */
     @Output() Exited = new EventEmitter<boolean>();
 
     Phase: 'confirm' | 'reveal' = 'confirm';
@@ -55,16 +36,14 @@ export class BallotCloseDialogComponent implements OnInit {
     IsSaving = false;
     ErrorMessage = '';
     FinalResult: 'Passed' | 'Failed' | 'Cancelled' = 'Failed';
-    /** Filled from the mutation's response; null until the ballot is closed. */
     Revealed: RevealedTally | null = null;
 
-    private cdr = inject(ChangeDetectorRef);
+    private readonly cdr = inject(ChangeDetectorRef);
+    private readonly motionService = new MotionService();
 
     ngOnInit(): void {
         this.Notes = '';
     }
-
-    // ── Evidence ────────────────────────────────────────────────
 
     get NonVoters(): BallotVoterChip[] {
         return this.View.Voters.filter(v => v.IsVoting && !v.HasVoted);
@@ -74,7 +53,6 @@ export class BallotCloseDialogComponent implements OnInit {
         return !this.View.Countdown.IsOverdue;
     }
 
-    /** Early + outstanding votes: the result the server computes could still change if the chair waited. */
     get IsRisky(): boolean {
         return this.IsEarly && this.View.Tally.Outstanding > 0;
     }
@@ -84,6 +62,7 @@ export class BallotCloseDialogComponent implements OnInit {
         if (!tally) return 0;
         return (tally.Yes / Math.max(tally.Cast, 1)) * 100;
     }
+
     get NoPct(): number {
         const tally = this.Revealed?.Tally;
         if (!tally) return 0;
@@ -109,40 +88,62 @@ export class BallotCloseDialogComponent implements OnInit {
         return this.IsSaving || (this.Mode === 'cancel' && this.Notes.trim().length === 0);
     }
 
-    // ── Writes ──────────────────────────────────────────────────
-
     async OnConfirm(): Promise<void> {
         if (this.ConfirmDisabled) return;
         this.IsSaving = true;
         this.ErrorMessage = '';
         this.cdr.detectChanges();
         try {
-            const payload = await this.closeOnServer(this.Mode === 'close' ? 'Close' : 'Cancel');
-            this.FinalResult = payload.Result ?? 'Failed';
-            this.Revealed = {
-                Tally: { Yes: payload.Yes, No: payload.No, Abstain: payload.Abstain, Cast: payload.Cast, Outstanding: Math.max(0, payload.VotingMemberCount - payload.Cast) },
-                RequiredYes: payload.RequiredYes,
-                VotingMemberCount: payload.VotingMemberCount,
-            };
-            this.Notes = payload.ResultNotes ?? this.Notes;
-            this.Phase = 'reveal';
+            if (this.Mode === 'cancel') {
+                const res = await new VotingCancelElectionOperation().Execute(
+                    { ElectionID: this.View.Ballot.ID, Reason: this.Notes.trim() },
+                    { provider: Metadata.Provider }
+                );
+                if (!res.Success || !res.Output?.Success) {
+                    throw new Error(res.Output?.Message ?? res.ErrorMessage ?? 'Failed to cancel election');
+                }
+                this.FinalResult = 'Cancelled';
+                this.Revealed = null;
+                this.Phase = 'reveal';
+            } else {
+                const closeRes = await new VotingCloseElectionOperation().Execute(
+                    { ElectionID: this.View.Ballot.ID },
+                    { provider: Metadata.Provider }
+                );
+                if (!closeRes.Success || !closeRes.Output?.Success) {
+                    throw new Error(closeRes.Output?.Message ?? closeRes.ErrorMessage ?? 'Failed to close election');
+                }
+
+                const syncRes = await this.motionService.SyncMotionResultsFromVoting(
+                    this.View.Ballot.MotionID,
+                    undefined,
+                    Metadata.Provider,
+                    { syncWhileRunning: true }
+                );
+                const yes = syncRes.YesCount ?? 0;
+                const no = syncRes.NoCount ?? 0;
+                const abstain = syncRes.AbstainCount ?? 0;
+                const cast = yes + no + abstain;
+                this.FinalResult = syncRes.Result === 'Passed' ? 'Passed' : 'Failed';
+                this.Revealed = {
+                    Tally: {
+                        Yes: yes,
+                        No: no,
+                        Abstain: abstain,
+                        Cast: cast,
+                        Outstanding: Math.max(0, this.View.VotingMemberCount - cast),
+                    },
+                    RequiredYes: this.View.Forecast.RequiredYes,
+                    VotingMemberCount: this.View.VotingMemberCount,
+                };
+                this.Phase = 'reveal';
+            }
         } catch (err) {
-            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to close ballot';
+            this.ErrorMessage = err instanceof Error ? err.message : 'Failed to update election';
         }
         this.IsSaving = false;
         this.cdr.detectChanges();
     }
-
-    private async closeOnServer(mode: 'Close' | 'Cancel'): Promise<CloseBallotPayload> {
-        const input = { BallotID: this.View.Ballot.ID, Mode: mode, Notes: this.Notes.trim() || null };
-        const result = await GraphQLDataProvider.Instance.ExecuteGQL(CLOSE_BALLOT, { input });
-        const payload = (result as { CloseBallot?: CloseBallotPayload } | null)?.CloseBallot;
-        if (!payload) throw new Error('The server returned no answer to CloseBallot');
-        if (!payload.Success) throw new Error(payload.ErrorMessage ?? 'Failed to close ballot');
-        return payload;
-    }
-
-    // ── Exit ────────────────────────────────────────────────────
 
     Done(): void { this.Exited.emit(true); }
     Cancel(): void { if (!this.IsSaving) this.Exited.emit(this.Phase === 'reveal'); }

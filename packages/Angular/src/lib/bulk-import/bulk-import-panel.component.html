@@ -1,6 +1,6 @@
-<div class="dialog-backdrop" (click)="OnClose()"></div>
+<div class="dialog-backdrop" role="presentation" (click)="OnClose()"></div>
 
-<div class="dialog-panel bulk-import-panel" (click)="$event.stopPropagation()">
+<div class="dialog-panel bulk-import-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
 
     <div class="dialog-header">
         <h2 class="dialog-title">

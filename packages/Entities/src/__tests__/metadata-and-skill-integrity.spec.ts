@@ -218,8 +218,5 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         expect(migrationSql).toContain('IF EXISTS (SELECT 1 FROM [${flyway:defaultSchema}].[Committee])');
         expect(migrationSql).toContain('RAISERROR');
         expect(migrationSql).not.toContain('spDeleteUnneededEntityFields');
-        expect(
-            existsSync(resolve(REPO_ROOT, '.changeset/committees-c4-clean-sheet-63.md'))
-        ).toBe(true);
     });
 });

@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-ng",
   "license": "BUSL-1.1",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "description": "Angular components for the Committees OpenApp",
   "main": "./dist/public-api.js",
   "typings": "./dist/public-api.d.ts",
@@ -54,8 +54,8 @@
   },
   "dependencies": {
     "marked": "^17.0.4",
-    "@mj-biz-apps/committees-core": "6.3.0-edge.1",
-    "@mj-biz-apps/committees-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/committees-core": "7.0.0",
+    "@mj-biz-apps/committees-entities": "7.0.0",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {

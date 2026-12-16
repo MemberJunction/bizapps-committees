@@ -1,5 +1,26 @@
 # @mj-biz-apps/committees-integration-tests
 
+## 7.0.0
+
+### Patch Changes
+
+- Updated dependencies [57ed3cf]
+- Updated dependencies [d91ca92]
+- Updated dependencies [3984dca]
+- Updated dependencies [7695c1f]
+- Updated dependencies [f457bb0]
+- Updated dependencies [d32ab81]
+- Updated dependencies [3b18726]
+- Updated dependencies [33bb016]
+- Updated dependencies [0b269d6]
+- Updated dependencies [6e51649]
+- Updated dependencies [cda0eaa]
+  - @mj-biz-apps/committees-core@7.0.0
+  - @mj-biz-apps/committees-entities@7.0.0
+  - @mj-biz-apps/committees-core-entities-server@7.0.0
+  - @mj-biz-apps/committees-actions@7.0.0
+  - @mj-biz-apps/committees-server@7.0.0
+
 ## 1.6.0
 
 ### Patch Changes

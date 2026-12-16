@@ -96,10 +96,10 @@ importers:
   packages/Actions:
     dependencies:
       '@mj-biz-apps/committees-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       zod:
         specifier: ^3.25.28
@@ -166,10 +166,10 @@ importers:
         specifier: 21.2.22
         version: 21.2.22(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(rxjs@7.8.2)
       '@mj-biz-apps/committees-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       '@mj-biz-apps/common-entities':
         specifier: '>=7.0.2 <8.0.0'
@@ -284,7 +284,7 @@ importers:
   packages/Core:
     dependencies:
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/core':
@@ -321,10 +321,10 @@ importers:
   packages/CoreEntitiesServer:
     dependencies:
       '@mj-biz-apps/committees-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -410,19 +410,19 @@ importers:
   packages/IntegrationTests:
     dependencies:
       '@mj-biz-apps/committees-actions':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Actions
       '@mj-biz-apps/committees-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/committees-core-entities-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       '@mj-biz-apps/committees-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Server
     devDependencies:
       '@memberjunction/actions':
@@ -489,16 +489,16 @@ importers:
   packages/Server:
     dependencies:
       '@mj-biz-apps/committees-actions':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Actions
       '@mj-biz-apps/committees-core':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Core
       '@mj-biz-apps/committees-core-entities-server':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/committees-entities':
-        specifier: 6.3.0-edge.1
+        specifier: 7.0.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -12533,7 +12533,7 @@ snapshots:
       - canvas
     optional: true
 
-  '@hyperframes/engine@0.8.134(@types/node@20.14.2)':
+  '@hyperframes/engine@0.8.134':
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
@@ -12543,7 +12543,6 @@ snapshots:
       puppeteer: 25.18.1
       puppeteer-core: 25.18.1
     transitivePeerDependencies:
-      - '@types/node'
       - bufferutil
       - canvas
       - proxy-agent
@@ -12580,7 +12579,7 @@ snapshots:
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
+      '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@20.14.2)
@@ -22265,7 +22264,7 @@ snapshots:
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@20.14.2)':
     dependencies:
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
+      '@hyperframes/engine': 0.8.134
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@20.14.2)

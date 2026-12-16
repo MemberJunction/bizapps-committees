@@ -18,6 +18,10 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { loadEnvFrom } from './load-env.mjs';
 
+// The checks build dates at UTC midnight. node-postgres reads a `date` column as local midnight, so west of UTC a row dated
+// today reads as later than "today" and same-day checks fail on PostgreSQL only. Servers run in UTC; so does the suite.
+process.env.TZ ??= 'UTC';
+
 if (!process.env.DB_DATABASE && !process.env.PG_DATABASE) {
     loadEnvFrom(import.meta.url);
 }
@@ -35,7 +39,8 @@ const DEFAULT_BUNDLES = [
 const args = process.argv.slice(2);
 const summaryDirIdx = args.indexOf('--summary-dir');
 const summaryDir = summaryDirIdx >= 0 ? args[summaryDirIdx + 1] : null;
-const only = args.filter((a, i) => !a.startsWith('-') && i !== summaryDirIdx + 1);
+// The value after --summary-dir is not a bundle name. Without the flag summaryDirIdx is -1, and the first argument must not be dropped.
+const only = args.filter((a, i) => !a.startsWith('-') && (summaryDirIdx < 0 || i !== summaryDirIdx + 1));
 const platform = (process.env.DB_PLATFORM ?? 'sqlserver').trim().toLowerCase();
 const isPostgres = platform === 'postgresql' || platform === 'postgres' || platform === 'pg';
 const coreSchema = process.env.MJ_CORE_SCHEMA || '__mj';

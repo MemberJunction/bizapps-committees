@@ -25,11 +25,13 @@ interface FakeRow {
     Provider: IMetadataProvider | null;
     SaveResult: boolean;
     Saves: number;
+    /** The transaction group the save is part of, or null. */
+    Group: object | null;
 }
 
 const row: FakeRow = {
     IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
-    Dirty: [], ParentDirty: [], User: null, Provider: null, SaveResult: true, Saves: 0,
+    Dirty: [], ParentDirty: [], User: null, Provider: null, SaveResult: true, Saves: 0, Group: null,
 };
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
@@ -49,6 +51,7 @@ vi.mock('@mj-biz-apps/committees-entities', () => ({
         public get ParentID(): string | null { return row.ParentID; }
         public get ContextCurrentUser(): UserInfo | null { return row.User; }
         public get ProviderToUse(): IMetadataProvider | null { return row.Provider; }
+        public get TransactionGroup(): object | null { return row.Group; }
         public get ISAParentEntity(): { GetFieldByName: (name: FieldName) => { Dirty: boolean } } {
             return { GetFieldByName: (name) => ({ Dirty: row.ParentDirty.includes(name) }) };
         }
@@ -107,7 +110,7 @@ const systemUser = new UserInfo(null, { ID: SYSTEM_USER_ID, UserRoles: [] });
 beforeEach(() => {
     Object.assign(row, {
         IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
-        Dirty: [], ParentDirty: [], User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0,
+        Dirty: [], ParentDirty: [], User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0, Group: null,
     });
     Object.assign(state, { mayActForOrganization: true, existingNames: [], parentOrganizationID: ORG_ID, parentFound: true, readFails: false });
     filters.length = 0;
@@ -157,6 +160,33 @@ describe('CommitteeEntityServer, a committee saved directly', () => {
         it('refuses a new committee for an organization the caller cannot act for', async () => {
             state.mayActForOrganization = false;
             expect(messages(await validate())).toEqual([CommitteeOperationRules.OrganizationForbiddenReason]);
+        });
+
+        it('refuses a second committee of one transaction group that takes the first one\'s name', async () => {
+            row.Group = {};
+            const first = new CommitteeEntityServer();
+            expect((await first.ValidateAsync()).Success).toBe(true);
+            expect((await first.ValidateAsync()).Success).toBe(true);
+
+            row.Name = '  finance ';
+            expect(messages(await new CommitteeEntityServer().ValidateAsync())).toEqual([CommitteeOperationRules.DuplicateNameReason(CommitteeOperationRules.NormalizeName(row.Name))]);
+
+            row.Name = 'Audit';
+            expect((await new CommitteeEntityServer().ValidateAsync()).Success).toBe(true);
+        });
+
+        it('lets the same name through in another transaction group, another organization, or no group', async () => {
+            row.Group = {};
+            expect((await validate()).Success).toBe(true);
+            row.OrganizationID = OTHER_ORG_ID;
+            expect((await validate()).Success).toBe(true);
+
+            row.OrganizationID = ORG_ID;
+            row.Group = {};
+            expect((await validate()).Success).toBe(true);
+            row.Group = null;
+            expect((await validate()).Success).toBe(true);
+            expect((await validate()).Success).toBe(true);
         });
 
         it('refuses a new committee with no organization, and one with no name', async () => {

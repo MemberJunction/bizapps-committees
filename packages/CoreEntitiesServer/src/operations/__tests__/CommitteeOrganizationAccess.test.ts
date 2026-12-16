@@ -8,6 +8,8 @@ const USER_ID = '0d000000-0000-4000-8000-00000000000d';
 const COMMITTEE_ID = '0e000000-0000-4000-8000-00000000000e';
 const DEVELOPER_ROLE_ID = '0f000000-0000-4000-8000-00000000000f';
 const UI_ROLE_ID = '1a000000-0000-4000-8000-00000000001a';
+const CHAIR_ROLE_ID = '4a000000-0000-4000-8000-00000000004a';
+const MEMBER_ROLE_ID = '4b000000-0000-4000-8000-00000000004b';
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
     UserCache: { Instance: { GetSystemUser: () => null } },
@@ -30,6 +32,8 @@ const db = {
     adminRoleIDs: new Set<string>(),
     /** Whether the user has installed the Committee Management application for themselves. */
     installedApp: false,
+    /** The roles of the person's Active memberships on the committee's terms. */
+    membershipRoleIDs: [] as string[],
 };
 const reads: RunViewParams[] = [];
 
@@ -44,6 +48,12 @@ function answer(p: RunViewParams): Array<{ ID: string }> {
             return [...db.adminRoleIDs].some((id) => filter.includes(`'${id}'`)) && filter.includes('CanAdmin = 1') ? [{ ID: 'app-role' }] : [];
         case 'MJ: User Applications':
             return db.installedApp ? [{ ID: 'install' }] : [];
+        case 'Committees: Memberships':
+            return filter.includes(`PersonID = '${PERSON_ID}'`) && filter.includes(`ParentID = '${COMMITTEE_ID}'`)
+                ? db.membershipRoleIDs.map((RoleID, i) => ({ ID: `membership-${i}`, RoleID }))
+                : [];
+        case 'Committees: Roles':
+            return filter === 'IsOfficer = 1' ? [{ ID: CHAIR_ROLE_ID }] : [];
         default:
             return [];
     }
@@ -55,6 +65,10 @@ function filterOf(p: RunViewParams): string {
 }
 
 const provider = {} as IMetadataProvider;
+/** A provider that knows the Terms entity, for the officer check's term subquery. */
+const providerWithEntities = {
+    EntityByName: (name: string) => (name === 'Committees: Terms' ? { SchemaName: '__mj_BizAppsCommittees', BaseView: 'vwTerms' } : undefined),
+} as Partial<IMetadataProvider> as IMetadataProvider;
 
 function user(...roles: Array<{ ID: string; Name: string }>): UserInfo {
     return new UserInfo(null, {
@@ -74,6 +88,7 @@ beforeEach(() => {
     db.memberOf.clear();
     db.adminRoleIDs.clear();
     db.installedApp = false;
+    db.membershipRoleIDs = [];
     personOfUser.clear();
     personOfUser.set(USER_ID, PERSON_ID);
     vi.restoreAllMocks();
@@ -132,6 +147,30 @@ describe('CommitteeOrganizationAccess', () => {
 
         it('refuses an ID that is not a UUID', async () => {
             expect(await new CommitteeOrganizationAccess().CanActForOrganization("x' OR 1=1 --", user(STAFF), provider)).toBe(false);
+        });
+    });
+
+    describe('IsCommitteeOfficer', () => {
+        it('is true for an Active membership in an officer role, whatever the case of the IDs', async () => {
+            db.membershipRoleIDs = [MEMBER_ROLE_ID, CHAIR_ROLE_ID.toUpperCase()];
+            expect(await new CommitteeOrganizationAccess().IsCommitteeOfficer(COMMITTEE_ID, user(UI), providerWithEntities)).toBe(true);
+        });
+
+        it('is false for a plain member, and for a user with no person', async () => {
+            db.membershipRoleIDs = [MEMBER_ROLE_ID];
+            expect(await new CommitteeOrganizationAccess().IsCommitteeOfficer(COMMITTEE_ID, user(UI), providerWithEntities)).toBe(false);
+            db.membershipRoleIDs = [CHAIR_ROLE_ID];
+            personOfUser.clear();
+            expect(await new CommitteeOrganizationAccess().IsCommitteeOfficer(COMMITTEE_ID, user(UI), providerWithEntities)).toBe(false);
+        });
+
+        it('compares IsOfficer only on the Roles entity itself, which both databases accept', async () => {
+            db.membershipRoleIDs = [CHAIR_ROLE_ID];
+            await new CommitteeOrganizationAccess().IsCommitteeOfficer(COMMITTEE_ID, user(UI), providerWithEntities);
+            const memberships = reads.find((r) => r.EntityName === 'Committees: Memberships');
+            const roles = reads.find((r) => r.EntityName === 'Committees: Roles');
+            expect(filterOf(memberships!)).not.toMatch(/IsOfficer/);
+            expect(filterOf(roles!)).toBe('IsOfficer = 1');
         });
     });
 

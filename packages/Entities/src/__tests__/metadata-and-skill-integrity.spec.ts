@@ -65,7 +65,25 @@ interface RLSFilterMetadataEntry {
     fields: {
         Name: string;
         FilterText: string;
+        /** JSON: `{ "FilterText": { "postgresql": "..." } }`. */
+        PlatformVariants?: string;
     };
+}
+
+interface RLSFilterPlatformVariants {
+    FilterText?: { postgresql?: string };
+}
+
+interface ManagerWritePermissionEntry {
+    fields: { EntityID: string; RoleID: string; CreateRLSFilterID?: string; UpdateRLSFilterID?: string };
+}
+
+/** What MemberJunction refuses in a row filter that a permission already uses. */
+const REFUSED_IN_A_FILTER_IN_USE = /\b(UNION|INTERSECT|EXCEPT)\b|--|\/\*|;/i;
+
+function postgresFilterText(filter: RLSFilterMetadataEntry): string | undefined {
+    if (!filter.fields.PlatformVariants) return undefined;
+    return (JSON.parse(filter.fields.PlatformVariants) as RLSFilterPlatformVariants).FilterText?.postgresql;
 }
 
 function readJson<T>(relativePath: string): T {
@@ -217,7 +235,7 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         );
         const names = filters.map((f) => f.fields.Name);
         expect(names).not.toContain('Committees: Visible Votes');
-        // The 8 Collaboration Data Reach filters, beside the 9 organization-scoped role filters checked below
+        // The 8 Collaboration Data Reach filters, beside the 12 organization-scoped role filters checked below
         expect(names.filter((n) => n.startsWith('Collaboration: Data Reach - '))).toHaveLength(8);
         expect(names.filter((n) => n.startsWith('Committees: Organization '))).toEqual([
             'Committees: Organization Committees',
@@ -225,12 +243,15 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
             'Committees: Organization Memberships',
             'Committees: Organization Terms',
             'Committees: Organization Motions',
-            'Committees: Organization New Motions',
+            'Committees: Organization Motion Writes',
             'Committees: Organization Documents',
+            'Committees: Organization Document Writes',
             'Committees: Organization Minutes',
+            'Committees: Organization Minute Writes',
+            'Committees: Organization Comment Writes',
             'Committees: Organization Committee Spaces',
         ]);
-        expect(names).toHaveLength(17);
+        expect(names).toHaveLength(20);
         expect(names).toContain('Collaboration: Data Reach - Committees: Committees');
         expect(names).toContain('Collaboration: Data Reach - Committees: Meeting Governance');
 
@@ -253,7 +274,59 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         // separators. A filter that used one would install on an empty database and then refuse every later change to it.
         const filters = readJson<RLSFilterMetadataEntry[]>('metadata/row-level-security-filters/.row-level-security-filters.json');
         for (const filter of filters) {
-            expect(filter.fields.FilterText, filter.fields.Name).not.toMatch(/\b(UNION|INTERSECT|EXCEPT)\b|--|\/\*|;/i);
+            expect(filter.fields.FilterText, filter.fields.Name).not.toMatch(REFUSED_IN_A_FILTER_IN_USE);
+            expect(postgresFilterText(filter) ?? '', filter.fields.Name).not.toMatch(REFUSED_IN_A_FILTER_IN_USE);
+        }
+    });
+
+    it('gives every organization-scoped row filter PostgreSQL text', () => {
+        // The SQL Server text uses brackets, TRY_CAST and GETUTCDATE(). Without a variant, PostgreSQL gets that text and every
+        // read and write of the two organization-scoped roles fails.
+        const filters = readJson<RLSFilterMetadataEntry[]>('metadata/row-level-security-filters/.row-level-security-filters.json');
+        const scoped = filters.filter((f) => f.fields.Name.startsWith('Committees: Organization '));
+        expect(scoped).toHaveLength(12);
+        for (const filter of scoped) {
+            const text = postgresFilterText(filter);
+            expect(text, filter.fields.Name).toBeTruthy();
+            expect(text, filter.fields.Name).not.toMatch(/\[__mj|\]\.\[|TRY_CAST|GETUTCDATE|UNIQUEIDENTIFIER|N'/);
+            expect(text, filter.fields.Name).toContain("'{{UserID}}'");
+        }
+    });
+
+    it('checks every reference of a row an Organization Manager creates or changes', () => {
+        // A read filter accepts a row when any one of its references is the organization's. Used for a write, that let a manager
+        // file a motion or a document under another organization's committee through one of their own meetings.
+        const perms = readJson<ManagerWritePermissionEntry[]>('metadata/entity-permissions/.entity-permissions.json');
+        const filters = readJson<RLSFilterMetadataEntry[]>('metadata/row-level-security-filters/.row-level-security-filters.json');
+        const expected: Record<string, { Filter: string; References: string[] }> = {
+            'Committees: Motions': {
+                Filter: 'Committees: Organization Motion Writes',
+                References: ['CommitteeID', 'MeetingID', 'AgendaItemID', 'MovedByMembershipID', 'SecondedByMembershipID'],
+            },
+            'Committees: Artifacts': {
+                Filter: 'Committees: Organization Document Writes',
+                References: ['CommitteeID', 'MeetingID', 'AgendaItemID'],
+            },
+            'Committees: Minutes': {
+                Filter: 'Committees: Organization Minute Writes',
+                References: ['MeetingID', 'ArtifactID', 'ApprovedByMeetingID'],
+            },
+            'Committees: Comments': {
+                Filter: 'Committees: Organization Comment Writes',
+                References: ['MeetingID', 'AgendaItemID', 'ArtifactID', 'ParentCommentID'],
+            },
+        };
+        for (const [entity, rule] of Object.entries(expected)) {
+            const lookup = `@lookup:MJ: Row Level Security Filters.Name=${rule.Filter}`;
+            const row = perms.find((p) => p.fields.EntityID.endsWith(`=${entity}`) && p.fields.RoleID.endsWith('=Committees Organization Manager'));
+            expect(row?.fields.CreateRLSFilterID, entity).toBe(lookup);
+            expect(row?.fields.UpdateRLSFilterID, entity).toBe(lookup);
+            const filter = filters.find((f) => f.fields.Name === rule.Filter);
+            for (const text of [filter?.fields.FilterText ?? '', filter ? postgresFilterText(filter) ?? '' : '']) {
+                for (const reference of rule.References) {
+                    expect(text, `${rule.Filter}: ${reference}`).toMatch(new RegExp(`\\("?${reference}"? IS NULL OR "?${reference}"? IN \\(`));
+                }
+            }
         }
     });
 

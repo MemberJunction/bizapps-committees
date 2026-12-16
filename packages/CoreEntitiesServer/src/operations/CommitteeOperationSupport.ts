@@ -49,14 +49,46 @@ export class CommitteeOperationSupport {
             throw new Error(`A committee lock needs a UUID, not '${id}'.`);
         }
         const resource = `committees:${kind}:${id.toLowerCase()}`;
-        const sql = provider.PlatformKey === 'postgresql'
-            ? `SET LOCAL lock_timeout = '${LOCK_TIMEOUT_MS}ms'; SELECT 0 AS "Result" FROM (SELECT pg_advisory_xact_lock(hashtextextended('${resource}', 0))) AS l;`
-            : `DECLARE @Result INT; EXEC @Result = sp_getapplock @Resource = N'${resource}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ${LOCK_TIMEOUT_MS}; SELECT @Result AS Result;`;
-        const rows = await provider.ExecuteSQL<{ Result: number }>(sql, undefined, { description: `Committees lock ${resource}` }, user);
-        const result = rows?.[0]?.Result;
+        const result = provider.PlatformKey === 'postgresql'
+            ? await CommitteeOperationSupport.postgresLock(provider, resource, user)
+            : await CommitteeOperationSupport.sqlServerLock(provider, resource, user);
         if (result == null || result < 0) {
             CommitteeOperationSupport.Refuse(result === -1 ? LOCK_BUSY_REASON : `The lock ${resource} could not be taken (${result ?? 'no result'}).`);
         }
+    }
+
+    /** `sp_getapplock`'s return code: 0 or 1 when the lock was taken, -1 when the wait ran out. */
+    private static async sqlServerLock(provider: DatabaseProviderBase, resource: string, user: UserInfo): Promise<number | undefined> {
+        const sql = `DECLARE @Result INT; EXEC @Result = sp_getapplock @Resource = N'${resource}', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = ${LOCK_TIMEOUT_MS}; SELECT @Result AS Result;`;
+        const rows = await provider.ExecuteSQL<{ Result: number }>(sql, undefined, { description: `Committees lock ${resource}` }, user);
+        return rows?.[0]?.Result;
+    }
+
+    /**
+     * A transaction-level advisory lock, as two statements: the wait limit for this transaction, then the lock.
+     * One call with both returns no row for the second, and the provider quotes the keyword of `SET LOCAL`.
+     * PostgreSQL reports a wait that ran out as an error (SQLSTATE 55P03), which is answered as -1, the same
+     * code SQL Server returns.
+     */
+    private static async postgresLock(provider: DatabaseProviderBase, resource: string, user: UserInfo): Promise<number | undefined> {
+        const options = { description: `Committees lock ${resource}` };
+        await provider.ExecuteSQL<{ Result: string }>(`SELECT set_config('lock_timeout', '${LOCK_TIMEOUT_MS}ms', true) AS "Result"`, undefined, options, user);
+        try {
+            const rows = await provider.ExecuteSQL<{ Result: number }>(
+                `SELECT 0 AS "Result" FROM (SELECT pg_advisory_xact_lock(hashtextextended('${resource}', 0))) AS l`, undefined, options, user);
+            return rows?.[0]?.Result;
+        } catch (error) {
+            if (CommitteeOperationSupport.IsPostgresLockTimeout(error)) return -1;
+            throw error;
+        }
+    }
+
+    /** True when `error` is PostgreSQL's lock-wait timeout: SQLSTATE 55P03, or its message when the code is not carried. */
+    public static IsPostgresLockTimeout(error: unknown): boolean {
+        if (error == null || typeof error !== 'object') return false;
+        const code = 'code' in error ? error.code : undefined;
+        const message = 'message' in error && typeof error.message === 'string' ? error.message : '';
+        return code === '55P03' || /lock timeout/i.test(message);
     }
 
     /**

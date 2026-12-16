@@ -200,6 +200,23 @@ describe('MembershipEntityServer, a membership saved directly', () => {
             expect((await validate()).Success).toBe(true);
         });
 
+        it('refuses making an ended membership Active again for a person who has left the organization', async () => {
+            row.IsSaved = true;
+            row.Fields.Status = field('Active', 'Ended');
+            state.maySeatPerson = false;
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.PersonOutsideOrganizationReason]);
+        });
+
+        it('refuses making an ended officer membership Active again without the officer rule, and lets a plain member\'s', async () => {
+            row.IsSaved = true;
+            row.Fields.RoleID = field(CHAIR_ROLE_ID);
+            row.Fields.Status = field('Active', 'Ended');
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.OfficerRoleReason]);
+
+            row.Fields.RoleID = field(MEMBER_ROLE_ID);
+            expect((await validate()).Success).toBe(true);
+        });
+
         it('does not re-check a saved membership whose person, term, role and status are unchanged', async () => {
             row.IsSaved = true;
             state.maySeatPerson = false;

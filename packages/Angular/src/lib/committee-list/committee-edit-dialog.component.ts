@@ -20,8 +20,9 @@ export interface CommitteeDialogResult {
  *   parent-committee choices to that organization, and refuses to edit a committee of another one.
  *   A new committee is then created through the `Committees.CreateCommittee` operation, so a user
  *   who holds no Create permission on committees can create one for an organization they may act
- *   for (see `docs/committee-operations.md`); its Status (Active) and charter URL are set afterwards
- *   by editing it;
+ *   for (see `docs/committee-operations.md`). The operation creates it Active with no charter URL and
+ *   gives its caller no seat in it: a later edit is an edit of the committee's space, which Collaboration
+ *   allows to a holder of 'Configure Spaces' with an owner seat. Staff make those edits;
  * - `AllowedTypeIDs` limits the committee types offered, `DefaultTypeID` preselects one;
  * - `Provider` is the data provider every load and save goes through (the default provider
  *   otherwise);
@@ -81,6 +82,11 @@ export class CommitteeEditDialogComponent implements OnInit {
         return this.FixedOrganizationID == null;
     }
 
+    /** True when the organization can still be chosen: it is set at creation and fixed afterwards. */
+    get CanChooseOrganization(): boolean {
+        return CommitteeEditOptions.CanChooseOrganization(this.IsNew);
+    }
+
     /** True when a new committee is created through `Committees.CreateCommittee`. */
     get CreatesThroughOperation(): boolean {
         return CommitteeEditOptions.CreatesThroughOperation(this.IsNew, this.FixedOrganizationID);
@@ -138,7 +144,7 @@ export class CommitteeEditDialogComponent implements OnInit {
     }
 
     OnOrganizationChanged(orgID: string | null): void {
-        if (this.Committee && this.ShowOrganizationPicker) {
+        if (this.Committee && this.ShowOrganizationPicker && this.CanChooseOrganization) {
             this.Committee.OrganizationID = orgID ?? null;
         }
     }

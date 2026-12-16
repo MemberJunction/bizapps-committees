@@ -19,7 +19,13 @@ On the server, pass the acting user: `Execute(input, { provider, user })`. A ref
 `committee-edit-dialog` (`@mj-biz-apps/committees-ng`) uses `CreateCommittee` when a host fixes the organization
 (`FixedOrganizationID`): a new committee is created through the operation on the dialog's `Provider`, so a user
 who holds no Create permission on `Committees: Committees` can create one for an organization they may act for.
-The dialog then hides Status and Charter Document URL on create; both are set by editing the committee.
+The dialog then hides Status and Charter Document URL on create: the operation creates the committee Active with no
+charter URL. It gives its caller no seat in the committee, and a later edit of the committee's details is an edit of its
+Collaboration space, which Collaboration allows to a holder of `Configure Spaces` with an owner seat. Staff make those
+edits; `CommitteePermissionHelper` answers `CanEditCommittee: false` for an organization's manager.
+
+The organization picker is offered on a new committee only. A committee's organization is its space's, set when the
+space is created and fixed afterwards, so the picker is read-only on a saved committee.
 
 ## `Committees.CreateCommittee`
 

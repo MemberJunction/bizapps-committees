@@ -70,13 +70,15 @@
                 }
             </div>
 
-            <!-- Organization & Parent Committee row (the organization picker is hidden when the host fixes it) -->
+            <!-- Organization & Parent Committee row (the organization picker is hidden when the host fixes it, and read-only once the committee is saved) -->
             <div class="form-row">
                 @if (ShowOrganizationPicker) {
                     <div class="form-group">
                         <label class="form-label">Organization</label>
                         <select class="form-input"
                             [ngModel]="Committee.OrganizationID"
+                            [disabled]="!CanChooseOrganization"
+                            [title]="CanChooseOrganization ? '' : 'A committee\'s organization is set when it is created and cannot be changed.'"
                             (ngModelChange)="OnOrganizationChanged($event)">
                             <option [ngValue]="null">None</option>
                             @for (org of Organizations; track org.ID) {
@@ -108,7 +110,7 @@
                     rows="2"></textarea>
             </div>
 
-            <!-- Charter URL & Public toggle row (a committee created through the operation gets its charter URL by editing it) -->
+            <!-- Charter URL & Public toggle row (a committee created through the operation has none; staff add it later) -->
             <div class="form-row">
                 @if (!CreatesThroughOperation) {
                     <div class="form-group" style="flex: 2">

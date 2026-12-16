@@ -45,15 +45,24 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 | `Committees: Organization Committee Spaces` | Read on Committees, Terms and `MJ_BizApps_Collaboration: Spaces`: the organization's committees and their terms, by `ID` |
 | `Committees: Organization Committees` | Committees (create, update, delete) |
 | `Committees: Organization Terms` | Terms (create, update, delete; `ParentID`) |
-| `Committees: Organization Committee Records` | Comments, Meeting Governances (`CommitteeID`) |
+| `Committees: Organization Committee Records` | Comments (read, delete) and Meeting Governances (`CommitteeID`) |
+| `Committees: Organization Comment Writes` | Comments (create, update): the organization's committee, and its meeting, agenda item, document and parent comment when set |
 | `Committees: Organization Memberships` | Memberships (through the term) |
-| `Committees: Organization Motions` | Motions (read, update, delete): of the organization's committee (`CommitteeID`) or of one of its meetings |
-| `Committees: Organization New Motions` | Motions (create): as above. A motion that names no committee and no meeting belongs to no organization, so it is refused |
-| `Committees: Organization Documents` | Artifacts (a committee, meeting or meeting agenda item of the organization) |
-| `Committees: Organization Minutes` | Minutes (a meeting, or a document, of the organization) |
+| `Committees: Organization Motions` | Motions (read, delete): of the organization's committee (`CommitteeID`) or of one of its meetings |
+| `Committees: Organization Motion Writes` | Motions (create, update): names a committee or a meeting, and its committee, meeting, agenda item, mover and seconder are each the organization's when set. A motion that names no committee and no meeting belongs to no organization, so it is refused |
+| `Committees: Organization Documents` | Artifacts (read, delete): a committee, meeting or meeting agenda item of the organization |
+| `Committees: Organization Document Writes` | Artifacts (create, update): names a committee, meeting or agenda item, and each one it names is the organization's |
+| `Committees: Organization Minutes` | Minutes (read, delete): a meeting, or a document, of the organization |
+| `Committees: Organization Minute Writes` | Minutes (create, update): names a meeting or a document, and its meeting, document and approving meeting are each the organization's when set |
 
-Create and update filters are checked against the new values, so a manager cannot create a row for another
-organization's committee or move a committee to another organization.
+A read filter accepts a row when any one of its references is the organization's, which is right for finding a row and
+wrong for writing one: a motion that pairs the organization's meeting with another organization's committee would pass.
+The `Writes` filters therefore require every reference that is set to be the organization's. Create and update filters
+are checked against the new values, and an update against the stored row too, so a manager cannot create a row for
+another organization's committee, file one there through a meeting of their own, or move one there.
+
+Every filter carries PostgreSQL text beside its SQL Server text (`PlatformVariants`). The two are generated from one
+definition, so they say the same thing in both dialects.
 
 **Why one read filter covers three entities.** Committees and terms are Space subtypes, and Collaboration saves a
 space type only when every role that reads its subtype also reads `MJ_BizApps_Collaboration: Spaces`, under the
@@ -87,6 +96,7 @@ an unfiltered grant on an entity exempts its holder from every row filter on tha
 Not covered: BizApps Common's People and Organizations are not filtered by these roles. A roster screen that picks
 people from Common needs the host to limit that picker.
 
-The integration bundle `organization-scope` (OS1–OS8) proves the reads and the refused writes against the database,
-that a manager creates a committee through `Committees.CreateCommittee` for its own organization only, and that
+The integration bundle `organization-scope` (OS1–OS9) proves the reads and the refused writes against the database,
+that a manager creates a committee through `Committees.CreateCommittee` for its own organization only, that no
+motion, document or comment pairs the organization's meeting or committee with another organization's (OS9), and that
 Collaboration accepts the committee and term space types.

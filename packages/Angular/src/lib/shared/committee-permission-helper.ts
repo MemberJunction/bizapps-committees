@@ -406,7 +406,8 @@ export class CommitteePermissionHelper {
      * Permission model (the same rules the server applies):
      * - Staff (`Committees Staff`, or a role the Committee Management app grants CanAdmin): full management.
      * - Organization manager (`Committees Organization Manager` and a member of the committee's organization):
-     *   the Can* management permissions on that committee; IsOfficer only from their own membership.
+     *   CanManageMembers and CanManageMeetings on that committee, not CanEditCommittee (the committee's own
+     *   details are its Collaboration space's, which staff edit); IsOfficer only from their own membership.
      * - Officer (Role.IsOfficer in active membership): IsOfficer flag only, used to gate
      *   in-meeting authority (chair live meeting, mark complete, generate minutes).
      *   Officers do NOT get Can* management permissions.
@@ -443,7 +444,9 @@ export class CommitteePermissionHelper {
             // committee structure (members, terms, meetings, docs).
             CanManageMembers: manages,
             CanManageMeetings: manages,
-            CanEditCommittee: manages,
+            // Editing a committee's own details is an edit of its Collaboration space, which needs 'Configure Spaces'
+            // and an owner seat. The organization's manager holds neither, so the server refuses it: staff only.
+            CanEditCommittee: false,
             CanView: true,
         };
     }

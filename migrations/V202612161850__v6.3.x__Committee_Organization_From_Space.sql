@@ -6,21 +6,30 @@
 -- Committee is an IS-A child of MJ_BizApps_Collaboration: Spaces, and a space names the organization it belongs to in
 -- Space.OrganizationID. Committee.OrganizationID said the same thing a second time, and the two columns cannot share
 -- a name in the IS-A view (CodeGen refuses the collision and skips the committee's parent fields). The child column
--- goes; Committees: Committees keeps an OrganizationID field, now inherited from the space, so every reader and
--- writer of Committee.OrganizationID is unchanged.
+-- goes; Committees: Committees keeps an OrganizationID field, now inherited from the space, so every reader of
+-- Committee.OrganizationID is unchanged.
+--
+-- Writers are not. The field is now the space's, and Collaboration fixes a space's organization when the space is
+-- created: a committee's organization is chosen when the committee is created and cannot be changed afterwards, and
+-- naming an organization on a new top-level committee needs membership of it or Collaboration's 'Administer Spaces
+-- of Every Organization' (Committees Staff holds it). A committee that should have an organization and has none must
+-- be given one BEFORE this migration runs; afterwards the value cannot be set through the application.
 --
 -- A committee row that named an organization its space did not copies that organization onto the space first.
+-- Where the space already names a different organization, the space's is kept and the committee's own value goes
+-- with the column. The file counts those committees before it changes anything and reports the number as a message.
 --
 -- Then the committee's organization is copied down its tree. Collaboration keeps a tree inside one organization
 -- and reads a space with no organization under a space with one as a boundary, so a term, working group or any
 -- other space under an organization's committee must carry that organization or its committee's members stop
--- reaching it. The walk follows Space.ParentID from each committee, fills only spaces that have no organization,
--- and stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
+-- reaching it. The walk follows Space.ParentID from each committee and fills only spaces that have no organization.
+-- A space on the way that names its own organization keeps it and is the source for everything beneath it, and the
+-- walk stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
 --
--- NEEDS BIZAPPS COLLABORATION'S Space.OrganizationID (its migration V202612161700). That migration is on
--- Collaboration's `next` and in no release yet, and mj-app.json's range admits Collaboration 7.0 and 7.1, which lack
--- the column, so the range does not order the two. The first batch below stops the run with a message that says so,
--- instead of "Invalid column name 'OrganizationID'" from the first UPDATE.
+-- NEEDS BIZAPPS COLLABORATION'S Space.OrganizationID (its migration V202612161700), which shipped in BizApps
+-- Collaboration 7.2.0; mj-app.json's range starts there. On a database that lacks the column all the same, the first
+-- batch below stops the run with a message that says so, instead of "Invalid column name 'OrganizationID'" from the
+-- first UPDATE.
 --
 -- The CodeGen block is one run of MemberJunction CodeGen 6.3.0-edge.4 after the DDL above and this repo's metadata,
 -- on a database built from every migration through V202612152300 with BizApps Collaboration at V202612161700. It:
@@ -40,6 +49,18 @@ IF COL_LENGTH(N'__mj_BizAppsCollaboration.Space', N'OrganizationID') IS NULL
     THROW 51000, N'bizapps-committees V202612161850 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.', 1;
 GO
 
+DECLARE @Differing INT = (
+    SELECT COUNT(*)
+    FROM [__mj_BizAppsCollaboration].[Space] AS s
+    INNER JOIN [${flyway:defaultSchema}].[Committee] AS c ON c.[ID] = s.[ID]
+    WHERE s.[OrganizationID] IS NOT NULL
+      AND c.[OrganizationID] IS NOT NULL
+      AND s.[OrganizationID] <> c.[OrganizationID]
+);
+IF @Differing > 0
+    RAISERROR(N'bizapps-committees V202612161850: %d committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', 10, 1, @Differing) WITH NOWAIT;
+GO
+
 UPDATE s
 SET s.[OrganizationID] = c.[OrganizationID]
 FROM [__mj_BizAppsCollaboration].[Space] AS s
@@ -49,22 +70,22 @@ WHERE s.[OrganizationID] IS NULL
 GO
 
 WITH NonCommitteeSpace AS (
-    SELECT s.[ID], s.[ParentID]
+    SELECT s.[ID], s.[ParentID], s.[OrganizationID]
     FROM [__mj_BizAppsCollaboration].[Space] AS s
     WHERE NOT EXISTS (SELECT 1 FROM [${flyway:defaultSchema}].[Committee] AS c WHERE c.[ID] = s.[ID])
 ),
 CommitteeTree AS (
-    SELECT s.[ID], s.[OrganizationID] AS [CommitteeOrganizationID]
+    SELECT s.[ID], s.[OrganizationID] AS [TreeOrganizationID]
     FROM [__mj_BizAppsCollaboration].[Space] AS s
     INNER JOIN [${flyway:defaultSchema}].[Committee] AS c ON c.[ID] = s.[ID]
     WHERE s.[OrganizationID] IS NOT NULL
     UNION ALL
-    SELECT child.[ID], parent.[CommitteeOrganizationID]
+    SELECT child.[ID], COALESCE(child.[OrganizationID], parent.[TreeOrganizationID])
     FROM NonCommitteeSpace AS child
     INNER JOIN CommitteeTree AS parent ON child.[ParentID] = parent.[ID]
 )
 UPDATE s
-SET s.[OrganizationID] = t.[CommitteeOrganizationID]
+SET s.[OrganizationID] = t.[TreeOrganizationID]
 FROM [__mj_BizAppsCollaboration].[Space] AS s
 INNER JOIN CommitteeTree AS t ON t.[ID] = s.[ID]
 WHERE s.[OrganizationID] IS NULL;

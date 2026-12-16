@@ -113,6 +113,15 @@ export class CommitteeEditOptions {
     }
 
     /**
+     * True when the organization can still be chosen. A committee is a Collaboration Space, and a space's
+     * organization is set when it is created and fixed afterwards (Collaboration refuses the change), so the
+     * picker is read-only on a saved committee.
+     */
+    public static CanChooseOrganization(isNew: boolean): boolean {
+        return isNew;
+    }
+
+    /**
      * The `Committees.CreateCommittee` input for a new committee of `organizationID`: blank optional
      * text is sent as null; the operation trims and normalizes the name itself.
      */

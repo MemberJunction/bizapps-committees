@@ -5,7 +5,7 @@
  * Management application grants CanAdmin, or Committees Staff), an outsider (no UI, Developer or Committees
  * role), a BizApps Common organization with a person who belongs to it (an Active membership-type
  * relationship), a second organization and a committee type with a term length from the database, creates
- * its own committees, and removes them.
+ * its own committees, and removes them. OP10 saves a committee directly, as the standard dialog does.
  */
 import {
     Assert,
@@ -13,7 +13,8 @@ import {
     type IntegrationCheckContext,
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
-import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
+import { UserInfo, type IMetadataProvider } from '@memberjunction/core';
+import type { CommitteeEntityCustom } from '@mj-biz-apps/committees-entities';
 import { RegisterClass } from '@memberjunction/global';
 import {
     COMMITTEE_ORGANIZATION_ACCESS_KEY,
@@ -32,6 +33,7 @@ import {
     FindRows,
     PersonaUser,
     ProviderOf,
+    Quote,
     UtcToday,
 } from '../fixture.js';
 
@@ -39,6 +41,7 @@ const REFUSED = 'REFUSED';
 const NOT_FOUND = 'Record not found.';
 const STAFF_APPLICATION = 'Committee Management';
 const STAFF_ROLE = 'Committees Staff';
+const EVERY_ORGANIZATION_AUTHORIZATION = 'Administer Spaces of Every Organization';
 
 interface IDRow { ID: string; }
 
@@ -132,6 +135,25 @@ function registerHostAccess(): void {
         }
     }
     void HostOrganizationAccess;
+}
+
+/** `user` holding exactly `roleNames`: what the roles grant, and nothing the real user's other roles add. */
+async function withRoles(ctx: IntegrationCheckContext, user: UserInfo, roleNames: string[]): Promise<UserInfo> {
+    const roles = await FindRows<IDRow & { Name: string }>(ctx, 'MJ: Roles', `Name IN (${roleNames.map((n) => `'${Quote(n)}'`).join(', ')})`, ['ID', 'Name']);
+    Assert(roles.length === roleNames.length, `the MJ roles ${roleNames.join(', ')} exist (push the metadata first)`);
+    return new UserInfo(provider(ctx), {
+        ID: user.ID, Name: user.Name, FirstName: user.FirstName, LastName: user.LastName, Email: user.Email,
+        Type: user.Type, IsActive: user.IsActive,
+        UserRoles: roles.map((r) => ({ UserID: user.ID, RoleID: r.ID, Role: r.Name })),
+    });
+}
+
+/** A new committee as the standard dialog saves it: the entity, directly, as `user`. */
+async function directCommittee(ctx: IntegrationCheckContext, user: UserInfo, organizationID: string, name: string): Promise<CommitteeEntityCustom> {
+    const committee = await provider(ctx).GetEntityObject<CommitteeEntityCustom>(E_COMMITTEE, user);
+    committee.NewRecord();
+    committee.Name = name; committee.TypeID = F().TypeID; committee.OrganizationID = organizationID; committee.Status = 'Active'; committee.IsPublic = false;
+    return committee;
 }
 
 export const CommitteeOperationsChecks: NamedCheck[] = [
@@ -264,6 +286,29 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             } finally {
                 hostGrantedUserID = null;
             }
+        },
+    },
+    {
+        Id: 'committee-operations.OP10',
+        Name: 'OP10 — Committees Staff saves a committee directly for an organization they do not belong to; the same user without the role is refused by Collaboration',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const f = F();
+            // Collaboration lets a user name an organization on a new top-level space only when they belong to it or hold
+            // 'Administer Spaces of Every Organization'. Staff work across organizations, so the role carries it.
+            const plain = await withRoles(ctx, f.Outsider, ['UI', 'Space Participant']);
+            const refused = await directCommittee(ctx, plain, f.OtherOrganizationID, `${f.Name} F`);
+            const saved = await refused.Save();
+            if (saved) f.Created.push(refused.ID);
+            const why = refused.LatestResult?.CompleteMessage ?? '';
+            Assert(!saved && why.includes(EVERY_ORGANIZATION_AUTHORIZATION), `without the role the save is refused by Collaboration's organization rule (saved: ${saved}): ${why}`);
+            const staff = await withRoles(ctx, f.Outsider, [STAFF_ROLE, 'UI', 'Space Participant']);
+            const committee = await directCommittee(ctx, staff, f.OtherOrganizationID, `${f.Name} F`);
+            const stored = await committee.Save();
+            if (stored) f.Created.push(committee.ID);
+            Assert(stored, `Committees Staff saves the committee directly: ${committee.LatestResult?.CompleteMessage ?? ''}`);
+            const [row] = await FindRows<{ OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${committee.ID}'`, ['OrganizationID']);
+            Assert(row?.OrganizationID?.toLowerCase() === f.OtherOrganizationID.toLowerCase(), `the committee is the organization's: ${JSON.stringify(row)}`);
         },
     },
 ];

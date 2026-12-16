@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202612161850__v6.3.x__Committee_Organization_From_Space.sql source-sha256=9ca75d39f28dea78b21b91ffa7d2dfd0d1e70a56144f96bc55120d494900c42d mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612161850__v6.3.x__Committee_Organization_From_Space.sql source-sha256=017d249df1b4f8171953a330c60bdba76866dad6a800986413f2c5cc00f26739 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration — V202612161850__v6.3.x__Committee_Organization_From_Space.sql
 -- Split-and-regenerate with INLINE NATIVE CodeGen baking: hand-written DDL transpiled
@@ -20,21 +20,30 @@ SET standard_conforming_strings = on;
 -- Committee is an IS-A child of MJ_BizApps_Collaboration: Spaces, and a space names the organization it belongs to in
 -- Space.OrganizationID. Committee.OrganizationID said the same thing a second time, and the two columns cannot share
 -- a name in the IS-A view (CodeGen refuses the collision and skips the committee's parent fields). The child column
--- goes; Committees: Committees keeps an OrganizationID field, now inherited from the space, so every reader and
--- writer of Committee.OrganizationID is unchanged.
+-- goes; Committees: Committees keeps an OrganizationID field, now inherited from the space, so every reader of
+-- Committee.OrganizationID is unchanged.
+--
+-- Writers are not. The field is now the space's, and Collaboration fixes a space's organization when the space is
+-- created: a committee's organization is chosen when the committee is created and cannot be changed afterwards, and
+-- naming an organization on a new top-level committee needs membership of it or Collaboration's 'Administer Spaces
+-- of Every Organization' (Committees Staff holds it). A committee that should have an organization and has none must
+-- be given one BEFORE this migration runs; afterwards the value cannot be set through the application.
 --
 -- A committee row that named an organization its space did not copies that organization onto the space first.
+-- Where the space already names a different organization, the space's is kept and the committee's own value goes
+-- with the column. The file counts those committees before it changes anything and reports the number as a message.
 --
 -- Then the committee's organization is copied down its tree. Collaboration keeps a tree inside one organization
 -- and reads a space with no organization under a space with one as a boundary, so a term, working group or any
 -- other space under an organization's committee must carry that organization or its committee's members stop
--- reaching it. The walk follows Space.ParentID from each committee, fills only spaces that have no organization,
--- and stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
+-- reaching it. The walk follows Space.ParentID from each committee and fills only spaces that have no organization.
+-- A space on the way that names its own organization keeps it and is the source for everything beneath it, and the
+-- walk stops at a sub-committee: a sub-committee keeps its own value and is the root of its own walk.
 --
--- NEEDS BIZAPPS COLLABORATION'S Space.OrganizationID (its migration V202612161700). That migration is on
--- Collaboration's `next` and in no release yet, and mj-app.json's range admits Collaboration 7.0 and 7.1, which lack
--- the column, so the range does not order the two. The first batch below stops the run with a message that says so,
--- instead of "Invalid column name 'OrganizationID'" from the first UPDATE.
+-- NEEDS BIZAPPS COLLABORATION'S Space.OrganizationID (its migration V202612161700), which shipped in BizApps
+-- Collaboration 7.2.0; mj-app.json's range starts there. On a database that lacks the column all the same, the first
+-- batch below stops the run with a message that says so, instead of "Invalid column name 'OrganizationID'" from the
+-- first UPDATE.
 --
 -- The CodeGen block is one run of MemberJunction CodeGen 6.3.0-edge.4 after the DDL above and this repo's metadata,
 -- on a database built from every migration through V202612152300 with BizApps Collaboration at V202612161700. It:
@@ -61,6 +70,24 @@ BEGIN
   END IF;
 END $$;
 
+/* Hand-finished: the count the SQL Server migration reports with RAISERROR at severity 10 (a message, not an error). */
+DO $$
+DECLARE
+  v_differing INTEGER;
+BEGIN
+  SELECT COUNT(*) INTO v_differing
+  FROM __mj_bizappscollaboration."Space" AS "s"
+  INNER JOIN __mj_bizappscommittees."Committee" AS "c"
+    ON "c"."ID" = "s"."ID"
+  WHERE
+    NOT "s"."OrganizationID" IS NULL
+    AND NOT "c"."OrganizationID" IS NULL
+    AND "s"."OrganizationID" <> "c"."OrganizationID";
+  IF v_differing > 0 THEN
+    RAISE WARNING 'bizapps-committees V202612161850: % committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', v_differing;
+  END IF;
+END $$;
+
 UPDATE __mj_bizappscollaboration."Space" AS "s" SET "OrganizationID" = "c"."OrganizationID"
 FROM __mj_bizappscommittees."Committee" AS "c"
 WHERE
@@ -72,7 +99,8 @@ WHERE
 WITH RECURSIVE "NonCommitteeSpace" AS (
   SELECT
     "s"."ID",
-    "s"."ParentID"
+    "s"."ParentID",
+    "s"."OrganizationID"
   FROM __mj_bizappscollaboration."Space" AS "s"
   WHERE
     NOT EXISTS(
@@ -85,7 +113,7 @@ WITH RECURSIVE "NonCommitteeSpace" AS (
 ), "CommitteeTree" AS (
   SELECT
     "s"."ID",
-    "s"."OrganizationID" AS "CommitteeOrganizationID"
+    "s"."OrganizationID" AS "TreeOrganizationID"
   FROM __mj_bizappscollaboration."Space" AS "s"
   INNER JOIN __mj_bizappscommittees."Committee" AS "c"
     ON "c"."ID" = "s"."ID"
@@ -94,12 +122,12 @@ WITH RECURSIVE "NonCommitteeSpace" AS (
   UNION ALL
   SELECT
     "child"."ID",
-    "parent"."CommitteeOrganizationID"
+    COALESCE("child"."OrganizationID", "parent"."TreeOrganizationID")
   FROM "NonCommitteeSpace" AS "child"
   INNER JOIN "CommitteeTree" AS "parent"
     ON "child"."ParentID" = "parent"."ID"
 )
-UPDATE __mj_bizappscollaboration."Space" AS "s" SET "OrganizationID" = "t"."CommitteeOrganizationID"
+UPDATE __mj_bizappscollaboration."Space" AS "s" SET "OrganizationID" = "t"."TreeOrganizationID"
 FROM "CommitteeTree" AS "t"
 WHERE
   "t"."ID" = "s"."ID" AND "s"."OrganizationID" IS NULL;
@@ -116,26 +144,69 @@ DROP CONSTRAINT "FK_Committee_Organization";
    nothing put back). PostgreSQL will not drop a column a view reads. vwCommittees reads it (c.*), and other views read
    vwCommittees: vwArtifacts, vwComments, vwMeetingGovernances and vwMotions here, and any view of another app that
    joins it. Each of those has functions that return its rows. CASCADE removes all of them.
-   So: save the definition, options and grants of every view that reads vwCommittees, directly or through another
-   view, and the definition and grants of every function over those views; drop vwCommittees; and once the column
-   is gone and vwCommittees is back (below), run the saved statements. It is the capture and replay MemberJunction's
-   generated views do when a view's column list changes, with function grants added, and it stops the migration
-   instead of skipping a view it cannot put back.
+   So this block saves, for every view that reads vwCommittees, directly or through another view: its definition,
+   options, owner, comments (the view's and its columns'), grants and column grants; for every function over those
+   views, and every function over vwCommittees itself that this file does not write again: its definition, owner,
+   comment and grants; and for vwCommittees: its options, owner, comments, grants and column grants. Then it drops
+   vwCommittees, and once the column is gone and vwCommittees is back (below) the saved statements run.
+   Before it saves or drops anything it stops the migration, naming the objects, when one of them cannot be put back
+   that way: a materialized view over these views (its data and indexes), a rule or trigger on one of them, or a view
+   other than vwCommittees that reads Committee."OrganizationID" itself (it would not compile afterwards). Drop
+   those, run the migration, and create them again.
    spCreateCommittee and spUpdateCommittee return vwCommittees rows and go with it; the generated section below
    writes them again. */
 CREATE TEMP TABLE "cmt_1850_saved" ("Seq" SERIAL PRIMARY KEY, "Statement" TEXT NOT NULL);
 
+/* Saves what a relation (a view) carries beside its definition. */
+CREATE FUNCTION pg_temp.cmt_1850_save_view_extras(p_view OID) RETURNS VOID LANGUAGE plpgsql AS $fn$
+DECLARE
+  v_name TEXT;
+  v RECORD;
+BEGIN
+  SELECT format('%I.%I', n.nspname, c.relname) AS name, c.relacl, c.relowner, c.reloptions INTO v
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = p_view;
+  v_name := v.name;
+  IF v.reloptions IS NOT NULL AND array_length(v.reloptions, 1) > 0 THEN
+    INSERT INTO "cmt_1850_saved" ("Statement") VALUES (format('ALTER VIEW %s SET (%s)', v_name, array_to_string(v.reloptions, ', ')));
+  END IF;
+  INSERT INTO "cmt_1850_saved" ("Statement") VALUES (format('ALTER VIEW %s OWNER TO %I', v_name, pg_get_userbyid(v.relowner)));
+  IF obj_description(p_view, 'pg_class') IS NOT NULL THEN
+    INSERT INTO "cmt_1850_saved" ("Statement") VALUES (format('COMMENT ON VIEW %s IS %L', v_name, obj_description(p_view, 'pg_class')));
+  END IF;
+  INSERT INTO "cmt_1850_saved" ("Statement")
+  SELECT format('COMMENT ON COLUMN %s.%I IS %L', v_name, a.attname, col_description(p_view, a.attnum))
+  FROM pg_attribute a
+  WHERE a.attrelid = p_view AND a.attnum > 0 AND NOT a.attisdropped AND col_description(p_view, a.attnum) IS NOT NULL
+  ORDER BY a.attnum;
+  INSERT INTO "cmt_1850_saved" ("Statement")
+  SELECT format('GRANT %s ON %s TO %s%s', x.privilege_type, v_name,
+                CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(x.grantee)) END,
+                CASE WHEN x.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END)
+  FROM aclexplode(v.relacl) AS x
+  WHERE x.grantee <> v.relowner
+  ORDER BY x.grantee, x.privilege_type;
+  INSERT INTO "cmt_1850_saved" ("Statement")
+  SELECT format('GRANT %s (%I) ON %s TO %s%s', x.privilege_type, a.attname, v_name,
+                CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(x.grantee)) END,
+                CASE WHEN x.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END)
+  FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) AS x
+  WHERE a.attrelid = p_view AND a.attnum > 0 AND NOT a.attisdropped AND a.attacl IS NOT NULL
+  ORDER BY a.attnum, x.grantee, x.privilege_type;
+END $fn$;
+
 DO $$
 DECLARE
+  v_committees CONSTANT REGCLASS := to_regclass('__mj_bizappscommittees."vwCommittees"');
   v_roots OID[];
   v_deps OID[] := ARRAY[]::OID[];
+  v_blockers TEXT;
   r RECORD;
 BEGIN
   -- The views that read Committee."OrganizationID".
   SELECT array_agg(DISTINCT dv.oid) INTO v_roots
   FROM pg_depend d
   JOIN pg_rewrite rw ON rw.oid = d.objid AND d.classid = 'pg_rewrite'::regclass
-  JOIN pg_class dv ON dv.oid = rw.ev_class AND dv.relkind = 'v'
+  JOIN pg_class dv ON dv.oid = rw.ev_class AND dv.relkind IN ('v', 'm')
   JOIN pg_class tc ON tc.oid = d.refobjid AND d.refclassid = 'pg_class'::regclass
   JOIN pg_namespace tn ON tn.oid = tc.relnamespace
   JOIN pg_attribute a ON a.attrelid = tc.oid AND a.attnum = d.refobjsubid
@@ -144,27 +215,47 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Every view that reads one of them, directly or through another view. Depth is the longest path, so a view is
-  -- saved after every view it reads.
-  FOR r IN
+  -- Every view and materialized view that reads one of them, directly or through another. Depth is the longest path,
+  -- so a view is saved after every view it reads.
+  CREATE TEMP TABLE "cmt_1850_deps" AS
     WITH RECURSIVE deps(view_oid, depth) AS (
       SELECT DISTINCT dc.oid, 1
       FROM pg_depend d
       JOIN pg_rewrite rw ON rw.oid = d.objid AND d.classid = 'pg_rewrite'::regclass
-      JOIN pg_class dc ON dc.oid = rw.ev_class AND dc.relkind = 'v'
+      JOIN pg_class dc ON dc.oid = rw.ev_class AND dc.relkind IN ('v', 'm')
       WHERE d.refclassid = 'pg_class'::regclass AND d.refobjid = ANY (v_roots) AND dc.oid <> ALL (v_roots)
       UNION
       SELECT dc.oid, deps.depth + 1
       FROM deps
       JOIN pg_depend d ON d.refobjid = deps.view_oid AND d.refclassid = 'pg_class'::regclass
       JOIN pg_rewrite rw ON rw.oid = d.objid AND d.classid = 'pg_rewrite'::regclass
-      JOIN pg_class dc ON dc.oid = rw.ev_class AND dc.relkind = 'v'
+      JOIN pg_class dc ON dc.oid = rw.ev_class AND dc.relkind IN ('v', 'm')
       WHERE dc.oid <> deps.view_oid AND dc.oid <> ALL (v_roots) AND deps.depth < 50
-    ), ordered AS (
-      SELECT view_oid, MAX(depth) AS depth FROM deps GROUP BY view_oid
     )
-    SELECT dc.oid, dn.nspname, dc.relname, dc.relacl, dc.relowner, dc.reloptions
-    FROM ordered o
+    SELECT view_oid, MAX(depth) AS depth FROM deps GROUP BY view_oid;
+
+  -- What cannot be put back: stop before anything is saved or dropped.
+  SELECT string_agg(b.what, '; ' ORDER BY b.what) INTO v_blockers
+  FROM (
+    SELECT format('view %s reads Committee."OrganizationID" itself', c.oid::regclass) AS what
+    FROM pg_class c WHERE c.oid = ANY (v_roots) AND c.oid IS DISTINCT FROM v_committees
+    UNION ALL
+    SELECT format('materialized view %s', c.oid::regclass)
+    FROM pg_class c WHERE c.relkind = 'm' AND c.oid IN (SELECT view_oid FROM "cmt_1850_deps")
+    UNION ALL
+    SELECT format('trigger %I on %s', t.tgname, t.tgrelid::regclass)
+    FROM pg_trigger t WHERE NOT t.tgisinternal AND (t.tgrelid = ANY (v_roots) OR t.tgrelid IN (SELECT view_oid FROM "cmt_1850_deps"))
+    UNION ALL
+    SELECT format('rule %I on %s', rw.rulename, rw.ev_class::regclass)
+    FROM pg_rewrite rw WHERE rw.rulename <> '_RETURN' AND (rw.ev_class = ANY (v_roots) OR rw.ev_class IN (SELECT view_oid FROM "cmt_1850_deps"))
+  ) AS b;
+  IF v_blockers IS NOT NULL THEN
+    RAISE EXCEPTION 'bizapps-committees V202612161850 drops Committee."OrganizationID" and rebuilds the views over it, and cannot put these back: %. Drop them, run this migration again, and create them again afterwards.', v_blockers;
+  END IF;
+
+  FOR r IN
+    SELECT dc.oid, dn.nspname, dc.relname
+    FROM "cmt_1850_deps" o
     JOIN pg_class dc ON dc.oid = o.view_oid
     JOIN pg_namespace dn ON dn.oid = dc.relnamespace
     ORDER BY o.depth, dn.nspname, dc.relname
@@ -172,28 +263,25 @@ BEGIN
     v_deps := v_deps || r.oid;
     INSERT INTO "cmt_1850_saved" ("Statement")
     VALUES (format('CREATE VIEW %I.%I AS %s', r.nspname, r.relname, pg_get_viewdef(r.oid)));
-    IF r.reloptions IS NOT NULL AND array_length(r.reloptions, 1) > 0 THEN
-      INSERT INTO "cmt_1850_saved" ("Statement")
-      VALUES (format('ALTER VIEW %I.%I SET (%s)', r.nspname, r.relname, array_to_string(r.reloptions, ', ')));
-    END IF;
-    INSERT INTO "cmt_1850_saved" ("Statement")
-    SELECT format('GRANT %s ON %I.%I TO %s', x.privilege_type, r.nspname, r.relname,
-                  CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(x.grantee)) END)
-    FROM aclexplode(r.relacl) AS x
-    WHERE x.grantee <> r.relowner
-    ORDER BY x.grantee, x.privilege_type;
+    PERFORM pg_temp.cmt_1850_save_view_extras(r.oid);
   END LOOP;
+  -- vwCommittees is written again below; what a host added to it is saved here.
+  IF v_committees IS NOT NULL AND v_committees::OID = ANY (v_roots) THEN
+    PERFORM pg_temp.cmt_1850_save_view_extras(v_committees);
+  END IF;
 
-  -- Every function over one of those views (it returns the view's rows, or depends on the view or its row type).
+  -- Every function over one of those views (it returns the view's rows, or depends on the view or its row type), and
+  -- every function over vwCommittees except the two the generated section writes again.
   FOR r IN
     SELECT pp.oid, pn.nspname, pp.proname, pp.proacl, pp.proowner, pg_get_function_identity_arguments(pp.oid) AS args
     FROM pg_proc pp
     JOIN pg_namespace pn ON pn.oid = pp.pronamespace
     WHERE pp.prokind IN ('f', 'p')
+      AND NOT (pn.nspname = '__mj_bizappscommittees' AND pp.proname IN ('spCreateCommittee', 'spUpdateCommittee'))
       AND EXISTS (
         SELECT 1
         FROM pg_class c
-        WHERE c.oid = ANY (v_deps)
+        WHERE (c.oid = ANY (v_deps) OR c.oid = v_committees)
           AND (pp.prorettype = c.reltype
                OR EXISTS (SELECT 1 FROM pg_depend d
                           WHERE d.classid = 'pg_proc'::regclass AND d.objid = pp.oid AND d.refobjid IN (c.oid, c.reltype)))
@@ -201,12 +289,19 @@ BEGIN
     ORDER BY pn.nspname, pp.proname, pp.oid
   LOOP
     INSERT INTO "cmt_1850_saved" ("Statement") VALUES (pg_get_functiondef(r.oid));
+    INSERT INTO "cmt_1850_saved" ("Statement")
+    VALUES (format('ALTER ROUTINE %I.%I(%s) OWNER TO %I', r.nspname, r.proname, r.args, pg_get_userbyid(r.proowner)));
+    IF obj_description(r.oid, 'pg_proc') IS NOT NULL THEN
+      INSERT INTO "cmt_1850_saved" ("Statement")
+      VALUES (format('COMMENT ON ROUTINE %I.%I(%s) IS %L', r.nspname, r.proname, r.args, obj_description(r.oid, 'pg_proc')));
+    END IF;
     IF r.proacl IS NOT NULL THEN
       INSERT INTO "cmt_1850_saved" ("Statement")
-      VALUES (format('REVOKE ALL ON FUNCTION %I.%I(%s) FROM PUBLIC', r.nspname, r.proname, r.args));
+      VALUES (format('REVOKE ALL ON ROUTINE %I.%I(%s) FROM PUBLIC', r.nspname, r.proname, r.args));
       INSERT INTO "cmt_1850_saved" ("Statement")
-      SELECT format('GRANT %s ON FUNCTION %I.%I(%s) TO %s', x.privilege_type, r.nspname, r.proname, r.args,
-                    CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(x.grantee)) END)
+      SELECT format('GRANT %s ON ROUTINE %I.%I(%s) TO %s%s', x.privilege_type, r.nspname, r.proname, r.args,
+                    CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(x.grantee)) END,
+                    CASE WHEN x.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END)
       FROM aclexplode(r.proacl) AS x
       WHERE x.grantee <> r.proowner
       ORDER BY x.grantee, x.privilege_type;
@@ -218,7 +313,10 @@ BEGIN
   LOOP
     EXECUTE format('DROP VIEW IF EXISTS %I.%I CASCADE', r.nspname, r.relname);
   END LOOP;
+  DROP TABLE "cmt_1850_deps";
 END $$;
+
+DROP FUNCTION pg_temp.cmt_1850_save_view_extras(OID);
 
 ALTER TABLE __mj_bizappscommittees."Committee"
 DROP COLUMN "OrganizationID";
@@ -274,8 +372,8 @@ LEFT OUTER JOIN __mj_bizappscommon."Organization" AS "mjBizAppsCommonOrganizatio
 
 GRANT SELECT ON __mj_bizappscommittees."vwCommittees" TO "cdp_UI", "cdp_Developer", "cdp_Integration";
 
-/* Hand-finished: put back the views and functions saved above, in the order they were saved. A statement that
-   fails stops the migration. */
+/* Hand-finished: run the statements saved above, in the order they were saved: the views and functions, and what
+   each carried (options, owner, comments, grants). A statement that fails stops the migration. */
 DO $$
 DECLARE
   r RECORD;

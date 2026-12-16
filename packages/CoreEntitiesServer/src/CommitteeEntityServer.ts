@@ -7,6 +7,7 @@
  * The role also holds filtered create and update on the entity, so without this class a direct save skipped
  * both. Here the same rules run on a new committee and on one whose name, organization or parent changed:
  * the save takes the organization's lock in one transaction, and validation applies the operation's checks.
+ * Committees saved together in one transaction group are also checked against each other's names.
  *
  * Who the rules bind is decided by {@link ScopedManagerWrites.Binds}; everyone else saves as before.
  */
@@ -14,6 +15,7 @@ import {
     BaseEntity,
     type EntitySaveOptions,
     type IMetadataProvider,
+    type TransactionGroupBase,
     type UserInfo,
     ValidationErrorInfo,
     ValidationErrorType,
@@ -42,6 +44,19 @@ interface LockScope {
     User: UserInfo;
     Provider: IMetadataProvider;
 }
+
+/** A committee that passed the name check and waits in a transaction group, with the name it was checked under. */
+interface PendingCommittee {
+    Entity: BaseEntity;
+    OrganizationID: string;
+    Name: string;
+}
+
+/**
+ * The committees waiting in each transaction group. Their rows are not written until the group is submitted, so
+ * the name check's database read cannot see them; a later committee of the same group is checked against these.
+ */
+const pendingByGroup = new WeakMap<TransactionGroupBase, PendingCommittee[]>();
 
 /** Thrown inside the locked transaction when the save returned false, so the transaction rolls back. */
 class SaveNotCompleted extends Error {}
@@ -130,6 +145,22 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
         if (parentID != null && (parents[0] == null || !UUIDsEqual(parents[0].OrganizationID, organizationID))) {
             return CommitteeOperationRules.ParentOrganizationReason;
         }
+        return this.pendingSiblingRefusal(organizationID, name);
+    }
+
+    /**
+     * Refuses a name another committee of the same organization already holds in this save's transaction group,
+     * and otherwise records this committee's name there for the ones that follow. Null outside a group.
+     */
+    private pendingSiblingRefusal(organizationID: string, name: string): string | null {
+        const group = this.TransactionGroup;
+        if (group == null) return null;
+        const others = (pendingByGroup.get(group) ?? []).filter((p) => p.Entity !== this);
+        const sameOrganization = others.filter((p) => UUIDsEqual(p.OrganizationID, organizationID));
+        if (CommitteeOperationRules.NameTaken(name, sameOrganization.map((p) => p.Name))) {
+            return CommitteeOperationRules.DuplicateNameReason(name);
+        }
+        pendingByGroup.set(group, [...others, { Entity: this, OrganizationID: organizationID, Name: name }]);
         return null;
     }
 }

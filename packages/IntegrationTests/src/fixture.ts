@@ -7,6 +7,7 @@ import { type ActionParam, type ActionResultSimple } from '@memberjunction/actio
 import {
     BaseEntity,
     CompositeKey,
+    DatabaseProviderBase,
     RunView,
     UserInfo,
     type IMetadataProvider,
@@ -24,6 +25,16 @@ export function Quote(value: string): string {
 
 export function ProviderOf(ctx: IntegrationCheckContext): IMetadataProvider {
     return ctx.Provider;
+}
+
+/**
+ * A BizApps Common view as raw SQL names it on this database, for a subquery inside an ExtraFilter. PostgreSQL keeps the
+ * app schemas in lower case, so the SQL Server spelling in brackets names a schema that does not exist there.
+ */
+export function CommonView(ctx: IntegrationCheckContext, view: string): string {
+    const provider = ctx.Provider;
+    const postgres = provider instanceof DatabaseProviderBase && provider.PlatformKey === 'postgresql';
+    return postgres ? `__mj_bizappscommon."${view}"` : `[__mj_BizAppsCommon].[${view}]`;
 }
 
 export function View(ctx: IntegrationCheckContext): RunView {

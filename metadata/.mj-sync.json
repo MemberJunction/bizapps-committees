@@ -18,6 +18,7 @@
     "committee-types",
     "roles",
     "security-roles",
+    "authorization-roles",
     "artifact-types",
     "file-storage-providers",
     "meeting-agenda-item-types",

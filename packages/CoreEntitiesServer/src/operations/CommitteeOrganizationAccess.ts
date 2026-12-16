@@ -1,5 +1,5 @@
 import type { IMetadataProvider, UserInfo } from '@memberjunction/core';
-import { EscapeSQLString, IsValidUUID, MJGlobal, RegisterClass } from '@memberjunction/global';
+import { EscapeSQLString, IsValidUUID, MJGlobal, RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 import { CommitteeOperationRules } from '@mj-biz-apps/committees-core';
 import { CommitteeOperationSupport } from './CommitteeOperationSupport.js';
@@ -15,6 +15,12 @@ export interface CommitteeAccessTarget {
 
 interface IDRow {
     ID: string;
+}
+
+/** A row of the officer check: a membership with its role, or an officer role (no `RoleID`). */
+interface OfficerCheckRow {
+    ID: string;
+    RoleID?: string | null;
 }
 
 /**
@@ -162,23 +168,29 @@ export class CommitteeOrganizationAccess {
         return rows.length > 0;
     }
 
-    /** True when the user's person holds an Active membership with an officer role on the committee. */
+    /**
+     * True when the user's person holds an Active membership with an officer role on the committee. The person's
+     * memberships on the committee's terms and the officer roles are read as two views and matched here: a
+     * comparison on another entity's boolean column inside a subquery is not portable between the two databases.
+     */
     public async IsCommitteeOfficer(committeeID: string, user: UserInfo, provider: IMetadataProvider): Promise<boolean> {
         const system = CommitteeOperationSupport.SystemUser();
         const personID = await ResolvePersonIDForUser(user, provider, system);
         if (personID == null || !IsValidUUID(committeeID)) return false;
         const termsView = CommitteeOrganizationAccess.viewOf(provider, 'Committees: Terms');
-        const rolesView = CommitteeOrganizationAccess.viewOf(provider, 'Committees: Roles');
-        const [rows] = await CommitteeOperationSupport.Read<IDRow>([{
-            EntityName: 'Committees: Memberships',
-            ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' ` +
-                `AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.ParentID = '${committeeID}') ` +
-                `AND RoleID IN (SELECT r.ID FROM ${rolesView} r WHERE r.IsOfficer = 1)`,
-            Fields: ['ID'],
-            MaxRows: 1,
-            ResultType: 'simple',
-        }], provider, system, 'committee officer membership');
-        return rows.length > 0;
+        const [memberships, officerRoles] = await CommitteeOperationSupport.Read<OfficerCheckRow>([
+            {
+                EntityName: 'Committees: Memberships',
+                ExtraFilter: `PersonID = '${personID}' AND Status = 'Active' ` +
+                    `AND TermID IN (SELECT t.ID FROM ${termsView} t WHERE t.ParentID = '${committeeID}')`,
+                Fields: ['ID', 'RoleID'],
+                IgnoreMaxRows: true,
+                ResultType: 'simple',
+            },
+            { EntityName: 'Committees: Roles', ExtraFilter: 'IsOfficer = 1', Fields: ['ID'], IgnoreMaxRows: true, ResultType: 'simple' },
+        ], provider, system, 'committee officer membership');
+        const officerRoleIDs = officerRoles.map((r) => r.ID);
+        return memberships.some((m) => m.RoleID != null && officerRoleIDs.some((id) => UUIDsEqual(id, m.RoleID)));
     }
 
     /** The schema-qualified base view of an entity, for a subquery in a filter. */

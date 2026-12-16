@@ -164,7 +164,8 @@ describe('CommitteePermissionHelper staff and organization-manager rules', () =>
         };
         signIn([{ RoleID: UI_ROLE_ID, Role: 'UI' }, { RoleID: 'A3000000-0000-4000-8000-000000000003', Role: 'Committees Organization Manager' }]);
         const p = await CommitteePermissionHelper.GetPermissionsForCommittee(COMMITTEE_ID);
-        expect(p).toMatchObject({ IsStaff: false, IsOfficer: false, CanManageMembers: true, CanManageMeetings: true, CanEditCommittee: true, CanView: true });
+        // CanEditCommittee stays false: the committee's own details are its Collaboration space's, which a manager cannot change
+        expect(p).toMatchObject({ IsStaff: false, IsOfficer: false, CanManageMembers: true, CanManageMeetings: true, CanEditCommittee: false, CanView: true });
         const relationships = state.reads.find((r) => r.EntityName === 'MJ_BizApps_Common: Relationships');
         expect(relationships?.ExtraFilter).toContain(`FromPersonID = '${PERSON_ID}'`);
     });

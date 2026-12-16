@@ -330,8 +330,8 @@
       "CanUpdate": true,
       "CanDelete": true,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Comment Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Comment Writes",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Records"
     }
   },
@@ -384,8 +384,8 @@
       "CanUpdate": true,
       "CanDelete": true,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization New Motions",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motion Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motion Writes",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Motions"
     }
   },
@@ -402,8 +402,8 @@
       "CanUpdate": true,
       "CanDelete": true,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Document Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Document Writes",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Documents"
     }
   },
@@ -420,8 +420,8 @@
       "CanUpdate": true,
       "CanDelete": true,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
-      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
-      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minute Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minute Writes",
       "DeleteRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Minutes"
     }
   },

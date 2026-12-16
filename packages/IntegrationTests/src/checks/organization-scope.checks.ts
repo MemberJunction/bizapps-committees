@@ -18,6 +18,7 @@ import { BaseEntity, UserInfo } from '@memberjunction/core';
 import type {
     CommitteeEntityCustom,
     mjBizAppsCommitteesArtifactEntity,
+    mjBizAppsCommitteesCommentEntity,
     mjBizAppsCommitteesMeetingGovernanceEntity,
     mjBizAppsCommitteesMembershipEntity,
     mjBizAppsCommitteesMotionEntity,
@@ -28,9 +29,11 @@ import { COMMITTEES_OPERATION_FORBIDDEN, CreateCommitteeServerOperation } from '
 import { SpaceTypeEntityServer } from '@mj-biz-apps/collaboration-core-entities-server';
 import type { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
 import {
+    CommonView,
     DeleteRow,
     E_ARTIFACT,
     E_ARTIFACT_TYPE,
+    E_COMMENT,
     E_COMMITTEE,
     E_MEETING_GOVERNANCE,
     E_MEMBERSHIP,
@@ -117,10 +120,10 @@ async function findPersonAndOrganizations(ctx: IntegrationCheckContext): Promise
     for (const rel of relationships) {
         const users = await FindRows<{ Email: string }>(ctx, 'MJ: Users',
             `IsActive = 1 AND (LinkedEntityRecordID = '${rel.FromPersonID.toLowerCase()}' OR LinkedEntityRecordID = '${rel.FromPersonID.toUpperCase()}' ` +
-            `OR ID IN (SELECT p.LinkedUserID FROM [__mj_BizAppsCommon].[vwPeople] p WHERE p.ID = '${rel.FromPersonID}'))`, ['Email']);
+            `OR ID IN (SELECT p.LinkedUserID FROM ${CommonView(ctx, 'vwPeople')} p WHERE p.ID = '${rel.FromPersonID}'))`, ['Email']);
         if (users.length === 0) continue;
         const [out] = await FindRows<IDRow>(ctx, 'MJ_BizApps_Common: Organizations',
-            `ID NOT IN (SELECT r.ToOrganizationID FROM [__mj_BizAppsCommon].[vwRelationships] r WHERE r.FromPersonID = '${rel.FromPersonID}' AND r.ToOrganizationID IS NOT NULL)`, ['ID'], 'Name');
+            `ID NOT IN (SELECT r.ToOrganizationID FROM ${CommonView(ctx, 'vwRelationships')} r WHERE r.FromPersonID = '${rel.FromPersonID}' AND r.ToOrganizationID IS NOT NULL)`, ['ID'], 'Name');
         if (out) return { PersonID: rel.FromPersonID, Email: users[0].Email, In: rel.ToOrganizationID, Out: out.ID };
     }
     Assert(false, 'a person with an Active Member/Employee/Board Member/Volunteer relationship to an organization, and an MJ user, exists in BizApps Common');
@@ -248,6 +251,60 @@ async function assertNotStored(ctx: IntegrationCheckContext, row: BaseEntity, en
     return message;
 }
 
+/** A motion the Manager is about to save: both references set, so a mixed pair can be told from a clean one. */
+async function managerMotion(ctx: IntegrationCheckContext, manager: UserInfo, committeeID: string, meetingID: string, name: string): Promise<mjBizAppsCommitteesMotionEntity> {
+    const motion = await newRow<mjBizAppsCommitteesMotionEntity>(ctx, E_MOTION, manager);
+    motion.CommitteeID = committeeID; motion.MeetingID = meetingID; motion.Sequence = 9; motion.Name = name; motion.Result = 'Pending';
+    return motion;
+}
+
+async function managerDocument(ctx: IntegrationCheckContext, manager: UserInfo, committeeID: string, meetingID: string, name: string): Promise<mjBizAppsCommitteesArtifactEntity> {
+    const [artifactType] = await FindRows<IDRow>(ctx, E_ARTIFACT_TYPE, '', ['ID'], 'Name');
+    const document = await newRow<mjBizAppsCommitteesArtifactEntity>(ctx, E_ARTIFACT, manager);
+    document.CommitteeID = committeeID; document.MeetingID = meetingID; document.Name = name; document.ArtifactTypeID = artifactType.ID;
+    document.Provider = 'URL'; document.URL = 'https://example.com/os9.pdf';
+    return document;
+}
+
+async function managerComment(ctx: IntegrationCheckContext, manager: UserInfo, committeeID: string, meetingID: string, text: string): Promise<mjBizAppsCommitteesCommentEntity> {
+    const comment = await newRow<mjBizAppsCommitteesCommentEntity>(ctx, E_COMMENT, manager);
+    comment.CommitteeID = committeeID; comment.MeetingID = meetingID; comment.PersonID = F().PersonID; comment.CommentText = text;
+    return comment;
+}
+
+/** A row wholly inside the organization saves under the same filter that refuses the mixed one, then is removed. */
+async function assertStoredThenRemove(ctx: IntegrationCheckContext, row: BaseEntity, entityName: string, what: string): Promise<void> {
+    await RequireSave(row, what);
+    await DeleteRow(ctx, entityName, String(row.Get('ID')));
+}
+
+/** OS9, new rows: the organization's meeting does not carry a row into another organization's committee, nor the reverse. */
+async function assertMixedCreatesRefused(ctx: IntegrationCheckContext, manager: UserInfo, stamp: number): Promise<void> {
+    const f = F();
+    const motionName = `Scope motion OS9 ${stamp}`;
+    await assertNotStored(ctx, await managerMotion(ctx, manager, f.Out.CommitteeID, f.In.MeetingID, motionName), E_MOTION,
+        `Name = '${Quote(motionName)}'`, 'Manager making a motion on another organization\'s committee through its own meeting');
+    await assertNotStored(ctx, await managerMotion(ctx, manager, f.In.CommitteeID, f.Out.MeetingID, motionName), E_MOTION,
+        `Name = '${Quote(motionName)}'`, 'Manager making a motion on its own committee at another organization\'s meeting');
+    const documentName = `Scope document OS9 ${stamp}`;
+    await assertNotStored(ctx, await managerDocument(ctx, manager, f.Out.CommitteeID, f.In.MeetingID, documentName), E_ARTIFACT,
+        `Name = '${Quote(documentName)}'`, 'Manager filing a document on another organization\'s committee through its own meeting');
+    const commentText = `Scope comment OS9 ${stamp}`;
+    await assertNotStored(ctx, await managerComment(ctx, manager, f.In.CommitteeID, f.Out.MeetingID, commentText), E_COMMENT,
+        `CommentText = '${Quote(commentText)}'`, 'Manager commenting on its own committee against another organization\'s meeting');
+}
+
+/** OS9, an existing row: the stored motion is the organization's, the changed one would not be. */
+async function assertMotionMoveRefused(ctx: IntegrationCheckContext, manager: UserInfo): Promise<void> {
+    const f = F();
+    const motion = await ProviderOf(ctx).GetEntityObject<mjBizAppsCommitteesMotionEntity>(E_MOTION, manager);
+    Assert(await motion.Load(f.In.MotionID), 'Manager loads its organization\'s motion');
+    motion.CommitteeID = f.Out.CommitteeID;
+    await assertRefused(motion, 'moving a motion to another organization\'s committee while it keeps its own meeting');
+    const [row] = await FindRows<{ CommitteeID: string }>(ctx, E_MOTION, `ID = '${f.In.MotionID}'`, ['CommitteeID']);
+    Assert(row.CommitteeID.toLowerCase() === f.In.CommitteeID.toLowerCase(), 'the motion is still on its committee');
+}
+
 export const OrganizationScopeChecks: NamedCheck[] = [
     {
         Id: 'organization-scope.OS1',
@@ -323,7 +380,7 @@ export const OrganizationScopeChecks: NamedCheck[] = [
 
             // Another organization's committee: the row filters on create refuse each row
             const [outsider] = await FindRows<IDRow>(ctx, 'MJ_BizApps_Common: People',
-                `ID <> '${f.PersonID}' AND ID NOT IN (SELECT r.FromPersonID FROM [__mj_BizAppsCommon].[vwRelationships] r WHERE r.FromPersonID IS NOT NULL AND r.ToOrganizationID IN ('${f.InOrganizationID}', '${f.OutOrganizationID}'))`,
+                `ID <> '${f.PersonID}' AND ID NOT IN (SELECT r.FromPersonID FROM ${CommonView(ctx, 'vwRelationships')} r WHERE r.FromPersonID IS NOT NULL AND r.ToOrganizationID IN ('${f.InOrganizationID}', '${f.OutOrganizationID}'))`,
                 ['ID'], 'ID');
             Assert(!!outsider, 'a BizApps Common person with no relationship to either organization exists');
 
@@ -347,6 +404,22 @@ export const OrganizationScopeChecks: NamedCheck[] = [
             ownMembership.TermID = f.In.TermID; ownMembership.PersonID = outsider.ID; ownMembership.RoleID = f.MemberRoleID; ownMembership.StartDate = UtcDay(0); ownMembership.Status = 'Active';
             const why = await assertNotStored(ctx, ownMembership, E_MEMBERSHIP, `TermID = '${f.In.TermID}' AND PersonID = '${outsider.ID}'`, 'Manager seating a person from outside the organization on its own committee');
             Assert(why.includes(CommitteeOperationRules.PersonOutsideOrganizationReason), `the refusal is the operation's rule: ${why}`);
+        },
+    },
+    {
+        Id: 'organization-scope.OS9',
+        Name: 'OS9 — Manager cannot mix organizations in one row: no motion, document or comment that pairs its own meeting or committee with another organization\'s, and no moving a motion there; rows wholly its own still save',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const f = F();
+            const manager = await holderOf(ctx, MANAGER);
+            const stamp = Date.now();
+            await assertMixedCreatesRefused(ctx, manager, stamp);
+            await assertMotionMoveRefused(ctx, manager);
+            // The control: the write filters refuse the mix, not every write
+            await assertStoredThenRemove(ctx, await managerMotion(ctx, manager, f.In.CommitteeID, f.In.MeetingID, `Scope motion OS9 own ${stamp}`), E_MOTION, 'Manager making a motion on its own committee and meeting');
+            await assertStoredThenRemove(ctx, await managerDocument(ctx, manager, f.In.CommitteeID, f.In.MeetingID, `Scope document OS9 own ${stamp}`), E_ARTIFACT, 'Manager filing a document on its own committee and meeting');
+            await assertStoredThenRemove(ctx, await managerComment(ctx, manager, f.In.CommitteeID, f.In.MeetingID, `Scope comment OS9 own ${stamp}`), E_COMMENT, 'Manager commenting on its own committee and meeting');
         },
     },
     {

@@ -104,6 +104,13 @@ describe('CommitteeEditOptions', () => {
         });
     });
 
+    describe('CanChooseOrganization', () => {
+        it('offers the organization on a new committee only: a saved committee keeps the one it was created with', () => {
+            expect(CommitteeEditOptions.CanChooseOrganization(true)).toBe(true);
+            expect(CommitteeEditOptions.CanChooseOrganization(false)).toBe(false);
+        });
+    });
+
     describe('CreateInput', () => {
         it('sends the fixed organization and the form fields, blank optional text as null', () => {
             const input = CommitteeEditOptions.CreateInput(ORG_A, {

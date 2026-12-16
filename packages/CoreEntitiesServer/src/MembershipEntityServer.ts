@@ -41,9 +41,9 @@ interface RoleRow {
 
 /** What the save changes, as the three rules need it. */
 interface MembershipChange {
-    /** A new row, or a saved one moved to another person or term. */
+    /** A new row, or a saved one moved to another person or term, or made Active again. */
     Seats: boolean;
-    /** A new row, or a saved one whose role changed. */
+    /** A new row, or a saved one whose role changed, or made Active again. */
     AssignsRole: boolean;
     /** A saved Active row being ended. */
     Ends: boolean;
@@ -76,14 +76,18 @@ export class MembershipEntityServer extends MembershipEntityCustom {
         return ScopedManagerWrites.FailClosed(() => this.refusalFor(change), UNREADABLE_REASON);
     }
 
-    /** What this save changes. An unsaved row seats a person and gives a role. */
+    /**
+     * What this save changes. An unsaved row seats a person and gives a role, and so does a saved row that is made
+     * Active again: the person may have left the organization, and the role may be an officer's, since it ended.
+     */
     private change(): MembershipChange {
         if (!this.IsSaved) return { Seats: true, AssignsRole: true, Ends: false };
         const dirty = (name: string): boolean => this.GetFieldByName(name)?.Dirty === true;
         const wasActive = this.GetFieldByName('Status')?.OldValue === 'Active';
+        const reactivates = dirty('Status') && !wasActive && this.Status === 'Active';
         return {
-            Seats: dirty('PersonID') || dirty('TermID'),
-            AssignsRole: dirty('RoleID'),
+            Seats: dirty('PersonID') || dirty('TermID') || reactivates,
+            AssignsRole: dirty('RoleID') || reactivates,
             Ends: dirty('Status') && wasActive && this.Status !== 'Active',
         };
     }

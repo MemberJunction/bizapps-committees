@@ -32,13 +32,15 @@ interface FakeRow {
     MayCreate: boolean;
     LoadedID: string | null;
     LoadResult: boolean;
+    /** Whether the committee's own field validation passes. */
+    BaseValid: boolean;
     Results: Array<{ Success: boolean; Type: string; Message: string }>;
 }
 
 const row: FakeRow = {
     IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
     Dirty: [], ParentDirty: [], User: null, Provider: null, SaveResult: true, Saves: 0, Group: null,
-    MayCreate: true, LoadedID: null, LoadResult: true, Results: [],
+    MayCreate: true, LoadedID: null, LoadResult: true, BaseValid: true, Results: [],
 };
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
@@ -67,7 +69,7 @@ vi.mock('@mj-biz-apps/committees-entities', () => ({
         }
         public async ValidateAsync(): Promise<ValidationResult> {
             const result = new ValidationResult();
-            result.Success = true;
+            result.Success = row.BaseValid;
             return result;
         }
         public async Save(): Promise<boolean> {
@@ -127,7 +129,7 @@ beforeEach(() => {
     Object.assign(row, {
         IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
         Dirty: [], ParentDirty: [], User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0, Group: null,
-        MayCreate: true, LoadedID: null, LoadResult: true, Results: [],
+        MayCreate: true, LoadedID: null, LoadResult: true, BaseValid: true, Results: [],
     });
     Object.assign(state, { mayActForOrganization: true, existingNames: [], parentOrganizationID: ORG_ID, parentFound: true, readFails: false, creatorNeedsSystemOwner: false, systemCreateRefusal: null });
     filters.length = 0;
@@ -370,10 +372,18 @@ describe('CommitteeEntityServer, a committee saved directly', () => {
         });
 
         it('leaves a committee that does not validate to the ordinary save, which reports why', async () => {
-            row.User = userWith(MANAGER_ROLE);
-            state.mayActForOrganization = false;
+            row.BaseValid = false;
             await new CommitteeEntityServer().Save();
             expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+        });
+
+        it('leaves a caller the organization rules bind to the ordinary save, under the organization lock', async () => {
+            row.User = userWith(MANAGER_ROLE);
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreatorNeedsSystemOwner).not.toHaveBeenCalled();
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+            expect(locks).toEqual([`organization:${ORG_ID}`]);
+            expect(row.Saves).toBe(1);
         });
     });
 

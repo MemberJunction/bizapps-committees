@@ -97,12 +97,15 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
     /**
      * The creator of this new committee when Collaboration would refuse them its owner seat, or null. Null too when
      * the creator may not create committees or the committee does not validate, so the ordinary save reports that,
-     * and inside a transaction group, whose rows are written together later.
+     * and inside a transaction group, whose rows are written together later. Null as well for a caller the
+     * organization rules bind: their save keeps its organization lock and name rule, and they create for an
+     * organization they do not belong to through `Committees.CreateCommittee`.
      */
     private async creatorWhoCannotOwn(): Promise<CreatorScope | null> {
         const user = this.ContextCurrentUser;
         const provider = ScopedManagerWrites.ProviderOf(this);
         if (this.IsSaved || user == null || provider == null || this.TransactionGroup != null) return null;
+        if (await ScopedManagerWrites.Binds(user, provider)) return null;
         const organizationID = await CommitteeOwnerSeats.OrganizationOfNew(this.OrganizationID, this.ParentID, provider);
         if (organizationID == null) return null;
         if (!(await CommitteeOwnerSeats.CreatorNeedsSystemOwner(organizationID, user, provider))) return null;

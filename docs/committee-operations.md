@@ -45,6 +45,9 @@ first seat.
   created before this release by someone outside its organization, for one), Collaboration refuses the save: "only
   an owner of the parent may create a space under it".
 - A save inside a transaction group is not handed to the system user; it is refused with Collaboration's reason.
+- Neither is the save of a caller the organization rules bind (an organization's manager who is not staff): it stays
+  the ordinary save, under the organization lock and the name rule. Such a caller creates for an organization they
+  do not belong to through `Committees.CreateCommittee`.
 
 The organization picker is offered on a new committee only. A committee's organization is its space's, set when the
 space is created and fixed afterwards, so the picker is read-only on a saved committee.

@@ -4,7 +4,7 @@
 
 **Breaking for raw SQL: `[__mj_BizAppsCommittees].[Committee].[OrganizationID]` is dropped** (`V202612170340__v6.3.x__Committee_Organization_From_Space`). The column has been in the schema since the 1.x baseline. A committee's organization is now its space's: `[__mj_BizAppsCollaboration].[Space].[OrganizationID]`, on the row with the committee's `ID`.
 
-This ships as a minor inside app major 7, which is the 6.3 line's major (`release-lines.json`), although dropping a column is a break under the no-breaking-changes policy. That is an exception the release owner has to approve; the alternative is a new major, which the line does not have.
+This ships as a minor inside app major 7, which is the 6.3 line's major (`release-lines.json`), although dropping a column is a break under the no-breaking-changes policy. The release owner approved that exception on the pull request (MemberJunction/bizapps-committees#121); the alternative is a new major, which the line does not have.
 
 - **Entity readers are unchanged.** `Committees: Committees.OrganizationID` is still a field, inherited from `Collaboration: Spaces`, and `vwCommittees` still returns it.
 - **Entity writers are not.** The field is the space's, and Collaboration fixes a space's organization when the space is created:

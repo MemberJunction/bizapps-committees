@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-core-entities-server",
   "type": "module",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "description": "Server-only business logic for the Committees OpenApp — Collaboration Space drivers, AI-backed bulk import + minutes generation, notification & voting sync handlers, and upload-proxy middleware. Kept out of the browser-safe committees-core package.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -35,8 +35,8 @@
     "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0"
   },
   "dependencies": {
-    "@mj-biz-apps/committees-core": "7.0.0",
-    "@mj-biz-apps/committees-entities": "7.0.0",
+    "@mj-biz-apps/committees-core": "7.1.0",
+    "@mj-biz-apps/committees-entities": "7.1.0",
     "class-validator": "^0.14.3",
     "rxjs": "^7.8.2"
   },
@@ -50,9 +50,9 @@
     "@memberjunction/generic-database-provider": "6.3.0-edge.4",
     "@memberjunction/global": "6.3.0-edge.4",
     "@memberjunction/server": "6.3.0-edge.4",
-    "@mj-biz-apps/collaboration-core": "7.0.0",
-    "@mj-biz-apps/collaboration-core-entities-server": "7.0.0",
-    "@mj-biz-apps/collaboration-entities": "7.0.0",
+    "@mj-biz-apps/collaboration-core": "7.1.0",
+    "@mj-biz-apps/collaboration-core-entities-server": "7.1.0",
+    "@mj-biz-apps/collaboration-entities": "7.1.0",
     "@mj-biz-apps/common-entities": "7.0.2",
     "@mj-biz-apps/tasks-entities": "7.0.0",
     "@mj-biz-apps/voting-entities": "7.0.0",

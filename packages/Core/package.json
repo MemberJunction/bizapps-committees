@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-core",
   "type": "module",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "description": "Core business logic services for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -31,7 +31,7 @@
     "@memberjunction/core": "6.3.0-edge.4",
     "@memberjunction/core-entities": "6.3.0-edge.4",
     "@memberjunction/global": "6.3.0-edge.4",
-    "@mj-biz-apps/collaboration-entities": "7.0.0",
+    "@mj-biz-apps/collaboration-entities": "7.1.0",
     "@mj-biz-apps/common-entities": "7.0.2",
     "@mj-biz-apps/tasks-entities": "7.0.0",
     "@mj-biz-apps/voting-entities": "7.0.0",
@@ -49,7 +49,7 @@
     "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0"
   },
   "dependencies": {
-    "@mj-biz-apps/committees-entities": "7.0.0"
+    "@mj-biz-apps/committees-entities": "7.1.0"
   },
   "repository": {
     "type": "git",

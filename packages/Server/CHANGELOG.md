@@ -1,5 +1,19 @@
 # @mj-biz-apps/committees-server
 
+## 7.1.0
+
+### Minor Changes
+
+- ea6c66f: Add migration `V202612170140__v7.1.x__Drop_Legacy_RootID_Functions` (SQL Server and PostgreSQL) dropping the two orphaned legacy root-ID functions (`fnAgendaItemParentAgendaItemID_GetRootID` and `fnCommitteeParentCommitteeID_GetRootID`) left behind after `V202611281200` dropped `AgendaItem` and `Committee.ParentCommitteeID`.
+
+### Patch Changes
+
+- Updated dependencies [ea6c66f]
+  - @mj-biz-apps/committees-actions@7.1.0
+  - @mj-biz-apps/committees-core@7.1.0
+  - @mj-biz-apps/committees-core-entities-server@7.1.0
+  - @mj-biz-apps/committees-entities@7.1.0
+
 ## 7.0.0
 
 ### Major Changes

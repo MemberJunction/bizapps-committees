@@ -7,6 +7,7 @@ const OTHER_ORG_ID = '0b000000-0000-4000-8000-00000000000b';
 const COMMITTEE_ID = '0e000000-0000-4000-8000-00000000000e';
 const PARENT_ID = '1a000000-0000-4000-8000-00000000001a';
 const SYSTEM_USER_ID = '0f000000-0000-4000-8000-00000000000f';
+const NEW_COMMITTEE_ID = '0c000000-0000-4000-8000-00000000000c';
 const MANAGER_ROLE = 'Committees Organization Manager';
 const STAFF_ROLE = 'Committees Staff';
 
@@ -27,11 +28,17 @@ interface FakeRow {
     Saves: number;
     /** The transaction group the save is part of, or null. */
     Group: object | null;
+    /** Whether the caller holds Create on committees, the ID loaded after a system-owned create, and whether that load works. */
+    MayCreate: boolean;
+    LoadedID: string | null;
+    LoadResult: boolean;
+    Results: Array<{ Success: boolean; Type: string; Message: string }>;
 }
 
 const row: FakeRow = {
     IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
     Dirty: [], ParentDirty: [], User: null, Provider: null, SaveResult: true, Saves: 0, Group: null,
+    MayCreate: true, LoadedID: null, LoadResult: true, Results: [],
 };
 
 vi.mock('@memberjunction/generic-database-provider', () => ({
@@ -67,11 +74,18 @@ vi.mock('@mj-biz-apps/committees-entities', () => ({
             row.Saves += 1;
             return row.SaveResult;
         }
+        public CheckPermissions(): boolean { return row.MayCreate; }
+        public async Load(id: string): Promise<boolean> {
+            row.LoadedID = id;
+            return row.LoadResult;
+        }
+        public get ResultHistory(): Array<{ Success: boolean; Type: string; Message: string }> { return row.Results; }
     },
 }));
 
 const { CommitteeOperationSupport } = await import('../operations/CommitteeOperationSupport.js');
 const { CommitteeOrganizationAccess } = await import('../operations/CommitteeOrganizationAccess.js');
+const { CommitteeOwnerSeats } = await import('../operations/CommitteeOwnerSeats.js');
 const { CommitteeEntityServer } = await import('../CommitteeEntityServer.js');
 
 const state = {
@@ -80,6 +94,8 @@ const state = {
     parentOrganizationID: ORG_ID as string | null,
     parentFound: true,
     readFails: false,
+    creatorNeedsSystemOwner: false,
+    systemCreateRefusal: null as string | null,
 };
 const filters: string[] = [];
 const locks: string[] = [];
@@ -111,8 +127,9 @@ beforeEach(() => {
     Object.assign(row, {
         IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
         Dirty: [], ParentDirty: [], User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0, Group: null,
+        MayCreate: true, LoadedID: null, LoadResult: true, Results: [],
     });
-    Object.assign(state, { mayActForOrganization: true, existingNames: [], parentOrganizationID: ORG_ID, parentFound: true, readFails: false });
+    Object.assign(state, { mayActForOrganization: true, existingNames: [], parentOrganizationID: ORG_ID, parentFound: true, readFails: false, creatorNeedsSystemOwner: false, systemCreateRefusal: null });
     filters.length = 0;
     locks.length = 0;
     transactions = 0;
@@ -130,6 +147,11 @@ beforeEach(() => {
         return params.map((p) => answer(p)) as T[][];
     });
     vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanActForOrganization').mockImplementation(async () => state.mayActForOrganization);
+    vi.spyOn(CommitteeOwnerSeats, 'CreatorNeedsSystemOwner').mockImplementation(async () => state.creatorNeedsSystemOwner);
+    vi.spyOn(CommitteeOwnerSeats, 'CreateOwnedBySystem').mockImplementation(async () => {
+        if (state.systemCreateRefusal != null) throw new Error(state.systemCreateRefusal);
+        return NEW_COMMITTEE_ID;
+    });
 });
 
 async function validate(): Promise<ValidationResult> {
@@ -281,5 +303,84 @@ describe('CommitteeEntityServer, a committee saved directly', () => {
             expect((await validate()).Success).toBe(true);
             expect(filters).toHaveLength(0);
         });
+    });
+
+    describe('by a creator Collaboration would not seat as its owner', () => {
+        beforeEach(() => {
+            row.User = userWith(STAFF_ROLE);
+            state.creatorNeedsSystemOwner = true;
+        });
+
+        it('has the system user create the new committee and seat the creator, then loads the saved row', async () => {
+            const committee = new CommitteeEntityServer();
+            expect(await committee.Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).toHaveBeenCalledWith(committee, row.User, provider);
+            expect(CommitteeOwnerSeats.CreatorNeedsSystemOwner).toHaveBeenCalledWith(ORG_ID, row.User, provider);
+            expect(row.LoadedID).toBe(NEW_COMMITTEE_ID);
+            expect(row.Saves).toBe(0);
+        });
+
+        it('asks about the parent\'s organization for a sub-committee that names none', async () => {
+            row.OrganizationID = null;
+            row.ParentID = PARENT_ID;
+            state.parentOrganizationID = OTHER_ORG_ID;
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreatorNeedsSystemOwner).toHaveBeenCalledWith(OTHER_ORG_ID, row.User, provider);
+        });
+
+        it('returns false with the reason when the system user\'s save is refused', async () => {
+            state.systemCreateRefusal = 'Space change refused: only an owner of the parent may create a space under it.';
+            expect(await new CommitteeEntityServer().Save()).toBe(false);
+            expect(row.Results).toEqual([expect.objectContaining({ Success: false, Type: 'create', Message: state.systemCreateRefusal })]);
+            expect(row.Saves).toBe(0);
+        });
+
+        it('returns false when the saved committee cannot be read back', async () => {
+            row.LoadResult = false;
+            expect(await new CommitteeEntityServer().Save()).toBe(false);
+            expect(row.Results[0].Message).toBe('The committee was saved but could not be read back.');
+        });
+
+        it('saves the ordinary way a committee that is already saved', async () => {
+            row.IsSaved = true;
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+            expect(row.Saves).toBe(1);
+        });
+
+        it('saves the ordinary way a committee with no organization and no parent', async () => {
+            row.OrganizationID = null;
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreatorNeedsSystemOwner).not.toHaveBeenCalled();
+            expect(row.Saves).toBe(1);
+        });
+
+        it('saves the ordinary way inside a transaction group', async () => {
+            row.Group = {};
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+            expect(row.Saves).toBe(1);
+        });
+
+        it('leaves a creator without Create on committees to the ordinary save, which refuses them', async () => {
+            row.MayCreate = false;
+            await new CommitteeEntityServer().Save();
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+            expect(row.Saves).toBe(1);
+        });
+
+        it('leaves a committee that does not validate to the ordinary save, which reports why', async () => {
+            row.User = userWith(MANAGER_ROLE);
+            state.mayActForOrganization = false;
+            await new CommitteeEntityServer().Save();
+            expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+        });
+    });
+
+    it('saves the ordinary way for a creator Collaboration seats', async () => {
+        row.User = userWith(STAFF_ROLE);
+        expect(await new CommitteeEntityServer().Save()).toBe(true);
+        expect(CommitteeOwnerSeats.CreateOwnedBySystem).not.toHaveBeenCalled();
+        expect(row.Saves).toBe(1);
     });
 });

@@ -47,6 +47,8 @@ import {
     runWithCommitteeSyncScope,
 } from './committee-driver-helpers.js';
 
+const SPACE_MEMBERS_ENTITY = 'MJ_BizApps_Collaboration: Space Members';
+
 export { COMMITTEE_MEMBERSHIP_SYNC_SOURCE };
 
 interface LinkedUserRow {
@@ -193,7 +195,13 @@ export class CommitteeSpaceServerDriver extends BaseSpaceTypeServerDriver {
     }
 
     /**
-     * When a new Committee space is created, ensures its OwnerID holds an active Owner seat on the space.
+     * When a new Committee space is created, gives its `OwnerID` an active Owner seat on the space.
+     *
+     * The owner seats themself: on a space nobody is seated on, Collaboration lets only its owner write the first
+     * seat. Without that seat nobody can add a term, a sub-committee or a member, or edit the committee, so a seat
+     * that is not saved throws: Collaboration reports the failed reaction and the committee's save is taken back
+     * with the reason. A creator Collaboration will not seat (someone who does not belong to the committee's
+     * organization) is handled before the save, by {@link CommitteeEntityServer}.
      */
     public override async OnSpaceChanged(ctx: SpaceChangeContext): Promise<void> {
         if (ctx.kind !== 'Create') {
@@ -211,31 +219,38 @@ export class CommitteeSpaceServerDriver extends BaseSpaceTypeServerDriver {
         if (!ownerRole) {
             return;
         }
-        const view = RunView.FromMetadataProvider(md);
-        const existing = await view.RunView<{ ID: string }>(
-            {
-                EntityName: 'MJ_BizApps_Collaboration: Space Members',
-                ExtraFilter: `SpaceID = '${ctx.space.ID}' AND UserID = '${ctx.space.OwnerID}' AND Status = 'Active'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-            ctx.actingUser
-        );
-        if (existing.Success && (existing.Results?.length ?? 0) > 0) {
+        if (await this.ownerHoldsSeat(ctx.space.ID, ctx.space.OwnerID, md, ctx.actingUser)) {
             return;
         }
-        const seat = await md.GetEntityObject<mjBizAppsCollaborationSpaceMemberEntity>(
-            'MJ_BizApps_Collaboration: Space Members',
-            ctx.actingUser
-        );
+        const seat = await md.GetEntityObject<mjBizAppsCollaborationSpaceMemberEntity>(SPACE_MEMBERS_ENTITY, ctx.actingUser);
         seat.NewRecord();
         seat.SpaceID = ctx.space.ID;
         seat.UserID = ctx.space.OwnerID;
         seat.SpaceRoleTypeID = ownerRole.ID;
         seat.Band = 'Team';
         seat.Status = 'Active';
-        await seat.Save();
+        if (!(await seat.Save())) {
+            const reason = seat.LatestResult?.CompleteMessage || 'no reason was given';
+            throw new Error(`The owner seat of committee ${ctx.space.ID} could not be saved: ${reason}`);
+        }
+    }
+
+    /** True when the space's owner already holds an Active seat on it; a failed read throws. */
+    private async ownerHoldsSeat(spaceID: string, ownerID: string, md: IMetadataProvider, user: UserInfo): Promise<boolean> {
+        const existing = await RunView.FromMetadataProvider(md).RunView<{ ID: string }>(
+            {
+                EntityName: SPACE_MEMBERS_ENTITY,
+                ExtraFilter: `SpaceID = '${spaceID}' AND UserID = '${ownerID}' AND Status = 'Active'`,
+                Fields: ['ID'],
+                MaxRows: 1,
+                ResultType: 'simple',
+            },
+            user
+        );
+        if (!existing.Success) {
+            throw new Error(`The seats of committee ${spaceID} could not be read: ${existing.ErrorMessage ?? 'no reason was given'}`);
+        }
+        return (existing.Results?.length ?? 0) > 0;
     }
 
     /**

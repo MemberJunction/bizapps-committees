@@ -74,3 +74,4 @@ export { SetCommitteeMemberServerOperation } from './operations/SetCommitteeMemb
 export { CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY } from './operations/CommitteeOrganizationAccess.js';
 export type { CommitteeAccessTarget } from './operations/CommitteeOrganizationAccess.js';
 export { CommitteeOperationSupport, COMMITTEES_OPERATION_FORBIDDEN } from './operations/CommitteeOperationSupport.js';
+export { CommitteeOwnerSeats } from './operations/CommitteeOwnerSeats.js';

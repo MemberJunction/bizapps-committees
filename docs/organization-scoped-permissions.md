@@ -57,7 +57,10 @@ The same rule decides who may call `Committees.CreateCommittee` for an organizat
 
 A read filter accepts a row when any one of its references is the organization's, which is right for finding a row and
 wrong for writing one: a motion that pairs the organization's meeting with another organization's committee would pass.
-The `Writes` filters therefore require every reference that is set to be the organization's. Create and update filters
+The `Writes` filters therefore require each reference listed above that is set to be the organization's. Two references
+are not checked: `TaskID` on a document or a comment, and `VotingElectionID` on a motion. A task and an election carry
+no committee or organization of their own to compare, so a manager can point a row of their organization at a task or an
+election they cannot read, and the view returns its name. Create and update filters
 are checked against the new values, and an update against the stored row too, so a manager cannot create a row for
 another organization's committee, file one there through a meeting of their own, or move one there.
 

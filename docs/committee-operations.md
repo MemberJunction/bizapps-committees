@@ -20,9 +20,31 @@ On the server, pass the acting user: `Execute(input, { provider, user })`. A ref
 (`FixedOrganizationID`): a new committee is created through the operation on the dialog's `Provider`, so a user
 who holds no Create permission on `Committees: Committees` can create one for an organization they may act for.
 The dialog then hides Status and Charter Document URL on create: the operation creates the committee Active with no
-charter URL. It gives its caller no seat in the committee, and a later edit of the committee's details is an edit of its
-Collaboration space, which Collaboration allows to a holder of `Configure Spaces` with an owner seat. Staff make those
-edits; `CommitteePermissionHelper` answers `CanEditCommittee: false` for an organization's manager.
+charter URL. The system user creates the committee and owns it. A caller who is Committees staff is also seated as an
+owner; an organization's manager is given no seat, and `CommitteePermissionHelper` answers `CanEditCommittee: false`
+for them. A later edit of the committee's details is an edit of its Collaboration space, which Collaboration allows to a
+holder of `Configure Spaces` with an owner seat, so the staff member who created the committee can make it and another
+staff member cannot until they are seated.
+
+### Who owns a committee
+
+Collaboration requires an owner seat for almost everything done to a committee: adding a term or a sub-committee,
+editing it, dissolving it. It gives that seat, which sees the Team band, only to someone who belongs to the committee's
+organization, unless the system user writes the seat, and on a space nobody is seated on only its owner may write the
+first seat.
+
+- A creator who belongs to the organization (or a committee with no organization) owns the committee themself: the
+  committee's driver seats them when the committee is saved. If that seat is refused, the save is taken back with the
+  reason, so no committee is left without an owner.
+- A creator who may create for the organization without belonging to it (`Committees Staff` hold Collaboration's
+  `Administer Spaces of Every Organization`) cannot hold that seat by their own save. For them the committee's
+  server-side save (`CommitteeEntityServer`, through `CommitteeOwnerSeats`) has the system user create the committee,
+  as `CreateCommittee` does, and then seat the creator as an owner, in one transaction. The dialog and a direct save
+  through the API both go this way. The creator needs Create on `Committees: Committees` as for any save.
+- A sub-committee is created the same way under a parent the system user owns. Under a parent it does not own (one
+  created before this release by someone outside its organization, for one), Collaboration refuses the save: "only
+  an owner of the parent may create a space under it".
+- A save inside a transaction group is not handed to the system user; it is refused with Collaboration's reason.
 
 The organization picker is offered on a new committee only. A committee's organization is its space's, set when the
 space is created and fixed afterwards, so the picker is read-only on a saved committee.

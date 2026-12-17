@@ -18,6 +18,7 @@ import {
 } from '@mj-biz-apps/committees-core';
 import { CommitteeOperationSupport } from './CommitteeOperationSupport.js';
 import { CommitteeOrganizationAccess } from './CommitteeOrganizationAccess.js';
+import { CommitteeOwnerSeats } from './CommitteeOwnerSeats.js';
 
 const COMMITTEES_ENTITY = 'Committees: Committees';
 
@@ -55,6 +56,10 @@ export class CreateCommitteeServerOperation extends CreateCommitteeOperation {
             const system = CommitteeOperationSupport.SystemUser();
             await this.checkReferences(request, provider, system);
             const committee = await this.createCommittee(input, request, provider, system);
+            // Staff run the committees they create; an organization's manager is given no seat.
+            if (await CommitteeOrganizationAccess.Current.IsCommitteesStaff(user, provider)) {
+                await CommitteeOwnerSeats.Seat(committee.ID, user.ID, provider);
+            }
             LogStatus(`[Committees] ${CommitteesOperation.CreateCommittee}: user ${user.ID} created committee ${committee.ID} for organization ${request.OrganizationID}`);
             return { CommitteeID: committee.ID, Name: committee.Name };
         });

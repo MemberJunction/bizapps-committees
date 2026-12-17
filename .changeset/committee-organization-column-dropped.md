@@ -2,7 +2,7 @@
 "@mj-biz-apps/committees-entities": minor
 ---
 
-**Breaking for raw SQL: `[__mj_BizAppsCommittees].[Committee].[OrganizationID]` is dropped** (`V202612161850__v6.3.x__Committee_Organization_From_Space`). The column has been in the schema since the 1.x baseline. A committee's organization is now its space's: `[__mj_BizAppsCollaboration].[Space].[OrganizationID]`, on the row with the committee's `ID`.
+**Breaking for raw SQL: `[__mj_BizAppsCommittees].[Committee].[OrganizationID]` is dropped** (`V202612170340__v6.3.x__Committee_Organization_From_Space`). The column has been in the schema since the 1.x baseline. A committee's organization is now its space's: `[__mj_BizAppsCollaboration].[Space].[OrganizationID]`, on the row with the committee's `ID`.
 
 This ships as a minor inside app major 7, which is the 6.3 line's major (`release-lines.json`), although dropping a column is a break under the no-breaking-changes policy. That is an exception the release owner has to approve; the alternative is a new major, which the line does not have.
 

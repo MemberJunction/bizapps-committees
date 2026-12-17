@@ -17,6 +17,7 @@ vi.mock('@mj-biz-apps/common-entities', () => ({
 
 const { CommitteeOperationSupport, COMMITTEES_OPERATION_FORBIDDEN } = await import('../CommitteeOperationSupport.js');
 const { CommitteeOrganizationAccess } = await import('../CommitteeOrganizationAccess.js');
+const { CommitteeOwnerSeats } = await import('../CommitteeOwnerSeats.js');
 const { CreateCommitteeServerOperation } = await import('../CreateCommitteeServerOperation.js');
 
 /** A committee row as the operation fills and saves it. */
@@ -29,6 +30,7 @@ const reads: RunViewParams[] = [];
 /** The committees of the organization the same-name read returns (the filter is trusted to have narrowed them). */
 let sameName: Array<{ ID: string; Name: string; OrganizationID: string }> = [];
 let mayAct = true;
+let callerIsStaff = false;
 /** The committee the parent read returns, or none. */
 let parentRow: { ID: string; Name: string; OrganizationID: string } | null = null;
 const saved: FakeCommittee[] = [];
@@ -55,6 +57,7 @@ beforeEach(() => {
     saved.length = 0;
     sameName = [];
     mayAct = true;
+    callerIsStaff = false;
     parentRow = null;
     vi.restoreAllMocks();
     vi.spyOn(CommitteeOperationSupport, 'InTransaction').mockImplementation(<T>(_p: IMetadataProvider, work: () => Promise<T>) => work());
@@ -69,6 +72,8 @@ beforeEach(() => {
         saved.push({ ...(entity as object as FakeCommittee) });
     });
     vi.spyOn(CommitteeOrganizationAccess.prototype, 'CanActForOrganization').mockImplementation(async () => mayAct);
+    vi.spyOn(CommitteeOrganizationAccess.prototype, 'IsCommitteesStaff').mockImplementation(async () => callerIsStaff);
+    vi.spyOn(CommitteeOwnerSeats, 'Seat').mockResolvedValue();
 });
 
 function run(name: string, parentID?: string): Promise<RemoteOpResult<CreateCommitteeOutput>> {
@@ -143,5 +148,28 @@ describe('CreateCommitteeServerOperation', () => {
         const r = await run('Finance Committee');
         expect(r.ResultCode).toBe(COMMITTEES_OPERATION_FORBIDDEN);
         expect(saved).toHaveLength(0);
+    });
+
+    describe('the caller\'s seat', () => {
+        it('is an owner seat for a Committees staff caller, written after the committee is saved', async () => {
+            callerIsStaff = true;
+            const result = await run('Finance');
+            expect(result.Success).toBe(true);
+            expect(CommitteeOwnerSeats.Seat).toHaveBeenCalledWith(COMMITTEE_ID, caller.ID, provider);
+            expect(saved).toHaveLength(1);
+        });
+
+        it('is not given to a caller who is not staff: an organization\'s manager holds no seat', async () => {
+            const result = await run('Finance');
+            expect(result.Success).toBe(true);
+            expect(CommitteeOwnerSeats.Seat).not.toHaveBeenCalled();
+        });
+
+        it('is not written when the committee is refused', async () => {
+            callerIsStaff = true;
+            mayAct = false;
+            await run('Finance');
+            expect(CommitteeOwnerSeats.Seat).not.toHaveBeenCalled();
+        });
     });
 });

@@ -5,7 +5,7 @@
  * Management application grants CanAdmin, or Committees Staff), an outsider (no UI, Developer or Committees
  * role), a BizApps Common organization with a person who belongs to it (an Active membership-type
  * relationship), a second organization and a committee type with a term length from the database, creates
- * its own committees, and removes them. OP10 saves a committee directly, as the standard dialog does.
+ * its own committees, and removes them. OP10 saves a committee directly, as the standard dialog does, and uses it.
  */
 import {
     Assert,
@@ -41,6 +41,7 @@ const REFUSED = 'REFUSED';
 const NOT_FOUND = 'Record not found.';
 const STAFF_APPLICATION = 'Committee Management';
 const STAFF_ROLE = 'Committees Staff';
+const E_SPACE_MEMBER = 'MJ_BizApps_Collaboration: Space Members';
 const EVERY_ORGANIZATION_AUTHORIZATION = 'Administer Spaces of Every Organization';
 
 interface IDRow { ID: string; }
@@ -156,10 +157,30 @@ async function directCommittee(ctx: IntegrationCheckContext, user: UserInfo, org
     return committee;
 }
 
+/**
+ * A committee its creator does not belong to the organization of is still the creator's to run: they hold its
+ * owner seat, so a first member (and the term that takes), an edit and a sub-committee all go through.
+ */
+async function assertStaffCanUseCommittee(ctx: IntegrationCheckContext, staff: UserInfo, committee: CommitteeEntityCustom): Promise<void> {
+    const f = F();
+    const seats = await FindRows<{ Band: string }>(ctx, E_SPACE_MEMBER, `SpaceID = '${committee.ID}' AND UserID = '${staff.ID}' AND Status = 'Active'`, ['Band']);
+    Assert(seats.length === 1 && seats[0].Band === 'Team', `the creator holds one Active Team seat on the committee: ${JSON.stringify(seats)}`);
+    const member = await new SetCommitteeMemberServerOperation().Execute({ CommitteeID: committee.ID, PersonID: f.PersonID, Active: true }, { provider: provider(ctx), user: staff });
+    Assert(member.Success && member.Output?.TermCreated === true && member.Output.MembershipCreated, `first member and its term: ${member.ResultCode} ${member.ErrorMessage ?? ''}`);
+    committee.Description = 'edited by its creator';
+    const edited = await committee.Save();
+    Assert(edited, `the creator edits the committee: ${committee.LatestResult?.CompleteMessage ?? ''}`);
+    const child = await directCommittee(ctx, staff, f.OrganizationID, `${f.Name} F sub`);
+    child.ParentID = committee.ID;
+    const childStored = await child.Save();
+    if (childStored) f.Created.unshift(child.ID);
+    Assert(childStored, `the creator adds a sub-committee: ${child.LatestResult?.CompleteMessage ?? ''}`);
+}
+
 export const CommitteeOperationsChecks: NamedCheck[] = [
     {
         Id: 'committee-operations.OP1',
-        Name: 'OP1 — staff creates a committee for an organization: private by default, Active, owned by it, name normalized',
+        Name: 'OP1 — staff creates a committee for an organization: private by default, Active, owned by it, name normalized, the staff caller seated on it',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
@@ -172,6 +193,8 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             Assert(r.Output!.Name === f.Name, `name stored as '${r.Output!.Name}'`);
             const [row] = await FindRows<{ IsPublic: boolean; Status: string; OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${f.CommitteeID}'`, ['IsPublic', 'Status', 'OrganizationID']);
             Assert(row.IsPublic === false && row.Status === 'Active' && row.OrganizationID.toLowerCase() === f.OrganizationID.toLowerCase(), `row: ${JSON.stringify(row)}`);
+            const seats = await FindRows<{ Band: string }>(ctx, E_SPACE_MEMBER, `SpaceID = '${f.CommitteeID}' AND UserID = '${f.Staff.ID}' AND Status = 'Active'`, ['Band']);
+            Assert(seats.length === 1 && seats[0].Band === 'Team', `the staff caller holds one Active Team seat on the committee: ${JSON.stringify(seats)}`);
         },
     },
     {
@@ -290,25 +313,26 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
     },
     {
         Id: 'committee-operations.OP10',
-        Name: 'OP10 — Committees Staff saves a committee directly for an organization they do not belong to; the same user without the role is refused by Collaboration',
+        Name: 'OP10 — Committees Staff saves a committee directly for an organization they do not belong to, own it, and can add a member, edit it and add a sub-committee; the same user without the role is refused by Collaboration',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
             // Collaboration lets a user name an organization on a new top-level space only when they belong to it or hold
             // 'Administer Spaces of Every Organization'. Staff work across organizations, so the role carries it.
             const plain = await withRoles(ctx, f.Outsider, ['UI', 'Space Participant']);
-            const refused = await directCommittee(ctx, plain, f.OtherOrganizationID, `${f.Name} F`);
+            const refused = await directCommittee(ctx, plain, f.OrganizationID, `${f.Name} F`);
             const saved = await refused.Save();
             if (saved) f.Created.push(refused.ID);
             const why = refused.LatestResult?.CompleteMessage ?? '';
             Assert(!saved && why.includes(EVERY_ORGANIZATION_AUTHORIZATION), `without the role the save is refused by Collaboration's organization rule (saved: ${saved}): ${why}`);
             const staff = await withRoles(ctx, f.Outsider, [STAFF_ROLE, 'UI', 'Space Participant']);
-            const committee = await directCommittee(ctx, staff, f.OtherOrganizationID, `${f.Name} F`);
+            const committee = await directCommittee(ctx, staff, f.OrganizationID, `${f.Name} F`);
             const stored = await committee.Save();
             if (stored) f.Created.push(committee.ID);
             Assert(stored, `Committees Staff saves the committee directly: ${committee.LatestResult?.CompleteMessage ?? ''}`);
             const [row] = await FindRows<{ OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${committee.ID}'`, ['OrganizationID']);
-            Assert(row?.OrganizationID?.toLowerCase() === f.OtherOrganizationID.toLowerCase(), `the committee is the organization's: ${JSON.stringify(row)}`);
+            Assert(row?.OrganizationID?.toLowerCase() === f.OrganizationID.toLowerCase(), `the committee is the organization's: ${JSON.stringify(row)}`);
+            await assertStaffCanUseCommittee(ctx, staff, committee);
         },
     },
 ];

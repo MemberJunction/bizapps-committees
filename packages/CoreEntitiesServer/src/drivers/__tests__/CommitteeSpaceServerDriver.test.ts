@@ -467,4 +467,60 @@ describe('CommitteeSpaceServerDriver & TermSpaceServerDriver (C4)', () => {
         expect(res.ok).toBe(false);
         expect(res.message).toContain('2026 Officer Election');
     });
+
+    describe('owner seat of a new committee', () => {
+        const SEATS = 'MJ_BizApps_Collaboration: Space Members';
+
+        interface SeatDouble {
+            SpaceID?: string; UserID?: string; SpaceRoleTypeID?: string; Band?: string; Status?: string;
+            LatestResult: { CompleteMessage: string };
+            NewRecord: () => void;
+            Save: () => Promise<boolean>;
+        }
+
+        function seatProvider(existingSeats: object[], saved: boolean, readOk: boolean = true): { provider: IMetadataProvider; seat: SeatDouble } {
+            const provider = makeProvider((entity) => entity === SEATS
+                ? { Success: readOk, Results: existingSeats, ErrorMessage: readOk ? undefined : 'the read failed' }
+                : { Success: true, Results: [] });
+            const seat: SeatDouble = {
+                LatestResult: { CompleteMessage: 'Seat refused: the person does not belong to the organization.' },
+                NewRecord: vi.fn(),
+                Save: vi.fn(async () => saved),
+            };
+            provider.GetEntityObject = vi.fn(async () => seat) as IMetadataProvider['GetEntityObject'];
+            return { provider, seat };
+        }
+
+        function createContext(provider: IMetadataProvider): SpaceChangeContext {
+            return { ...makeBaseContext(makeSpace(), provider), kind: 'Create' } as SpaceChangeContext;
+        }
+
+        it('has the owner seat themself: the seat is read and saved as the acting user', async () => {
+            const { provider, seat } = seatProvider([], true);
+            await new CommitteeSpaceServerDriver().OnSpaceChanged(createContext(provider));
+            expect(provider.GetEntityObject).toHaveBeenCalledWith(SEATS, ACTING_USER);
+            expect(vi.mocked(provider.RunView).mock.calls[0][1]).toBe(ACTING_USER);
+            expect(seat.Save).toHaveBeenCalledTimes(1);
+            expect(seat).toMatchObject({ SpaceID: COMMITTEE_ID, UserID: OWNER_ID, SpaceRoleTypeID: 'role-owner', Band: 'Team', Status: 'Active' });
+        });
+
+        it('throws with the reason when the owner seat is not saved', async () => {
+            const { provider } = seatProvider([], false);
+            await expect(new CommitteeSpaceServerDriver().OnSpaceChanged(createContext(provider)))
+                .rejects.toThrow(`The owner seat of committee ${COMMITTEE_ID} could not be saved: Seat refused: the person does not belong to the organization.`);
+        });
+
+        it('throws when the seats cannot be read, and saves nothing', async () => {
+            const { provider, seat } = seatProvider([], true, false);
+            await expect(new CommitteeSpaceServerDriver().OnSpaceChanged(createContext(provider)))
+                .rejects.toThrow(`The seats of committee ${COMMITTEE_ID} could not be read: the read failed`);
+            expect(seat.Save).not.toHaveBeenCalled();
+        });
+
+        it('leaves an owner who already holds a seat alone', async () => {
+            const { provider, seat } = seatProvider([{ ID: 'seat-1' }], true);
+            await new CommitteeSpaceServerDriver().OnSpaceChanged(createContext(provider));
+            expect(seat.Save).not.toHaveBeenCalled();
+        });
+    });
 });

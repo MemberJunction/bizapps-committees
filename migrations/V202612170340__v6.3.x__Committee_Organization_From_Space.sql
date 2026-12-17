@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migration: V202612161850__v6.3.x__Committee_Organization_From_Space.sql
+-- Migration: V202612170340__v6.3.x__Committee_Organization_From_Space.sql
 --
 -- A committee's organization is its space's organization.
 --
@@ -38,7 +38,7 @@
 --     ObjectiveSummary, KpiTargetSummary, CalendarSyncProvider, CalendarSyncBindingID, AssistantIndexingPolicy and
 --     ContactPrivacyLevel;
 --   - writes both entities' views and procedures over those fields, with Committees: Committees on a layered base
---     view (vwCommitteesGenerated; V202612161851 is the wrapper);
+--     view (vwCommitteesGenerated; V202612170341 is the wrapper);
 --   - rewrites spCreate for the other nine entities in the form this CodeGen version emits, and records the
 --     schema's index metadata.
 -- It has no schema-sync calls and no spDeleteUnneededEntityFields call (omitRecurringScriptsFromLog). The metadata
@@ -46,7 +46,7 @@
 -- =============================================================================
 
 IF COL_LENGTH(N'__mj_BizAppsCollaboration.Space', N'OrganizationID') IS NULL
-    THROW 51000, N'bizapps-committees V202612161850 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.', 1;
+    THROW 51000, N'bizapps-committees V202612170340 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.', 1;
 GO
 
 DECLARE @Differing INT = (
@@ -58,7 +58,7 @@ DECLARE @Differing INT = (
       AND s.[OrganizationID] <> c.[OrganizationID]
 );
 IF @Differing > 0
-    RAISERROR(N'bizapps-committees V202612161850: %d committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', 10, 1, @Differing) WITH NOWAIT;
+    RAISERROR(N'bizapps-committees V202612170340: %d committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', 10, 1, @Differing) WITH NOWAIT;
 GO
 
 UPDATE s
@@ -121,7 +121,7 @@ WHERE [EntityID] = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE'
 GO
 
 -- The base view reads the committee's organization from its space. It is written here so the view is valid, with
--- the columns V202612161851's wrapper gives it (every Space field as of BizApps Collaboration 7.0.0, then the
+-- the columns V202612170341's wrapper gives it (every Space field as of BizApps Collaboration 7.0.0, then the
 -- organization's name), until that file replaces it.
 CREATE OR ALTER VIEW [${flyway:defaultSchema}].[vwCommittees]
 AS
@@ -226,7 +226,7 @@ GO
  * ==== CODEGEN OUTPUT - DO NOT EDIT BELOW THIS LINE ====
  * Generated automatically by MemberJunction CodeGen 6.3.0-edge.4 (this repo's mj.config.cjs) after the DDL above and
  * this repo's metadata, with Committees: Committees set to a layered base view (vwCommitteesGenerated); see
- * V202612161851.
+ * V202612170341.
  */
 
 /* SQL text to insert 7 new entity field(s) */

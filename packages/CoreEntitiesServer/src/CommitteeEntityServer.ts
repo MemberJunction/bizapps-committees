@@ -10,9 +10,14 @@
  * Committees saved together in one transaction group are also checked against each other's names.
  *
  * Who the rules bind is decided by {@link ScopedManagerWrites.Binds}; everyone else saves as before.
+ *
+ * One more case is handled here for every caller: a new committee whose creator Collaboration would not seat as
+ * its owner is saved by the system user, who then seats the creator ({@link CommitteeOwnerSeats}).
  */
 import {
     BaseEntity,
+    BaseEntityResult,
+    EntityPermissionType,
     type EntitySaveOptions,
     type IMetadataProvider,
     type TransactionGroupBase,
@@ -26,6 +31,7 @@ import { CommitteeOperationRules } from '@mj-biz-apps/committees-core';
 import { CommitteeEntityCustom } from '@mj-biz-apps/committees-entities';
 import { CommitteeOperationSupport } from './operations/CommitteeOperationSupport.js';
 import { CommitteeOrganizationAccess } from './operations/CommitteeOrganizationAccess.js';
+import { CommitteeOwnerSeats } from './operations/CommitteeOwnerSeats.js';
 import { ScopedManagerWrites } from './ScopedManagerWrites.js';
 
 const COMMITTEES_ENTITY = 'Committees: Committees';
@@ -41,6 +47,12 @@ interface CommitteeNameRow {
 /** A bound caller's save that must run under the organization's lock. */
 interface LockScope {
     OrganizationID: string;
+    User: UserInfo;
+    Provider: IMetadataProvider;
+}
+
+/** The creator of a new committee the system user must save, and the provider the save runs on. */
+interface CreatorScope {
     User: UserInfo;
     Provider: IMetadataProvider;
 }
@@ -64,6 +76,8 @@ class SaveNotCompleted extends Error {}
 @RegisterClass(BaseEntity, COMMITTEES_ENTITY)
 export class CommitteeEntityServer extends CommitteeEntityCustom {
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
+        const creator = await this.creatorWhoCannotOwn();
+        if (creator != null) return this.saveOwnedBySystem(creator);
         const scope = await this.lockScope();
         if (scope == null) return super.Save(options);
         const name = CommitteeOperationRules.NormalizeName(this.Name);
@@ -77,6 +91,39 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
         } catch (error) {
             if (error instanceof SaveNotCompleted) return false;
             throw error;
+        }
+    }
+
+    /**
+     * The creator of this new committee when Collaboration would refuse them its owner seat, or null. Null too when
+     * the creator may not create committees or the committee does not validate, so the ordinary save reports that,
+     * and inside a transaction group, whose rows are written together later.
+     */
+    private async creatorWhoCannotOwn(): Promise<CreatorScope | null> {
+        const user = this.ContextCurrentUser;
+        const provider = ScopedManagerWrites.ProviderOf(this);
+        if (this.IsSaved || user == null || provider == null || this.TransactionGroup != null) return null;
+        const organizationID = await CommitteeOwnerSeats.OrganizationOfNew(this.OrganizationID, this.ParentID, provider);
+        if (organizationID == null) return null;
+        if (!(await CommitteeOwnerSeats.CreatorNeedsSystemOwner(organizationID, user, provider))) return null;
+        if (!this.CheckPermissions(EntityPermissionType.Create, false)) return null;
+        if (!(await this.ValidateAsync()).Success) return null;
+        return { User: user, Provider: provider };
+    }
+
+    /** Has the system user save the committee and seat its creator, then loads the saved row into this object. */
+    private async saveOwnedBySystem(creator: CreatorScope): Promise<boolean> {
+        try {
+            const committeeID = await CommitteeOwnerSeats.CreateOwnedBySystem(this, creator.User, creator.Provider);
+            if (await this.Load(committeeID)) return true;
+            throw new Error('The committee was saved but could not be read back.');
+        } catch (error) {
+            const result = new BaseEntityResult();
+            result.Success = false;
+            result.Type = 'create';
+            result.Message = error instanceof Error ? error.message : String(error);
+            this.ResultHistory.push(result);
+            return false;
         }
     }
 

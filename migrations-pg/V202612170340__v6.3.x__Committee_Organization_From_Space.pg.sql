@@ -1,6 +1,6 @@
--- @mj-pg-provenance: split-bake v1 source=V202612161850__v6.3.x__Committee_Organization_From_Space.sql source-sha256=017d249df1b4f8171953a330c60bdba76866dad6a800986413f2c5cc00f26739 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202612170340__v6.3.x__Committee_Organization_From_Space.sql source-sha256=95befbfaae05f386c49f83cb3e165082519e45a39e8d19630eac8fe278a89d11 mode=needs-hand-rebaked
 -- ============================================================================
--- MemberJunction PostgreSQL Migration — V202612161850__v6.3.x__Committee_Organization_From_Space.sql
+-- MemberJunction PostgreSQL Migration — V202612170340__v6.3.x__Committee_Organization_From_Space.sql
 -- Split-and-regenerate with INLINE NATIVE CodeGen baking: hand-written DDL transpiled
 -- (AST dialect), hand-finished statements marked below, metadata DML inline,
 -- and CodeGen objects (views/sprocs/triggers/grants) baked natively from `mj codegen`.
@@ -13,7 +13,7 @@ SET search_path TO __mj_bizappscommittees, public;
 SET standard_conforming_strings = on;
 
 -- =============================================================================
--- Migration: V202612161850__v6.3.x__Committee_Organization_From_Space.sql
+-- Migration: V202612170340__v6.3.x__Committee_Organization_From_Space.sql
 --
 -- A committee's organization is its space's organization.
 --
@@ -52,7 +52,7 @@ SET standard_conforming_strings = on;
 --     ObjectiveSummary, KpiTargetSummary, CalendarSyncProvider, CalendarSyncBindingID, AssistantIndexingPolicy and
 --     ContactPrivacyLevel;
 --   - writes both entities' views and procedures over those fields, with Committees: Committees on a layered base
---     view (vwCommitteesGenerated; V202612161851 is the wrapper);
+--     view (vwCommitteesGenerated; V202612170341 is the wrapper);
 --   - rewrites spCreate for the other nine entities in the form this CodeGen version emits, and records the
 --     schema's index metadata.
 -- It has no schema-sync calls and no spDeleteUnneededEntityFields call (omitRecurringScriptsFromLog). The metadata
@@ -66,7 +66,7 @@ BEGIN
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = '__mj_bizappscollaboration' AND table_name = 'Space' AND column_name = 'OrganizationID'
   ) THEN
-    RAISE EXCEPTION 'bizapps-committees V202612161850 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.';
+    RAISE EXCEPTION 'bizapps-committees V202612170340 needs Space.OrganizationID from bizapps-collaboration (its migration V202612161700). Upgrade bizapps-collaboration first, then run this migration again.';
   END IF;
 END $$;
 
@@ -84,7 +84,7 @@ BEGIN
     AND NOT "c"."OrganizationID" IS NULL
     AND "s"."OrganizationID" <> "c"."OrganizationID";
   IF v_differing > 0 THEN
-    RAISE WARNING 'bizapps-committees V202612161850: % committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', v_differing;
+    RAISE WARNING 'bizapps-committees V202612170340: % committee(s) name an organization other than the one their space names. The space''s organization is kept; the committee''s own value is dropped with the column.', v_differing;
   END IF;
 END $$;
 
@@ -250,7 +250,7 @@ BEGIN
     FROM pg_rewrite rw WHERE rw.rulename <> '_RETURN' AND (rw.ev_class = ANY (v_roots) OR rw.ev_class IN (SELECT view_oid FROM "cmt_1850_deps"))
   ) AS b;
   IF v_blockers IS NOT NULL THEN
-    RAISE EXCEPTION 'bizapps-committees V202612161850 drops Committee."OrganizationID" and rebuilds the views over it, and cannot put these back: %. Drop them, run this migration again, and create them again afterwards.', v_blockers;
+    RAISE EXCEPTION 'bizapps-committees V202612170340 drops Committee."OrganizationID" and rebuilds the views over it, and cannot put these back: %. Drop them, run this migration again, and create them again afterwards.', v_blockers;
   END IF;
 
   FOR r IN
@@ -330,7 +330,7 @@ WHERE
   "EntityID" = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE' AND "Name" = 'OrganizationID';
 
 /* The base view reads the committee's organization from its space. It is written here so the view is valid, with
-   the columns V202612161851's wrapper gives it (every Space field as of BizApps Collaboration 7.0.0, then the
+   the columns V202612170341's wrapper gives it (every Space field as of BizApps Collaboration 7.0.0, then the
    organization's name), until that file replaces it. */
 CREATE OR REPLACE VIEW __mj_bizappscommittees."vwCommittees" AS
 SELECT

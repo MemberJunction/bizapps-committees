@@ -1,5 +1,17 @@
 # @mj-biz-apps/committees-actions
 
+## 7.2.0
+
+### Minor Changes
+
+- 1a23a0b: Add migration `V202612170330__v7.2.x__Drop_Legacy_Hierarchy_Functions` (SQL Server and PostgreSQL) dropping the six remaining orphaned legacy hierarchy functions (`fnAgendaItemParentAgendaItemID_{GetHierarchyMeta,GetDescendants,GetAncestors}` and `fnCommitteeParentCommitteeID_{GetHierarchyMeta,GetDescendants,GetAncestors}`, plus their PostgreSQL snake_case counterparts) left behind after `V202611281200` dropped `AgendaItem` and `Committee.ParentCommitteeID`.
+
+### Patch Changes
+
+- Updated dependencies [1a23a0b]
+  - @mj-biz-apps/committees-core@7.2.0
+  - @mj-biz-apps/committees-entities@7.2.0
+
 ## 7.1.0
 
 ### Minor Changes

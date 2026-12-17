@@ -14,7 +14,7 @@ import {
     type NamedCheck,
 } from '@memberjunction/testing-integration/registry';
 import { UserInfo, type IMetadataProvider } from '@memberjunction/core';
-import type { CommitteeEntityCustom } from '@mj-biz-apps/committees-entities';
+import type { CommitteeEntityCustom, TermEntityCustom } from '@mj-biz-apps/committees-entities';
 import { RegisterClass } from '@memberjunction/global';
 import {
     COMMITTEE_ORGANIZATION_ACCESS_KEY,
@@ -159,7 +159,8 @@ async function directCommittee(ctx: IntegrationCheckContext, user: UserInfo, org
 
 /**
  * A committee its creator does not belong to the organization of is still the creator's to run: they hold its
- * owner seat, so a first member (and the term that takes), an edit and a sub-committee all go through.
+ * owner seat, so a first member (and the term that takes), an edit, a sub-committee, a term saved directly and a
+ * dissolution all go through.
  */
 async function assertStaffCanUseCommittee(ctx: IntegrationCheckContext, staff: UserInfo, committee: CommitteeEntityCustom): Promise<void> {
     const f = F();
@@ -170,11 +171,24 @@ async function assertStaffCanUseCommittee(ctx: IntegrationCheckContext, staff: U
     committee.Description = 'edited by its creator';
     const edited = await committee.Save();
     Assert(edited, `the creator edits the committee: ${committee.LatestResult?.CompleteMessage ?? ''}`);
-    const child = await directCommittee(ctx, staff, f.OrganizationID, `${f.Name} F sub`);
+    const child = await directCommittee(ctx, staff, f.OrganizationID, `${committee.Name} sub`);
     child.ParentID = committee.ID;
     const childStored = await child.Save();
     if (childStored) f.Created.unshift(child.ID);
     Assert(childStored, `the creator adds a sub-committee: ${child.LatestResult?.CompleteMessage ?? ''}`);
+    await assertCreatorCanAddTermAndDissolve(ctx, staff, child);
+}
+
+/** The creator saves a term on their committee directly (no operation), then dissolves the committee. */
+async function assertCreatorCanAddTermAndDissolve(ctx: IntegrationCheckContext, creator: UserInfo, committee: CommitteeEntityCustom): Promise<void> {
+    const term = await provider(ctx).GetEntityObject<TermEntityCustom>(E_TERM, creator);
+    term.NewRecord();
+    term.CommitteeID = committee.ID; term.Name = 'Direct term'; term.StartDate = UtcToday(); term.Status = 'Active';
+    const termStored = await term.Save();
+    Assert(termStored, `the creator adds a term directly: ${term.LatestResult?.CompleteMessage ?? ''}`);
+    committee.Status = 'Dissolved';
+    const dissolved = await committee.Save();
+    Assert(dissolved, `the creator dissolves the committee: ${committee.LatestResult?.CompleteMessage ?? ''}`);
 }
 
 export const CommitteeOperationsChecks: NamedCheck[] = [
@@ -313,7 +327,7 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
     },
     {
         Id: 'committee-operations.OP10',
-        Name: 'OP10 — Committees Staff saves a committee directly for an organization they do not belong to, own it, and can add a member, edit it and add a sub-committee; the same user without the role is refused by Collaboration',
+        Name: 'OP10 — Committees Staff saves a committee directly for an organization they do not belong to, own it, and can add a member, edit it, add a sub-committee, add a term to that and dissolve it; the same user without the role is refused by Collaboration',
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
@@ -333,6 +347,20 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const [row] = await FindRows<{ OrganizationID: string }>(ctx, E_COMMITTEE, `ID = '${committee.ID}'`, ['OrganizationID']);
             Assert(row?.OrganizationID?.toLowerCase() === f.OrganizationID.toLowerCase(), `the committee is the organization's: ${JSON.stringify(row)}`);
             await assertStaffCanUseCommittee(ctx, staff, committee);
+        },
+    },
+    {
+        Id: 'committee-operations.OP11',
+        Name: 'OP11 — a Developer who belongs to no organization saves a committee directly for one and can run it the same way',
+        RequiresMutation: true,
+        Fn: async (ctx: IntegrationCheckContext) => {
+            const f = F();
+            const developer = await withRoles(ctx, f.Outsider, ['Developer', 'UI', 'Space Participant']);
+            const committee = await directCommittee(ctx, developer, f.OrganizationID, `${f.Name} G`);
+            const stored = await committee.Save();
+            if (stored) f.Created.push(committee.ID);
+            Assert(stored, `a Developer saves the committee directly: ${committee.LatestResult?.CompleteMessage ?? ''}`);
+            await assertStaffCanUseCommittee(ctx, developer, committee);
         },
     },
 ];

@@ -22,8 +22,8 @@ export interface CommitteeDialogResult {
  *   who holds no Create permission on committees can create one for an organization they may act
  *   for (see `docs/committee-operations.md`). The operation creates it Active with no charter URL, owned
  *   by the system user. A later edit is an edit of the committee's space, which Collaboration allows to a
- *   holder of 'Configure Spaces' with an owner seat: a Committees staff caller is given one, an
- *   organization's manager is not;
+ *   holder of 'Configure Spaces' with an owner seat: a Committees staff caller holds the authorization and
+ *   is given the seat, an organization's manager is not;
  * - `AllowedTypeIDs` limits the committee types offered, `DefaultTypeID` preselects one;
  * - `Provider` is the data provider every load and save goes through (the default provider
  *   otherwise);

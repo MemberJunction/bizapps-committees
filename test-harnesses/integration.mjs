@@ -9,6 +9,7 @@
  *   node test-harnesses/integration.mjs pg-parity-and-boundary
  *   node test-harnesses/integration.mjs committee-operations
  *   node test-harnesses/integration.mjs organization-scope
+ *   node test-harnesses/integration.mjs seat-holder-writes
  *   DB_PLATFORM=postgresql node test-harnesses/integration.mjs
  *
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
@@ -34,6 +35,7 @@ const DEFAULT_BUNDLES = [
     'pg-parity-and-boundary',
     'committee-operations',
     'organization-scope',
+    'seat-holder-writes',
 ];
 
 const args = process.argv.slice(2);

@@ -6,7 +6,7 @@
  * Committees staff. Every other caller is decided by their own roles' permissions and row filters.
  */
 import type { BaseEntity, IMetadataProvider, UserInfo } from '@memberjunction/core';
-import { UUIDsEqual } from '@memberjunction/global';
+import { IsValidUUID, UUIDsEqual } from '@memberjunction/global';
 import { CommitteeOperationSupport } from './operations/CommitteeOperationSupport.js';
 import { CommitteeOrganizationAccess } from './operations/CommitteeOrganizationAccess.js';
 
@@ -24,9 +24,18 @@ export class ScopedManagerWrites {
         return provider != null && 'EntityByName' in provider && 'GetEntityObject' in provider ? (provider as typeof provider & IMetadataProvider) : null;
     }
 
-    /** True when the field named `name` changed, on the row itself or on the parent row it extends. */
-    public static Changed(entity: BaseEntity, name: string): boolean {
-        return entity.GetFieldByName(name)?.Dirty === true || entity.ISAParentEntity?.GetFieldByName(name)?.Dirty === true;
+    /**
+     * The stored values of `fields` for the saved row `id` of `entityName`, read as the system user past every
+     * cache; null when no such row is stored. A rule that asks what a save changes compares the row with these,
+     * never with the values the entity object was loaded with: those are whatever the caller handed over, so a
+     * row could claim it already holds the change.
+     */
+    public static async Stored<T extends object>(entityName: string, id: string, fields: string[], provider: IMetadataProvider): Promise<T | null> {
+        if (!IsValidUUID(id)) return null;
+        const [rows] = await CommitteeOperationSupport.Read<T>([{
+            EntityName: entityName, ExtraFilter: `ID = '${id}'`, Fields: fields, MaxRows: 1, BypassCache: true, ResultType: 'simple',
+        }], provider, CommitteeOperationSupport.SystemUser(), 'stored row');
+        return rows[0] ?? null;
     }
 
     /**

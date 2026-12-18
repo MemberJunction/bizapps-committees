@@ -24,7 +24,9 @@ import {
     SetCommitteeMemberServerOperation,
 } from '@mj-biz-apps/committees-core-entities-server';
 import {
+    DeleteCommittee,
     DeleteRow,
+    DeleteTerm,
     E_COMMITTEE,
     E_MEMBERSHIP,
     E_ORGANIZATION,
@@ -35,6 +37,7 @@ import {
     ProviderOf,
     Quote,
     UtcToday,
+    WithRoles,
 } from '../fixture.js';
 
 const REFUSED = 'REFUSED';
@@ -115,9 +118,9 @@ async function teardown(ctx: IntegrationCheckContext): Promise<void> {
             for (const membership of await FindRows<IDRow>(ctx, E_MEMBERSHIP, `TermID = '${term.ID}'`, ['ID'])) {
                 await DeleteRow(ctx, E_MEMBERSHIP, membership.ID);
             }
-            await DeleteRow(ctx, E_TERM, term.ID);
+            await DeleteTerm(ctx, term.ID);
         }
-        await DeleteRow(ctx, E_COMMITTEE, committeeID);
+        await DeleteCommittee(ctx, committeeID);
     }
     fixture = null;
 }
@@ -136,17 +139,6 @@ function registerHostAccess(): void {
         }
     }
     void HostOrganizationAccess;
-}
-
-/** `user` holding exactly `roleNames`: what the roles grant, and nothing the real user's other roles add. */
-async function withRoles(ctx: IntegrationCheckContext, user: UserInfo, roleNames: string[]): Promise<UserInfo> {
-    const roles = await FindRows<IDRow & { Name: string }>(ctx, 'MJ: Roles', `Name IN (${roleNames.map((n) => `'${Quote(n)}'`).join(', ')})`, ['ID', 'Name']);
-    Assert(roles.length === roleNames.length, `the MJ roles ${roleNames.join(', ')} exist (push the metadata first)`);
-    return new UserInfo(provider(ctx), {
-        ID: user.ID, Name: user.Name, FirstName: user.FirstName, LastName: user.LastName, Email: user.Email,
-        Type: user.Type, IsActive: user.IsActive,
-        UserRoles: roles.map((r) => ({ UserID: user.ID, RoleID: r.ID, Role: r.Name })),
-    });
 }
 
 /** A new committee as the standard dialog saves it: the entity, directly, as `user`. */
@@ -171,6 +163,10 @@ async function assertStaffCanUseCommittee(ctx: IntegrationCheckContext, staff: U
     committee.Description = 'edited by its creator';
     const edited = await committee.Save();
     Assert(edited, `the creator edits the committee: ${committee.LatestResult?.CompleteMessage ?? ''}`);
+    // A change to the committee's own columns alone, which Collaboration allows to a holder of `Configure Spaces`
+    committee.MissionStatement = 'set by its creator';
+    const configured = await committee.Save();
+    Assert(configured, `the creator changes the committee's own details: ${committee.LatestResult?.CompleteMessage ?? ''}`);
     const child = await directCommittee(ctx, staff, f.OrganizationID, `${committee.Name} sub`);
     child.ParentID = committee.ID;
     const childStored = await child.Save();
@@ -333,13 +329,13 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
             const f = F();
             // Collaboration lets a user name an organization on a new top-level space only when they belong to it or hold
             // 'Administer Spaces of Every Organization'. Staff work across organizations, so the role carries it.
-            const plain = await withRoles(ctx, f.Outsider, ['UI', 'Space Participant']);
+            const plain = await WithRoles(ctx, f.Outsider, ['UI', 'Space Participant']);
             const refused = await directCommittee(ctx, plain, f.OrganizationID, `${f.Name} F`);
             const saved = await refused.Save();
             if (saved) f.Created.push(refused.ID);
             const why = refused.LatestResult?.CompleteMessage ?? '';
             Assert(!saved && why.includes(EVERY_ORGANIZATION_AUTHORIZATION), `without the role the save is refused by Collaboration's organization rule (saved: ${saved}): ${why}`);
-            const staff = await withRoles(ctx, f.Outsider, [STAFF_ROLE, 'UI', 'Space Participant']);
+            const staff = await WithRoles(ctx, f.Outsider, [STAFF_ROLE, 'UI', 'Space Participant']);
             const committee = await directCommittee(ctx, staff, f.OrganizationID, `${f.Name} F`);
             const stored = await committee.Save();
             if (stored) f.Created.push(committee.ID);
@@ -355,7 +351,7 @@ export const CommitteeOperationsChecks: NamedCheck[] = [
         RequiresMutation: true,
         Fn: async (ctx: IntegrationCheckContext) => {
             const f = F();
-            const developer = await withRoles(ctx, f.Outsider, ['Developer', 'UI', 'Space Participant']);
+            const developer = await WithRoles(ctx, f.Outsider, ['Developer', 'UI', 'Space Participant']);
             const committee = await directCommittee(ctx, developer, f.OrganizationID, `${f.Name} G`);
             const stored = await committee.Save();
             if (stored) f.Created.push(committee.ID);

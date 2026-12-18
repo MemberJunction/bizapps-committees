@@ -86,7 +86,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Memberships"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Memberships",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Membership Creates",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Membership Updates"
     }
   },
   {
@@ -116,7 +118,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Meeting Governance"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Meeting Governance",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Committee Records",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Committee Records"
     }
   },
   {
@@ -146,7 +150,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Motions"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Motions",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Motion Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Motion Writes"
     }
   },
   {
@@ -176,7 +182,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Minutes"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Minutes",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Minute Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Minute Writes"
     }
   },
   {
@@ -206,7 +214,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Artifacts"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Artifacts",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Document Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Document Writes"
     }
   },
   {
@@ -236,7 +246,9 @@
       "CanRead": 1,
       "CanUpdate": 1,
       "CanDelete": 0,
-      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Comments"
+      "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Collaboration: Data Reach - Committees: Comments",
+      "CreateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Comment Writes",
+      "UpdateRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Seat Holder Comment Writes"
     }
   },
   {
@@ -657,6 +669,90 @@
       "CanUpdate": false,
       "CanDelete": false,
       "ReadRLSFilterID": "@lookup:MJ: Row Level Security Filters.Name=Committees: Organization Committee Spaces"
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "B3EC3393-C090-499A-9AC8-42AA59BE142A"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Memberships",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "0E97C17B-56B2-4F48-B164-0CDFF096F20C"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "D249FD89-68C3-422E-9D04-5153EDD0C059"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "ABD1F379-FE7B-43A0-A818-5CF36D7D2DB5"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Minutes",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "98916A16-2049-41C0-B60E-2D34B7D26612"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Artifacts",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
+    }
+  },
+  {
+    "primaryKey": {
+      "ID": "DECBE616-B448-45C5-84DF-DA8E995BB6C0"
+    },
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Comments",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow",
+      "CanRead": false,
+      "CanCreate": true,
+      "CanUpdate": true,
+      "CanDelete": false
     }
   }
 ]

@@ -11,7 +11,6 @@ const NEW_COMMITTEE_ID = '0c000000-0000-4000-8000-00000000000c';
 const MANAGER_ROLE = 'Committees Organization Manager';
 const STAFF_ROLE = 'Committees Staff';
 
-type FieldName = 'Name' | 'OrganizationID' | 'ParentID';
 
 /** What the fake base class holds in place of a loaded entity. */
 interface FakeRow {
@@ -19,9 +18,8 @@ interface FakeRow {
     Name: string;
     OrganizationID: string | null;
     ParentID: string | null;
-    /** Fields changed on the row itself, and on the Space row a committee extends. */
-    Dirty: FieldName[];
-    ParentDirty: FieldName[];
+    /** The committee as the database holds it, or null when no such row is stored. */
+    Stored: { Name: string; OrganizationID: string | null; ParentID: string | null } | null;
     User: UserInfo | null;
     Provider: IMetadataProvider | null;
     SaveResult: boolean;
@@ -39,7 +37,7 @@ interface FakeRow {
 
 const row: FakeRow = {
     IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
-    Dirty: [], ParentDirty: [], User: null, Provider: null, SaveResult: true, Saves: 0, Group: null,
+    Stored: null, User: null, Provider: null, SaveResult: true, Saves: 0, Group: null,
     MayCreate: true, LoadedID: null, LoadResult: true, BaseValid: true, Results: [],
 };
 
@@ -61,12 +59,6 @@ vi.mock('@mj-biz-apps/committees-entities', () => ({
         public get ContextCurrentUser(): UserInfo | null { return row.User; }
         public get ProviderToUse(): IMetadataProvider | null { return row.Provider; }
         public get TransactionGroup(): object | null { return row.Group; }
-        public get ISAParentEntity(): { GetFieldByName: (name: FieldName) => { Dirty: boolean } } {
-            return { GetFieldByName: (name) => ({ Dirty: row.ParentDirty.includes(name) }) };
-        }
-        public GetFieldByName(name: FieldName): { Dirty: boolean } {
-            return { Dirty: row.Dirty.includes(name) };
-        }
         public async ValidateAsync(): Promise<ValidationResult> {
             const result = new ValidationResult();
             result.Success = row.BaseValid;
@@ -106,6 +98,10 @@ let transactions = 0;
 function answer(p: RunViewParams): object[] {
     const filter = typeof p.ExtraFilter === 'string' ? p.ExtraFilter : '';
     filters.push(filter);
+    if (filter === `ID = '${COMMITTEE_ID}'`) {
+        if (p.BypassCache !== true) throw new Error('The stored committee must be read past the cache.');
+        return row.Stored != null ? [{ ID: COMMITTEE_ID, ...row.Stored }] : [];
+    }
     if (filter.startsWith('OrganizationID =')) {
         return state.existingNames.map((Name, i) => ({ ID: `3${i}000000-0000-4000-8000-000000000000`, Name, OrganizationID: ORG_ID }));
     }
@@ -128,7 +124,7 @@ const systemUser = new UserInfo(null, { ID: SYSTEM_USER_ID, UserRoles: [] });
 beforeEach(() => {
     Object.assign(row, {
         IsSaved: false, Name: 'Finance', OrganizationID: ORG_ID, ParentID: null,
-        Dirty: [], ParentDirty: [], User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0, Group: null,
+        Stored: { Name: 'Finance', OrganizationID: ORG_ID, ParentID: null }, User: userWith(MANAGER_ROLE), Provider: provider, SaveResult: true, Saves: 0, Group: null,
         MayCreate: true, LoadedID: null, LoadResult: true, BaseValid: true, Results: [],
     });
     Object.assign(state, { mayActForOrganization: true, existingNames: [], parentOrganizationID: ORG_ID, parentFound: true, readFails: false, creatorNeedsSystemOwner: false, systemCreateRefusal: null });
@@ -237,17 +233,37 @@ describe('CommitteeEntityServer, a committee saved directly', () => {
 
         it('checks a rename against the organization\'s other committees, leaving the committee itself out', async () => {
             row.IsSaved = true;
-            row.ParentDirty = ['Name'];
+            row.Stored = { Name: 'Budget', OrganizationID: ORG_ID, ParentID: null };
             state.existingNames = ['Finance'];
             expect(messages(await validate())).toEqual([CommitteeOperationRules.DuplicateNameReason('Finance')]);
             expect(filters.find((f) => f.startsWith('OrganizationID ='))).toContain(`AND ID <> '${COMMITTEE_ID}'`);
         });
 
-        it('does not re-check a saved committee whose name, organization and parent are unchanged', async () => {
+        it('does not re-check a saved committee whose name, organization and parent are as stored', async () => {
             row.IsSaved = true;
             state.existingNames = ['Finance'];
             expect((await validate()).Success).toBe(true);
-            expect(filters).toHaveLength(0);
+            expect(filters).toContain(`ID = '${COMMITTEE_ID}'`);
+            expect(filters.some((f) => f.startsWith('OrganizationID ='))).toBe(false);
+        });
+
+        it('checks a saved committee against the stored row, whatever the entity object was loaded with', async () => {
+            row.IsSaved = true;
+            row.ParentID = PARENT_ID;
+            state.parentOrganizationID = OTHER_ORG_ID;
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.ParentOrganizationReason]);
+
+            row.ParentID = null;
+            row.Stored = { Name: 'Finance', OrganizationID: OTHER_ORG_ID, ParentID: null };
+            state.mayActForOrganization = false;
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.OrganizationForbiddenReason]);
+        });
+
+        it('runs the rules on a saved committee whose stored row cannot be found', async () => {
+            row.IsSaved = true;
+            row.Stored = null;
+            state.existingNames = ['Finance'];
+            expect(messages(await validate())).toEqual([CommitteeOperationRules.DuplicateNameReason('Finance')]);
         });
 
         it('refuses the save when a read fails, rather than letting it through', async () => {
@@ -277,6 +293,14 @@ describe('CommitteeEntityServer, a committee saved directly', () => {
             expect(await new CommitteeEntityServer().Save()).toBe(true);
             expect(transactions).toBe(0);
             expect(locks).toHaveLength(0);
+        });
+
+        it('saves an update whose name differs from the stored row under the lock', async () => {
+            row.IsSaved = true;
+            row.Stored = { Name: 'Budget', OrganizationID: ORG_ID, ParentID: null };
+            expect(await new CommitteeEntityServer().Save()).toBe(true);
+            expect(transactions).toBe(1);
+            expect(locks).toEqual([`organization:${ORG_ID}`]);
         });
     });
 

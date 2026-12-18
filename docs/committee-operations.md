@@ -23,8 +23,11 @@ The dialog then hides Status and Charter Document URL on create: the operation c
 charter URL. The system user creates the committee and owns it. A caller who is Committees staff is also seated as an
 owner; an organization's manager is given no seat, and `CommitteePermissionHelper` answers `CanEditCommittee: false`
 for them. A later edit of the committee's details is an edit of its Collaboration space, which Collaboration allows to a
-holder of `Configure Spaces` with an owner seat, so the staff member who created the committee can make it and another
-staff member cannot until they are seated.
+holder of `Configure Spaces` with an owner seat. `Committees Staff` holds that authorization
+(`metadata/authorization-roles`), so the staff member who created the committee can make the edit, including one that
+changes only the committee's own columns (mission, charter URL, `IsPublic`, type, status), and another staff member
+cannot until they are seated. An organization member who owns a committee and does not hold `Configure Spaces` can
+rename it and change its description, and is refused a change to the committee's own columns alone.
 
 ### Who owns a committee
 

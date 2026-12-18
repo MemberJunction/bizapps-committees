@@ -84,22 +84,70 @@ operation:
 
 | Class | Entity | What it requires |
 |---|---|---|
-| `MembershipEntityServer` | Memberships | The person seated belongs to the committee's organization (`MaySeatPerson`). Giving, replacing or ending an officer role, by status or by delete, takes `CanAssignOfficerRoles`. |
+| `MembershipEntityServer` | Memberships | The person seated belongs to the committee's organization (`MaySeatPerson`). Giving, replacing or ending an officer role, by status or by delete, takes `CanAssignOfficerRoles`; so does moving an officer's membership to another person or term. |
 | `CommitteeEntityServer` | Committees | For a new committee, or a changed name, organization or parent: the caller acts for the organization, the name is free among the organization's committees that are not Dissolved, and the parent is of the same organization. The save holds the organization's lock, as `Committees.CreateCommittee` does. |
 
 They bind a caller who holds the role and is neither the system user nor Committees staff. Other callers are
 decided by their own roles. A rule that cannot be read refuses the save.
 
+What a save changes is decided against the row as stored, read past the cache as the system user, and not against the
+values the entity object was loaded with. Server code can fill an entity object from any values before saving it
+(`LoadFromData`), so the object's own record of what changed is not evidence of what the database holds. A saved
+membership whose stored row cannot be read is refused.
+
 ## Using them from another app
 
 Give the app's users one of the roles (and not `UI`). MJ combines the row filters of every role that grants a
-permission with OR, so a user who also holds `UI` additionally sees the rows `UI`'s own filters admit. A role with
-an unfiltered grant on an entity exempts its holder from every row filter on that entity.
+permission with OR, so a user who also holds `UI` additionally sees the rows `UI`'s own filters admit, and one who also
+holds `Space Participant` additionally writes the rows the seat-holder filters below admit. A role with an unfiltered
+grant of an operation on an entity exempts its holder from every row filter for that operation on that entity, so no
+role but the administrators' (`Committees Staff`, and MJ's `Developer` and `Integration`) is given an unfiltered
+create, update or delete on a committee's records (memberships, meeting governance, motions, documents, minutes,
+comments); a unit test holds the metadata to that.
 
 Not covered: BizApps Common's People and Organizations are not filtered by these roles. A roster screen that picks
 people from Common needs the host to limit that picker.
 
-The integration bundle `organization-scope` (OS1–OS9) proves the reads and the refused writes against the database,
+The integration bundle `organization-scope` (OS1–OS11) proves the reads and the refused writes against the database,
 that a manager creates a committee through `Committees.CreateCommittee` for its own organization only, that no
-motion, document or comment pairs the organization's meeting or committee with another organization's (OS9), and that
-Collaboration accepts the committee and term space types.
+motion, document or comment pairs the organization's meeting or committee with another organization's (OS9), that a
+manager who also holds `UI` and `Space Participant` still writes nothing to another organization's committee they hold
+no seat on (OS10), that a row handed over with values of the caller's choosing is judged against the stored row (OS11),
+and that Collaboration accepts the committee and term space types.
+
+## What a seat holder writes (`Space Participant`)
+
+`Space Participant` is Collaboration's role for a person who works in spaces. On a committee's records its reads
+follow the person's seats (Collaboration's Record Access filters), and its creates and updates follow them too:
+
+| Filter | Attached to | Admits |
+|---|---|---|
+| `Committees: Seat Holder Committee Records` | Meeting Governances (create, update) | A committee the user holds an Active seat on whose seat role may contribute (`CanContribute`) |
+| `Committees: Seat Holder Motion Writes` | Motions (create, update) | Names a committee or a meeting, and its committee, meeting, agenda item, mover and seconder are each of such a committee when set |
+| `Committees: Seat Holder Document Writes` | Artifacts (create, update) | Names a committee, meeting or agenda item, and each one it names is of such a committee |
+| `Committees: Seat Holder Minute Writes` | Minutes (create, update) | Names a meeting or a document, and its meeting, document and approving meeting are each of such a committee when set |
+| `Committees: Seat Holder Comment Writes` | Comments (create, update) | Such a committee, and its meeting, agenda item, document and parent comment when set |
+| `Committees: Seat Holder Membership Creates` | Memberships (create) | A term of a committee the user holds an Active **owner or admin** seat on. An officer role (`Committees: Roles.IsOfficer`) needs an **owner** seat |
+| `Committees: Seat Holder Membership Updates` | Memberships (update) | The same, for the stored row and for the new values. Besides that, while a membership's term, person, role and status stay as stored: a person's own membership, and any membership of a committee the user holds an owner or admin seat on (so a member records their renewal intent or a note, an officer records them for anyone on the committee, and neither changes what decides a seat) |
+
+`Committees Staff` administer every committee and are not seat holders. The role holds create and update on the same
+six entities with no row filter (and no read or delete: staff read what their other roles read), so a staff member
+writes these rows whether or not they sit on the committee. A host that makes another role staff (a role the
+`Committee Management` application grants `CanAdmin`) gives that role the same grants; `Developer` and `Integration`
+hold them by default.
+
+A seat is the user's `MJ_BizApps_Collaboration: Space Members` row on the committee. The committee driver writes it
+from the committee's memberships (a Chair or Co-Chair holds an owner seat, any other officer an admin seat, a member a
+member seat), and Collaboration refuses a seat a user writes for themselves. A guest seat reads and does not
+contribute, and a seat that is not Active counts for nothing. Only a seat on the committee itself counts: committees
+do not inherit membership from a parent (`InheritsMembership` is off for them), and a host that turns it on for a
+sub-committee gives the parent's members its reads and not these writes. The role holds no delete on these entities.
+
+Create and update filters are checked against the new values, and an update against the stored row too, at the save
+itself, so they hold for a row that was never loaded. As with the organization's `Writes` filters, `TaskID` and
+`VotingElectionID` are not checked. Committees and Terms are spaces: `Space Participant`'s create and update on them
+are decided by Collaboration's rules for the space, as before.
+
+The integration bundle `seat-holder-writes` (SW1–SW8) proves this against the database for a user with no seat, a
+member, an officer, a Chair, a guest, a former member and a staff member with no seat, including rows saved without
+being loaded first.

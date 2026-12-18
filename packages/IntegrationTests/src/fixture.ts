@@ -13,9 +13,10 @@ import {
     type IMetadataProvider,
 } from '@memberjunction/core';
 import type { MJActionEntity } from '@memberjunction/core-entities';
-import { MJGlobal } from '@memberjunction/global';
+import { IsValidUUID, MJGlobal } from '@memberjunction/global';
+import type { CommitteeEntityCustom, TermEntityCustom } from '@mj-biz-apps/committees-entities';
 import { Assert, type IntegrationCheckContext } from '@memberjunction/testing-integration/registry';
-import { E_USER, E_USER_ROLE, WORLD_MARK } from './entity-names.js';
+import { E_COMMITTEE, E_MJ_ROLE, E_TERM, E_USER, E_USER_ROLE, WORLD_MARK } from './entity-names.js';
 
 export * from './entity-names.js';
 
@@ -166,6 +167,60 @@ export async function PersonaUser(ctx: IntegrationCheckContext, email: string): 
     });
 }
 
+/** The same user holding exactly `roleNames`: the permissions and row filters of those roles and no others. Nothing is written to the user's roles. */
+export async function WithRoles(ctx: IntegrationCheckContext, user: UserInfo, roleNames: string[]): Promise<UserInfo> {
+    const roles = await FindRows<{ ID: string; Name: string }>(ctx, E_MJ_ROLE, `Name IN (${roleNames.map((n) => `'${Quote(n)}'`).join(', ')})`, ['ID', 'Name']);
+    Assert(roles.length === roleNames.length, `the MJ roles ${roleNames.join(', ')} exist (push the metadata first)`);
+    return new UserInfo(ProviderOf(ctx), {
+        ID: user.ID, Name: user.Name, FirstName: user.FirstName, LastName: user.LastName, Email: user.Email,
+        Type: user.Type, IsActive: user.IsActive,
+        UserRoles: roles.map((r) => ({ UserID: user.ID, RoleID: r.ID, Role: r.Name })),
+    });
+}
+
+/** An unsaved row of `entityName`, as `user` (the harness's user when omitted). */
+export async function NewRow<T extends BaseEntity>(ctx: IntegrationCheckContext, entityName: string, user?: UserInfo): Promise<T> {
+    const row = await ProviderOf(ctx).GetEntityObject<T>(entityName, user ?? ctx.User);
+    row.NewRecord();
+    return row;
+}
+
+/** Saves a row that security must refuse. */
+export async function AssertRefused(row: BaseEntity, what: string): Promise<void> {
+    const saved = await row.Save();
+    const message = row.LatestResult?.CompleteMessage ?? '';
+    Assert(!saved, `${what} is refused`);
+    Assert(/access denied|permission|row.level|not authori[sz]ed/i.test(message), `${what} is refused by security, not by: ${message}`);
+}
+
+/** Saves a row that must not be stored, whatever refuses it, and reads the entity back to confirm nothing was written. */
+export async function AssertNotStored(ctx: IntegrationCheckContext, row: BaseEntity, entityName: string, filter: string, what: string): Promise<string> {
+    const saved = await row.Save();
+    const message = row.LatestResult?.CompleteMessage ?? '';
+    const stored = await FindRows<{ ID: string }>(ctx, entityName, filter, ['ID']);
+    // A row that saved anyway is removed before the check fails, so teardown can delete what the bundle built.
+    for (const leaked of stored) await DeleteRow(ctx, entityName, leaked.ID);
+    Assert(!saved && stored.length === 0, `${what} is refused and nothing is stored (saved: ${saved}, rows: ${stored.length}): ${message}`);
+    return message;
+}
+
+/** A stored column value as a `simple` read returns it. */
+export type StoredValue = string | number | boolean | Date | null;
+
+/**
+ * A stored row handed to `user` without the load their read permission would refuse: the values are read as the
+ * harness's user and set on the user's entity object, so the save is the first thing security sees. `claimed` replaces stored
+ * values before the hand-over: the row then says it already holds them, and a later change to another column carries them.
+ */
+export async function HandOver<T extends BaseEntity>(ctx: IntegrationCheckContext, entityName: string, id: string, user: UserInfo, claimed: Record<string, StoredValue> = {}): Promise<T> {
+    const fields = ProviderOf(ctx).EntityByName(entityName)?.Fields.map((field) => field.Name) ?? [];
+    const [stored] = await FindRows<Record<string, StoredValue>>(ctx, entityName, `ID = '${id}'`, fields);
+    Assert(!!stored, `${entityName} ${id} exists`);
+    const row = await ProviderOf(ctx).GetEntityObject<T>(entityName, user);
+    Assert(await row.LoadFromData({ ...stored, ...claimed }) && row.IsSaved, `${entityName} ${id} is handed over as a saved row`);
+    return row;
+}
+
 /** Rows read as a persona: the same view the owner's FindRows uses, run as the persona (RLS applies). */
 export async function FindRowsAs<T extends object>(
     ctx: IntegrationCheckContext,
@@ -189,6 +244,44 @@ export async function DeleteRow(ctx: IntegrationCheckContext, entityName: string
     key.KeyValuePairs.push({ FieldName: 'ID', Value: id });
     if (!(await entity.InnerLoad(key))) return;
     Assert(await entity.Delete(), `delete ${entityName} ${id}: ${entity.LatestResult?.CompleteMessage ?? 'failed'}`);
+}
+
+/** Deletes a term, completing it first if it is open: an open term's space may not be deleted. A term that is not there is left alone. */
+export async function DeleteTerm(ctx: IntegrationCheckContext, id: string): Promise<void> {
+    const term = await ProviderOf(ctx).GetEntityObject<TermEntityCustom>(E_TERM, ctx.User);
+    if (!(await term.Load(id))) return;
+    if (term.ClosedAt == null) {
+        term.Status = 'Completed';
+        term.ClosedAt = new Date();
+        await RequireSave(term, `completing ${E_TERM} ${id} before its delete`);
+    }
+    Assert(await term.Delete(), `delete ${E_TERM} ${id}: ${term.LatestResult?.CompleteMessage ?? 'failed'}`);
+}
+
+/**
+ * Removes every seat row of a space. No save removes a synced seat or a space's last owner seat, and a space cannot be
+ * deleted while it has seat rows, so a teardown removes them with a statement of its own.
+ */
+async function removeSeats(ctx: IntegrationCheckContext, spaceID: string): Promise<void> {
+    const provider = ctx.Provider;
+    if (!(provider instanceof DatabaseProviderBase) || !IsValidUUID(spaceID)) throw new Error(`The seats of space ${spaceID} cannot be removed: the provider runs no statement, or the ID is not a UUID.`);
+    const seats = provider.PlatformKey === 'postgresql'
+        ? '__mj_bizappscollaboration."SpaceMember" WHERE "SpaceID"'
+        : '[__mj_BizAppsCollaboration].[SpaceMember] WHERE [SpaceID]';
+    await provider.ExecuteSQL(`DELETE FROM ${seats} = '${spaceID}'`, [], undefined, ctx.User);
+}
+
+/** Deletes a committee with its seats, dissolving it first if it is open. A committee that is not there is left alone. */
+export async function DeleteCommittee(ctx: IntegrationCheckContext, id: string): Promise<void> {
+    const committee = await ProviderOf(ctx).GetEntityObject<CommitteeEntityCustom>(E_COMMITTEE, ctx.User);
+    if (!(await committee.Load(id))) return;
+    if (committee.ClosedAt == null) {
+        committee.Status = 'Dissolved';
+        committee.ClosedAt = new Date();
+        await RequireSave(committee, `dissolving ${E_COMMITTEE} ${id} before its delete`);
+    }
+    await removeSeats(ctx, id);
+    Assert(await committee.Delete(), `delete ${E_COMMITTEE} ${id}: ${committee.LatestResult?.CompleteMessage ?? 'failed'}`);
 }
 
 /** Instantiates and executes a registered MJ Action subclass with typed RunActionParams. */

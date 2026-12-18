@@ -5,8 +5,9 @@
  * `Committees.CreateCommittee` creates a committee under the organization's lock, so two callers using one
  * name run one after the other and the second is refused, and it refuses a parent of another organization.
  * The role also holds filtered create and update on the entity, so without this class a direct save skipped
- * both. Here the same rules run on a new committee and on one whose name, organization or parent changed:
- * the save takes the organization's lock in one transaction, and validation applies the operation's checks.
+ * both. Here the same rules run on a new committee and on one whose name, organization or parent differs from
+ * the row as stored: the save takes the organization's lock in one transaction, and validation applies the
+ * operation's checks.
  * Committees saved together in one transaction group are also checked against each other's names.
  *
  * Who the rules bind is decided by {@link ScopedManagerWrites.Binds}; everyone else saves as before.
@@ -36,7 +37,15 @@ import { ScopedManagerWrites } from './ScopedManagerWrites.js';
 
 const COMMITTEES_ENTITY = 'Committees: Committees';
 const UNREADABLE_REASON = 'The committee\'s organization could not be checked, so the change was not saved.';
-const IDENTITY_FIELDS: readonly string[] = ['Name', 'OrganizationID', 'ParentID'];
+const IDENTITY_FIELDS: string[] = ['ID', 'Name', 'OrganizationID', 'ParentID'];
+
+/** The columns of the stored committee that decide whether a save changes its name, organization or parent. */
+interface CommitteeIdentityRow {
+    ID: string;
+    Name: string;
+    OrganizationID: string | null;
+    ParentID: string | null;
+}
 
 interface CommitteeNameRow {
     ID: string;
@@ -140,9 +149,15 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
         return result;
     }
 
-    /** True for a new committee and for one whose name, organization or parent changed. */
-    private changesIdentity(): boolean {
-        return !this.IsSaved || IDENTITY_FIELDS.some((name) => ScopedManagerWrites.Changed(this, name));
+    /**
+     * True for a new committee and for one whose name, organization or parent differs from the row as stored
+     * ({@link ScopedManagerWrites.Stored}). A saved committee with no stored row counts as changed, so the rules run.
+     */
+    private async changesIdentity(provider: IMetadataProvider): Promise<boolean> {
+        if (!this.IsSaved) return true;
+        const stored = await ScopedManagerWrites.Stored<CommitteeIdentityRow>(COMMITTEES_ENTITY, this.ID, IDENTITY_FIELDS, provider);
+        if (stored == null) return true;
+        return stored.Name !== this.Name || !UUIDsEqual(stored.OrganizationID, this.OrganizationID) || !UUIDsEqual(stored.ParentID, this.ParentID);
     }
 
     /** The lock a bound caller's identity-changing save runs under, or null when the save needs none. */
@@ -150,9 +165,10 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
         const user = this.ContextCurrentUser;
         const provider = ScopedManagerWrites.ProviderOf(this);
         const organizationID = this.OrganizationID;
-        if (user == null || provider == null || !this.changesIdentity()) return null;
+        if (user == null || provider == null) return null;
         if (organizationID == null || !IsValidUUID(organizationID)) return null;
         if (!(await ScopedManagerWrites.Binds(user, provider))) return null;
+        if (!(await this.changesIdentity(provider))) return null;
         return { OrganizationID: organizationID, User: user, Provider: provider };
     }
 
@@ -160,8 +176,9 @@ export class CommitteeEntityServer extends CommitteeEntityCustom {
     private async scopedManagerRefusal(): Promise<string | null> {
         const user = this.ContextCurrentUser;
         const provider = ScopedManagerWrites.ProviderOf(this);
-        if (user == null || provider == null || !this.changesIdentity()) return null;
+        if (user == null || provider == null) return null;
         if (!(await ScopedManagerWrites.Binds(user, provider))) return null;
+        if (!(await this.changesIdentity(provider))) return null;
 
         const organizationID = this.OrganizationID;
         if (organizationID == null || !IsValidUUID(organizationID)) return CommitteeOperationRules.OrganizationRequiredReason;

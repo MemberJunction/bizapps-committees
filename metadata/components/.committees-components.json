@@ -71,5 +71,149 @@
     "primaryKey": {
       "ID": "8899CD0D-4D34-4366-9D25-797CAA4441B4"
     }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesHealthSummaryWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "Committee Health",
+      "Description": "Portfolio health rollup across scoped committees with term hygiene, quorum risk, pending minutes, and overdue actions.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesHealthSummaryWidget",
+      "Icon": "fa-solid fa-heart-pulse",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard",
+      "Specification": {
+        "name": "CommitteesHealthSummaryWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "Committee Health",
+        "description": "Portfolio health rollup across scoped committees with term hygiene, quorum risk, pending minutes, and overdue actions.",
+        "type": "widget",
+        "driverClass": "CommitteesHealthSummaryWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "B141CE70-198D-4B85-877E-F9906CC56814"
+    }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesCommandCenterStatsWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "Governance Portfolio Stats",
+      "Description": "Executive governance KPIs covering active committees, serving members, expiring terms, and overdue actions.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesCommandCenterStatsWidget",
+      "Icon": "fa-solid fa-chart-simple",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard,desktop-widget",
+      "Specification": {
+        "name": "CommitteesCommandCenterStatsWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "Governance Portfolio Stats",
+        "description": "Executive governance KPIs covering active committees, serving members, expiring terms, and overdue actions.",
+        "type": "widget",
+        "driverClass": "CommitteesCommandCenterStatsWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard",
+          "desktop-widget"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "D24139E0-91CF-4039-A1E2-5051FA236438"
+    }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesActionItemsWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "Committee Action Items",
+      "Description": "Open and overdue committee tasks alongside draft and pending minutes awaiting review or approval.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesActionItemsWidget",
+      "Icon": "fa-solid fa-list-check",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard,tray,companion",
+      "Specification": {
+        "name": "CommitteesActionItemsWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "Committee Action Items",
+        "description": "Open and overdue committee tasks alongside draft and pending minutes awaiting review or approval.",
+        "type": "widget",
+        "driverClass": "CommitteesActionItemsWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard",
+          "tray",
+          "companion"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "C7BEAB5D-5CFD-4EE4-A8C2-CD210A3880EB"
+    }
+  },
+  {
+    "fields": {
+      "ApplicationID": "@lookup:MJ: Applications.Name=Committees",
+      "Name": "CommitteesMyOverviewWidget",
+      "Namespace": "Committees/Widgets",
+      "Version": "1.0.0",
+      "Title": "My Committees",
+      "Description": "Active committee seats with role, voting status, term end dates, and renewal intent prompts.",
+      "Type": "Widget",
+      "Status": "Published",
+      "ApprovalStatus": "Approved",
+      "ExecutionMode": "Compiled",
+      "DriverClass": "CommitteesMyOverviewWidget",
+      "Icon": "fa-solid fa-users",
+      "Category": "Governance",
+      "SupportedSurfaces": "home,dashboard,desktop-widget",
+      "Specification": {
+        "name": "CommitteesMyOverviewWidget",
+        "namespace": "Committees/Widgets",
+        "version": "1.0.0",
+        "title": "My Committees",
+        "description": "Active committee seats with role, voting status, term end dates, and renewal intent prompts.",
+        "type": "widget",
+        "driverClass": "CommitteesMyOverviewWidget",
+        "defaultColSpan": 6,
+        "supportedSurfaces": [
+          "home",
+          "dashboard",
+          "desktop-widget"
+        ]
+      }
+    },
+    "primaryKey": {
+      "ID": "F6331AB3-DEDB-46C0-8C43-34039585BC85"
+    }
   }
 ]

@@ -5,3 +5,7 @@ export * from './services/MinuteArtifactBridgeService.js';
 export * from './services/MotionService.js';
 export * from './services/SuccessionService.js';
 export * from './services/TermRenewalService.js';
+export * from './operations/CommitteesOperationKeys.js';
+export * from './operations/CommitteeOperationRules.js';
+export * from './operations/CreateCommitteeOperation.js';
+export * from './operations/SetCommitteeMemberOperation.js';

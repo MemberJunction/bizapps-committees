@@ -27,9 +27,9 @@
     "@memberjunction/generic-database-provider": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/server": ">=6.3.0-edge.4 <6.4.0",
-    "@mj-biz-apps/collaboration-core": ">=7.0.0 <8.0.0",
-    "@mj-biz-apps/collaboration-core-entities-server": ">=7.0.0 <8.0.0",
-    "@mj-biz-apps/collaboration-entities": ">=7.0.0 <8.0.0",
+    "@mj-biz-apps/collaboration-core": ">=7.2.0 <8.0.0",
+    "@mj-biz-apps/collaboration-core-entities-server": ">=7.2.0 <8.0.0",
+    "@mj-biz-apps/collaboration-entities": ">=7.2.0 <8.0.0",
     "@mj-biz-apps/common-entities": ">=7.0.2 <8.0.0",
     "@mj-biz-apps/tasks-entities": ">=7.0.0 <8.0.0",
     "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0"
@@ -50,9 +50,9 @@
     "@memberjunction/generic-database-provider": "6.3.0-edge.4",
     "@memberjunction/global": "6.3.0-edge.4",
     "@memberjunction/server": "6.3.0-edge.4",
-    "@mj-biz-apps/collaboration-core": "7.1.0",
-    "@mj-biz-apps/collaboration-core-entities-server": "7.1.0",
-    "@mj-biz-apps/collaboration-entities": "7.1.0",
+    "@mj-biz-apps/collaboration-core": "7.2.0",
+    "@mj-biz-apps/collaboration-core-entities-server": "7.2.0",
+    "@mj-biz-apps/collaboration-entities": "7.2.0",
     "@mj-biz-apps/common-entities": "7.0.2",
     "@mj-biz-apps/tasks-entities": "7.0.0",
     "@mj-biz-apps/voting-entities": "7.0.0",
@@ -63,5 +63,20 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/MemberJunction/bizapps-committees"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./access": {
+      "types": "./dist/access.d.ts",
+      "default": "./dist/access.js"
+    },
+    "./package.json": "./package.json",
+    "./operations": {
+      "types": "./dist/operations-entry.d.ts",
+      "default": "./dist/operations-entry.js"
+    }
   }
 }

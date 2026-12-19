@@ -245,20 +245,20 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@mj-biz-apps/collaboration-core':
-        specifier: 7.1.0
-        version: 7.1.0
+        specifier: 7.2.0
+        version: 7.2.0
       '@mj-biz-apps/collaboration-engine-base':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/collaboration-entities':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/collaboration-ng':
-        specifier: 7.1.0
-        version: 7.1.0(7906a52765cf62e5ebf43d7189400551)
+        specifier: 7.2.0
+        version: 7.2.0(7906a52765cf62e5ebf43d7189400551)
       '@mj-biz-apps/collaboration-ng-widgets':
-        specifier: 7.1.0
-        version: 7.1.0(8fe0b3415593f3129b4a687818d3c0ac)
+        specifier: 7.2.0
+        version: 7.2.0(8fe0b3415593f3129b4a687818d3c0ac)
       '@mj-biz-apps/tasks-ng-widgets':
         specifier: 7.0.0
         version: 7.0.0(f112354372090ef1aa79976792bd7a06)
@@ -297,8 +297,8 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4
       '@mj-biz-apps/collaboration-entities':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities':
         specifier: 7.0.2
         version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
@@ -361,14 +361,14 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
       '@mj-biz-apps/collaboration-core':
-        specifier: 7.1.0
-        version: 7.1.0
+        specifier: 7.2.0
+        version: 7.2.0
       '@mj-biz-apps/collaboration-core-entities-server':
-        specifier: 7.1.0
-        version: 7.1.0(94519f12d5f15df94a4592fc25c149b5)
+        specifier: 7.2.0
+        version: 7.2.0(94519f12d5f15df94a4592fc25c149b5)
       '@mj-biz-apps/collaboration-entities':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities':
         specifier: 7.0.2
         version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
@@ -401,8 +401,8 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4
       '@mj-biz-apps/collaboration-entities':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       vitest:
         specifier: 1.6.1
         version: 1.6.1(@types/node@20.14.2)(jsdom@26.1.0)(less@4.4.2)(sass@1.97.1)(terser@5.44.1)
@@ -444,17 +444,17 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(vitest@1.6.1(@types/node@20.14.2)(jsdom@26.1.0)(less@4.4.2)(sass@1.97.1)(terser@5.44.1))(ws@8.23.0)(zod@3.25.76)
       '@mj-biz-apps/collaboration-core':
-        specifier: 7.1.0
-        version: 7.1.0
+        specifier: 7.2.0
+        version: 7.2.0
       '@mj-biz-apps/collaboration-core-entities-server':
-        specifier: 7.1.0
-        version: 7.1.0(50ece223ce948c6ce3005b97660a1bca)
+        specifier: 7.2.0
+        version: 7.2.0(50ece223ce948c6ce3005b97660a1bca)
       '@mj-biz-apps/collaboration-entities':
-        specifier: 7.1.0
-        version: 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+        specifier: 7.2.0
+        version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/collaboration-server':
-        specifier: 7.1.0
-        version: 7.1.0(4318169b885e1c39f4ffc7f71aefb1d8)
+        specifier: 7.2.0
+        version: 7.2.0(4318169b885e1c39f4ffc7f71aefb1d8)
       '@mj-biz-apps/common-entities':
         specifier: 7.0.2
         version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
@@ -520,8 +520,11 @@ importers:
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
       '@mj-biz-apps/collaboration-core-entities-server':
-        specifier: 7.1.0
-        version: 7.1.0(9ab67078b5a79adad8dfa7ac9455ddbd)
+        specifier: 7.2.0
+        version: 7.2.0(9ab67078b5a79adad8dfa7ac9455ddbd)
+      '@mj-biz-apps/common-entities':
+        specifier: 7.0.2
+        version: 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -4330,16 +4333,16 @@ packages:
   '@mixmark-io/domino@2.2.0':
     resolution: {integrity: sha512-Y28PR25bHXUg88kCV7nivXrP2Nj2RueZ3/l/jdx6J9f8J4nsEGcgX0Qe6lt7Pa+J79+kPiJU3LguR6O/6zrLOw==}
 
-  '@mj-biz-apps/collaboration-actions@7.1.0':
-    resolution: {integrity: sha512-JQIGt1dqXrWWHzTL+fiqIXnD6y+/57/13ii1EnLSycB32cJaP/m83eRPGkHkHCGMjjs4EQltV2t66qXC4Q8g3A==}
+  '@mj-biz-apps/collaboration-actions@7.2.0':
+    resolution: {integrity: sha512-1C+Np7ZpsPU2mNN7f/7uHMAqN5NInPOHvRK7I02MBUB2LpKjUCgvr0Gav7oWgV8FQA5BElCwuSMFPTGZaeB6BA==}
     peerDependencies:
       '@memberjunction/actions': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/actions-base': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/core': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/global': '>=6.3.0-edge.4 <6.4.0'
 
-  '@mj-biz-apps/collaboration-core-entities-server@7.1.0':
-    resolution: {integrity: sha512-+NRvXPur+Xx7HKkVbThXrpOPBjv491Uun3ozxtR3XLDL18vp2MtpfW27VZQPhkOFL3izWhA37psAJ0Ve6j8GpA==}
+  '@mj-biz-apps/collaboration-core-entities-server@7.2.0':
+    resolution: {integrity: sha512-p3HOQrG0b5dUUbtVlt7xR5n+npBhpUaKl9HYG4H2aOSqwQYZrXQeC25ESxhaebms8X634iYPtb3uEiKeKYeA/Q==}
     peerDependencies:
       '@memberjunction/actions': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/actions-base': '>=6.3.0-edge.4 <6.4.0'
@@ -4361,24 +4364,24 @@ packages:
       '@memberjunction/core-entities-server':
         optional: true
 
-  '@mj-biz-apps/collaboration-core@7.1.0':
-    resolution: {integrity: sha512-qh6ekaznXy8ASOXLb2mE0esuJwCfZwbyKH7QoM/Lyq17Qm5xVt8QBHNliaKLogvwYExxROQJOaykCqsIYlX3+g==}
+  '@mj-biz-apps/collaboration-core@7.2.0':
+    resolution: {integrity: sha512-NJ5rUPjuAzvmwGWwq1XuaGqnsb9qJQ6eR/104lXlSwfVYI5HGW96ryIXe+xaeE7iJfu7XToLO1RJ0xp+U4LMfQ==}
 
-  '@mj-biz-apps/collaboration-engine-base@7.1.0':
-    resolution: {integrity: sha512-uRig+7qRqYU+Jxh1U+8PxLVkAcbw02pAu6BxAg4QsUbNKocM/absPNafn+vY9SUEdZnPdMl8HEfwFOHHKkAkLA==}
+  '@mj-biz-apps/collaboration-engine-base@7.2.0':
+    resolution: {integrity: sha512-CU8gjkOAMv2egzKLT56Wmnpya9wa74YkhJlxor6NGSrUlO4iEqHDMBoMrovXeI3XAfYmi04YYRx66P+mTKtq4w==}
     peerDependencies:
       '@memberjunction/core': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/core-entities': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/global': '>=6.3.0-edge.4 <6.4.0'
 
-  '@mj-biz-apps/collaboration-entities@7.1.0':
-    resolution: {integrity: sha512-cxsXSHbDLs1VQZuVNTwU9R+IzFgDA96OeiwAS6+mJ1QHvDQjIC0jtPK7pHVtsLB3JxM5WEG8fFRyeKsiBTpSyQ==}
+  '@mj-biz-apps/collaboration-entities@7.2.0':
+    resolution: {integrity: sha512-0aSUwyFKtEeSG3rNj5UT+3QfFRujZMNUlQIFrjypU9KtZum1pI0YgOtCqBkBFP8WeEOZvJO0YUvlj2nfMQPaPQ==}
     peerDependencies:
       '@memberjunction/core': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/global': '>=6.3.0-edge.4 <6.4.0'
 
-  '@mj-biz-apps/collaboration-ng-widgets@7.1.0':
-    resolution: {integrity: sha512-mH9X2WLCtO9RBmwo/V2AGawGOJf46F2zyGQ8rFDpYNg/pl+4++ctDxgiN9v4+tqiP7+LdYKk/MBZeNSZ8T3X0Q==}
+  '@mj-biz-apps/collaboration-ng-widgets@7.2.0':
+    resolution: {integrity: sha512-rKT0KrpbxUGbeTiw6DMKDelsb1T/MlXhhqMqnQ3ymEJ9pSHnkZaRN4qjy+OdKPL1RUEi4dOo8yR/OXsmpojTaw==}
     peerDependencies:
       '@angular/animations': 21.2.22
       '@angular/common': 21.2.22
@@ -4400,8 +4403,8 @@ packages:
       '@mj-biz-apps/tasks-core': '>=7.0.0 <8.0.0'
       '@mj-biz-apps/tasks-ng-widgets': '>=7.0.0 <8.0.0'
 
-  '@mj-biz-apps/collaboration-ng@7.1.0':
-    resolution: {integrity: sha512-YNNZQ8ah23cl5bocwQdsWfO3Aj+Ey2MGcRfx/Kzkg07i8I8anDa6NevcWTNPX5l3GAuShXDpPnRCAol2eE8mmg==}
+  '@mj-biz-apps/collaboration-ng@7.2.0':
+    resolution: {integrity: sha512-5AsVqjMBWsk5RVTLavzrWMW6t4rIrjQpSEqFaemd0pEvfPh2x4w/GWh8RG7M8x5tpIAQE1kfCNClxZtqBV8aMA==}
     peerDependencies:
       '@angular/common': 21.2.22
       '@angular/core': 21.2.22
@@ -4426,8 +4429,8 @@ packages:
       '@mj-biz-apps/tasks-ng': '>=7.0.0 <8.0.0'
       '@mj-biz-apps/tasks-ng-widgets': '>=7.0.0 <8.0.0'
 
-  '@mj-biz-apps/collaboration-server@7.1.0':
-    resolution: {integrity: sha512-7QXarfv05zh21SZzm1SPwcX25ny0IUzUmKXhj/FDjNpUMyZ1gtb+r5//paZDxJrtPKh9i3HMAKB5Yt9C0b20AA==}
+  '@mj-biz-apps/collaboration-server@7.2.0':
+    resolution: {integrity: sha512-JrYBFjl3HGLsWJObS8t+WciaXjH61WKatSrqCROLII2TUm9TdOXMnTecDBZDDW9gIhWyKvN7174+E6520LpI+A==}
     peerDependencies:
       '@memberjunction/communication-engine': '>=6.3.0-edge.4 <6.4.0'
       '@memberjunction/communication-types': '>=6.3.0-edge.4 <6.4.0'
@@ -10327,7 +10330,7 @@ packages:
     engines: {node: '>=18'}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz:
-    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
+    resolution: {tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true
@@ -22517,14 +22520,14 @@ snapshots:
 
   '@mixmark-io/domino@2.2.0': {}
 
-  '@mj-biz-apps/collaboration-actions@7.1.0(@memberjunction/actions-base@6.3.0-edge.4)(@memberjunction/actions@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
+  '@mj-biz-apps/collaboration-actions@7.2.0(@memberjunction/actions-base@6.3.0-edge.4)(@memberjunction/actions@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/actions-base': 6.3.0-edge.4
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/global': 6.3.0-edge.4
 
-  '@mj-biz-apps/collaboration-core-entities-server@7.1.0(50ece223ce948c6ce3005b97660a1bca)':
+  '@mj-biz-apps/collaboration-core-entities-server@7.2.0(50ece223ce948c6ce3005b97660a1bca)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.4
       '@memberjunction/actions-base': 6.3.0-edge.4
@@ -22538,16 +22541,16 @@ snapshots:
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/notifications': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-engine-base': 7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities-server': 7.0.0(f3a55c78468716d73e4b299b0c5b3bcc)
     optionalDependencies:
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
 
-  '@mj-biz-apps/collaboration-core-entities-server@7.1.0(94519f12d5f15df94a4592fc25c149b5)':
+  '@mj-biz-apps/collaboration-core-entities-server@7.2.0(94519f12d5f15df94a4592fc25c149b5)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.5
       '@memberjunction/actions-base': 6.3.0-edge.5
@@ -22561,16 +22564,16 @@ snapshots:
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/notifications': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-engine-base': 7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities-server': 7.0.0(23d8172a87f50436be4b8d4d471ffafa)
     optionalDependencies:
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
 
-  '@mj-biz-apps/collaboration-core-entities-server@7.1.0(9ab67078b5a79adad8dfa7ac9455ddbd)':
+  '@mj-biz-apps/collaboration-core-entities-server@7.2.0(9ab67078b5a79adad8dfa7ac9455ddbd)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.5
       '@memberjunction/actions-base': 6.3.0-edge.5
@@ -22584,33 +22587,33 @@ snapshots:
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/notifications': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-engine-base': 7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities-server': 7.0.0(e5c9abaab339469ccd8d2f8b66405b7b)
     optionalDependencies:
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
 
-  '@mj-biz-apps/collaboration-core@7.1.0': {}
+  '@mj-biz-apps/collaboration-core@7.2.0': {}
 
-  '@mj-biz-apps/collaboration-engine-base@7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
+  '@mj-biz-apps/collaboration-engine-base@7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
     dependencies:
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/core-entities': 6.3.0-edge.4
       '@memberjunction/global': 6.3.0-edge.4
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
 
-  '@mj-biz-apps/collaboration-entities@7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
+  '@mj-biz-apps/collaboration-entities@7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)':
     dependencies:
       '@memberjunction/core': 6.3.0-edge.4
       '@memberjunction/global': 6.3.0-edge.4
-      '@mj-biz-apps/collaboration-core': 7.1.0
+      '@mj-biz-apps/collaboration-core': 7.2.0
       zod: 3.25.76
 
-  '@mj-biz-apps/collaboration-ng-widgets@7.1.0(8fe0b3415593f3129b4a687818d3c0ac)':
+  '@mj-biz-apps/collaboration-ng-widgets@7.2.0(8fe0b3415593f3129b4a687818d3c0ac)':
     dependencies:
       '@angular/animations': 21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))
       '@angular/common': 21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2)
@@ -22629,12 +22632,12 @@ snapshots:
       '@memberjunction/ng-markdown': 6.3.0-edge.5(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))
       '@memberjunction/ng-shared-generic': 6.3.0-edge.4(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(rxjs@7.8.2)(ws@8.23.0)
       '@memberjunction/ng-ui-components': 6.3.0-edge.4(02e38d0f38404afa1691a960f897dc62)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-core': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-ng-widgets': 7.0.0(f112354372090ef1aa79976792bd7a06)
 
-  '@mj-biz-apps/collaboration-ng@7.1.0(7906a52765cf62e5ebf43d7189400551)':
+  '@mj-biz-apps/collaboration-ng@7.2.0(7906a52765cf62e5ebf43d7189400551)':
     dependencies:
       '@angular/common': 21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2)
       '@angular/core': 21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)
@@ -22653,10 +22656,10 @@ snapshots:
       '@memberjunction/ng-shared': 6.3.0-edge.4(f393cc47d845c69ece85da9a830bd7b9)
       '@memberjunction/ng-shared-generic': 6.3.0-edge.4(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(rxjs@7.8.2)(ws@8.23.0)
       '@memberjunction/ng-ui-components': 6.3.0-edge.4(02e38d0f38404afa1691a960f897dc62)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-engine-base': 7.1.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-ng-widgets': 7.1.0(8fe0b3415593f3129b4a687818d3c0ac)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-ng-widgets': 7.2.0(8fe0b3415593f3129b4a687818d3c0ac)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-core': 7.0.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
@@ -22669,7 +22672,7 @@ snapshots:
       - '@memberjunction/ng-base-types'
       - '@memberjunction/ng-markdown'
 
-  '@mj-biz-apps/collaboration-server@7.1.0(4318169b885e1c39f4ffc7f71aefb1d8)':
+  '@mj-biz-apps/collaboration-server@7.2.0(4318169b885e1c39f4ffc7f71aefb1d8)':
     dependencies:
       '@memberjunction/communication-engine': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/communication-types': 6.3.0-edge.5
@@ -22679,10 +22682,10 @@ snapshots:
       '@memberjunction/global': 6.3.0-edge.4
       '@memberjunction/server': 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
       '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
-      '@mj-biz-apps/collaboration-actions': 7.1.0(@memberjunction/actions-base@6.3.0-edge.4)(@memberjunction/actions@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-core': 7.1.0
-      '@mj-biz-apps/collaboration-core-entities-server': 7.1.0(50ece223ce948c6ce3005b97660a1bca)
-      '@mj-biz-apps/collaboration-entities': 7.1.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-actions': 7.2.0(@memberjunction/actions-base@6.3.0-edge.4)(@memberjunction/actions@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-core-entities-server': 7.2.0(50ece223ce948c6ce3005b97660a1bca)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       class-validator: 0.14.4
     transitivePeerDependencies:

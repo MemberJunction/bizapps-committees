@@ -26,7 +26,7 @@ import { mjBizAppsCommitteesMotionFormComponent } from "./Entities/mjBizAppsComm
 import { mjBizAppsCommitteesRoleFormComponent } from "./Entities/mjBizAppsCommitteesRole/mjbizappscommitteesrole.form.component";
 import { mjBizAppsCommitteesTermFormComponent } from "./Entities/mjBizAppsCommitteesTerm/mjbizappscommitteesterm.form.component";
 import { mjBizAppsCommitteesTypeFormComponent } from "./Entities/mjBizAppsCommitteesType/mjbizappscommitteestype.form.component";
-
+   
 
 @NgModule({
 declarations: [
@@ -43,6 +43,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_2 { }
+    
 
 
 @NgModule({
@@ -60,6 +61,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_6 { }
+    
 
 
 @NgModule({
@@ -77,6 +79,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_10 { }
+    
 
 
 @NgModule({
@@ -94,6 +97,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_11 { }
+    
 
 
 @NgModule({
@@ -111,6 +115,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_12 { }
+    
 
 
 @NgModule({
@@ -128,6 +133,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_16 { }
+    
 
 
 @NgModule({
@@ -145,6 +151,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_18 { }
+    
 
 
 @NgModule({
@@ -162,6 +169,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_24 { }
+    
 
 
 @NgModule({
@@ -179,6 +187,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_27 { }
+    
 
 
 @NgModule({
@@ -196,6 +205,7 @@ exports: [
 ]
 })
 export class GeneratedForms_SubModule_28 { }
+    
 
 
 @NgModule({
@@ -212,7 +222,8 @@ imports: [
 exports: [
 ]
 })
-export class GeneratedForms_SubModule_32 { }
+export class GeneratedForms_SubModule_31 { }
+    
 
 
 @NgModule({
@@ -229,7 +240,12 @@ imports: [
     GeneratedForms_SubModule_24,
     GeneratedForms_SubModule_27,
     GeneratedForms_SubModule_28,
-    GeneratedForms_SubModule_32
+    GeneratedForms_SubModule_31
 ]
 })
 export class GeneratedFormsModule { }
+    
+// Note: LoadXXXGeneratedForms() functions have been removed. Tree-shaking prevention
+// is now handled by the pre-built class registration manifest system.
+// See packages/CodeGenLib/CLASS_MANIFEST_GUIDE.md for details.
+    

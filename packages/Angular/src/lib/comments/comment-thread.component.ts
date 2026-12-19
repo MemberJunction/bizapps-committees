@@ -40,7 +40,7 @@ export class CommentThreadComponent implements OnInit {
     CommentTree: CommentNode[] = [];
     TotalCount = 0;
 
-    /** Auto-resolved from current MJ user → Person.LinkedUserID */
+    /** Auto-resolved from the current MJ user's Person (BizApps Common's ResolvePersonIDForUser) */
     CurrentPersonID: string | null = null;
 
     private cdr = inject(ChangeDetectorRef);

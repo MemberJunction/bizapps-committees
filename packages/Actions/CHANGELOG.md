@@ -1,5 +1,20 @@
 # @mj-biz-apps/committees-actions
 
+## 7.3.0
+
+### Patch Changes
+
+- Updated dependencies [3c1e12c]
+- Updated dependencies [9ef5f7b]
+- Updated dependencies [e9c17ea]
+- Updated dependencies [7cec5af]
+- Updated dependencies [e9636eb]
+- Updated dependencies [6468040]
+- Updated dependencies [17aeab5]
+- Updated dependencies [e026621]
+  - @mj-biz-apps/committees-core@7.3.0
+  - @mj-biz-apps/committees-entities@7.3.0
+
 ## 7.2.0
 
 ### Minor Changes

@@ -1,5 +1,5 @@
-import { RunView, UserInfo, LogError } from '@memberjunction/core';
-import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
+import { Metadata, RunView, UserInfo, LogError } from '@memberjunction/core';
+import { CommitteesLookupEngine, LinkedPersonRecordID } from '@mj-biz-apps/committees-core';
 import { COMMITTEES_ENTITY_ID } from '@mj-biz-apps/committees-core-entities-server';
 
 /** Read-only shape for a single-column ID lookup. */
@@ -38,7 +38,7 @@ const IN_CHUNK_SIZE = 400;
  * yields "not authorized".
  *
  * The officer path mirrors the client-side CommitteePermissionHelper:
- * User -> Person (LinkedUserID) -> active Membership -> Term (ParentID = Committee)
+ * User -> Person (the user's People link, else LinkedUserID) -> active Membership -> Term (ParentID = Committee)
  * -> Committee, with the membership Role's IsOfficer flag granting officer authority.
  */
 export class CommitteeAuthorization {
@@ -158,6 +158,8 @@ export class CommitteeAuthorization {
         contextUser: UserInfo
     ): Promise<boolean> {
         const rv = new RunView();
+        const linkedPersonID = Metadata.Provider ? LinkedPersonRecordID(contextUser, Metadata.Provider) : null;
+        const personFilter = linkedPersonID ? `ID = '${linkedPersonID}'` : `LinkedUserID = '${contextUser.ID}'`;
         const [staffRes, personRes, termsRes] = await rv.RunViews([
             {
                 EntityName: 'MJ: User Applications',
@@ -168,7 +170,7 @@ export class CommitteeAuthorization {
             },
             {
                 EntityName: 'MJ_BizApps_Common: People',
-                ExtraFilter: `LinkedUserID = '${contextUser.ID}'`,
+                ExtraFilter: personFilter,
                 Fields: ['ID'],
                 MaxRows: 1,
                 ResultType: 'simple',

@@ -54,12 +54,16 @@ export const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
 export const ENTITY_COMMITTEES = 'Committees: Committees';
 export const ENTITY_TERMS = 'Committees: Terms';
 export const ENTITY_MEMBERSHIPS = 'Committees: Memberships';
+export const ENTITY_ROLES = 'Committees: Roles';
+export const ENTITY_MINUTES = 'Committees: Minutes';
 export const ENTITY_MEETING_GOVERNANCES = 'Committees: Meeting Governances';
 export const ENTITY_MOTIONS = 'Committees: Motions';
 export const ENTITY_PEOPLE = 'MJ_BizApps_Common: People';
 export const ENTITY_MEETINGS = 'MJ_BizApps_Tasks: Meetings';
 export const ENTITY_MEETING_LINKS = 'MJ_BizApps_Tasks: Meeting Links';
 export const ENTITY_MEETING_AGENDA_ITEMS = 'MJ_BizApps_Tasks: Meeting Agenda Items';
+export const ENTITY_TASKS = 'MJ_BizApps_Tasks: Tasks';
+export const ENTITY_TASK_LINKS = 'MJ_BizApps_Tasks: Task Links';
 export const ENTITY_VOTING_ELECTIONS = 'MJ_BizApps_Voting: Elections';
 
 export const DEFAULT_WIDGET_MAX_ITEMS = 6;

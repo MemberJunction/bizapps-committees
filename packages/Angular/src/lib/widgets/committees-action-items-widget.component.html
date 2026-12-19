@@ -1,0 +1,155 @@
+<mj-surface
+    class="cw-surface"
+    [class.cw-compact]="IsCompactSurface"
+    Level="bare"
+    [Frameless]="true"
+    Padding="none"
+    Radius="none"
+    [attr.data-surface]="surface"
+    [attr.data-size]="sizeClass"
+    aria-label="Committee Action Items">
+    <mj-card class="cw-shell" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Committee Action Items">
+        <div mjCardHeader class="cw-header">
+            <div class="cw-title-group">
+                <div class="cw-title-row">
+                    <mj-icon Name="check" Size="sm" [Tone]="Summary.StatusTone" [Decorative]="true" />
+                    <span class="cw-title">Committee Action Items</span>
+                    @if (!ErrorMessage && Summary.HasLoadedOnce) {
+                        <mj-badge
+                            [Tone]="Summary.StatusTone"
+                            Variant="subtle"
+                            [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                            [Pill]="true"
+                            [Dot]="Summary.OverdueTaskCount > 0">
+                            {{ Summary.StatusLabel }}
+                        </mj-badge>
+                    }
+                </div>
+                @if (!IsCompactSurface) {
+                    <span class="cw-subtitle">Open tasks &amp; minutes awaiting review across scoped committees</span>
+                }
+            </div>
+            <div class="cw-header-actions">
+                <mj-badge
+                    Tone="neutral"
+                    Variant="subtle"
+                    Size="xs"
+                    [Pill]="true"
+                    [Interactive]="true"
+                    AriaLabel="Refresh committee action items"
+                    (Activated)="loadContent()">
+                    {{ IsLoading ? 'Loading…' : 'Refresh' }}
+                </mj-badge>
+            </div>
+        </div>
+
+        <div mjCardBody class="cw-body">
+            <div class="cw-kpi-grid" [class.cw-kpi-grid-compact]="IsCompactSurface">
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.OverdueTaskCount > 0 ? 'error' : 'success'"
+                    Label="Overdue"
+                    [Value]="ErrorMessage ? '—' : Summary.OverdueTaskCount"
+                    [IconName]="Summary.OverdueTaskCount > 0 ? 'alert-triangle' : 'check'"
+                    [IconTone]="Summary.OverdueTaskCount > 0 ? 'error' : 'success'" />
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.OpenTaskCount > 0 ? 'info' : 'neutral'"
+                    Label="Open Tasks"
+                    [Value]="ErrorMessage ? '—' : Summary.OpenTaskCount"
+                    IconName="activity"
+                    [IconTone]="Summary.OpenTaskCount > 0 ? 'info' : 'neutral'" />
+                @if (!IsCompactSurface) {
+                    <mj-card class="cw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="xs">
+                        <mj-metric
+                            Label="Minutes Review"
+                            [Value]="ErrorMessage ? '—' : Summary.PendingMinutesCount"
+                            Size="sm"
+                            Density="sm"
+                            Tone="neutral" />
+                    </mj-card>
+                }
+            </div>
+
+            @if (IsLoading && !Summary.HasLoadedOnce) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" aria-busy="true">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">Loading action items…</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Loading</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (ErrorMessage) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" Tone="error" data-state="error">
+                    <mj-row Density="sm" Tone="error">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text" role="alert">{{ ErrorMessage }}</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (Summary.VisibleItems.length === 0) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" data-state="empty">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">
+                            {{ HasResolvedScope ? 'No open action items or pending minutes.' : 'No committee scope resolved for action items.' }}
+                        </span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Empty</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else {
+                <mj-card class="cw-list-card" Level="base" Elevation="none" Padding="xs" Gap="xs" AriaLabel="Committee action items list">
+                    @for (item of Summary.VisibleItems; track item.Key) {
+                        <mj-row
+                            class="cw-item-row"
+                            [attr.data-item-key]="item.Key"
+                            [Density]="IsCompactSurface ? 'sm' : 'md'"
+                            [Interactive]="true"
+                            [Tone]="item.Tone"
+                            (AfterSelect)="OnOpenItem(item)">
+                            <span mjRowLeading aria-hidden="true">
+                                <mj-icon
+                                    [Name]="item.IconName"
+                                    Size="sm"
+                                    [Tone]="item.Tone"
+                                    [Decorative]="true" />
+                            </span>
+                            <div mjRowContent class="cw-row-content">
+                                <span class="cw-row-title">{{ item.Title }}</span>
+                                <span class="cw-row-meta">{{ item.ContextLabel }}</span>
+                            </div>
+                            <div mjRowTrailing class="cw-row-trailing">
+                                <mj-badge [Tone]="item.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                                    {{ item.StatusLabel }}
+                                </mj-badge>
+                            </div>
+                        </mj-row>
+                    }
+                </mj-card>
+            }
+        </div>
+
+        <div mjCardFooter class="cw-footer">
+            <span>Showing {{ Summary.ShowingCount }} of {{ Summary.TotalCount }}</span>
+            <span>Surface: {{ surface }}</span>
+        </div>
+    </mj-card>
+</mj-surface>

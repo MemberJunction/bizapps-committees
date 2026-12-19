@@ -1,3 +1,7 @@
+import { CommitteesActionItemsWidgetComponent } from './committees-action-items-widget.component';
+import { CommitteesCommandCenterStatsWidgetComponent } from './committees-command-center-stats-widget.component';
+import { CommitteesHealthSummaryWidgetComponent } from './committees-health-summary-widget.component';
+import { CommitteesMyOverviewWidgetComponent } from './committees-my-overview-widget.component';
 import { CommitteesOpenMotionsWidgetComponent } from './committees-open-motions-widget.component';
 import { CommitteesUpcomingMeetingsWidgetComponent } from './committees-upcoming-meetings-widget.component';
 
@@ -17,8 +21,12 @@ export {
     ENTITY_MEETING_GOVERNANCES,
     ENTITY_MEETING_LINKS,
     ENTITY_MEMBERSHIPS,
+    ENTITY_MINUTES,
     ENTITY_MOTIONS,
     ENTITY_PEOPLE,
+    ENTITY_ROLES,
+    ENTITY_TASKS,
+    ENTITY_TASK_LINKS,
     ENTITY_TERMS,
     ENTITY_VOTING_ELECTIONS,
     IN_CLAUSE_CHUNK_SIZE,
@@ -88,8 +96,91 @@ export type {
     OpenMotionsComputationInput,
 } from './committees-open-motions-widget.component';
 
-/** Retains both compiled Committees `BaseDashboardPart` widgets against tree-shaking. */
+export {
+    BuildCommitteeHealthSummary,
+    COMMITTEES_HEALTH_SUMMARY_SUPPORTED_SURFACES,
+    COMMITTEES_HEALTH_SUMMARY_WIDGET_CLASS,
+    COMMITTEES_HEALTH_SUMMARY_WIDGET_METADATA,
+    CommitteesHealthSummaryWidgetComponent,
+    HEALTH_SUMMARY_COMMITTEE_FIELDS,
+} from './committees-health-summary-widget.component';
+export type {
+    CommitteeHealthComputationInput,
+    CommitteeHealthItemViewModel,
+    CommitteesHealthSummaryViewModel,
+    HealthSummaryCommitteeRow,
+    HealthSummaryGovernanceRow,
+    HealthSummaryMeetingLinkRow,
+    HealthSummaryMembershipRow,
+    HealthSummaryMinuteRow,
+    HealthSummaryTaskLinkRow,
+    HealthSummaryTaskRow,
+    HealthSummaryTermRow,
+} from './committees-health-summary-widget.component';
+
+export {
+    BuildCommandCenterStatsSummary,
+    COMMAND_CENTER_STATS_COMMITTEE_FIELDS,
+    COMMITTEES_COMMAND_CENTER_STATS_SUPPORTED_SURFACES,
+    COMMITTEES_COMMAND_CENTER_STATS_WIDGET_CLASS,
+    COMMITTEES_COMMAND_CENTER_STATS_WIDGET_METADATA,
+    CommitteesCommandCenterStatsWidgetComponent,
+} from './committees-command-center-stats-widget.component';
+export type {
+    CommandCenterCommitteeRow,
+    CommandCenterMeetingLinkRow,
+    CommandCenterMembershipRow,
+    CommandCenterMinuteRow,
+    CommandCenterStatsComputationInput,
+    CommandCenterTaskLinkRow,
+    CommandCenterTaskRow,
+    CommandCenterTermRow,
+    CommitteesCommandCenterStatsSummary,
+    ExpiringTermSpotlightItem,
+} from './committees-command-center-stats-widget.component';
+
+export {
+    ACTION_ITEMS_TASK_FIELDS,
+    BuildCommitteeActionItemsSummary,
+    COMMITTEES_ACTION_ITEMS_SUPPORTED_SURFACES,
+    COMMITTEES_ACTION_ITEMS_WIDGET_CLASS,
+    COMMITTEES_ACTION_ITEMS_WIDGET_METADATA,
+    CommitteesActionItemsWidgetComponent,
+} from './committees-action-items-widget.component';
+export type {
+    ActionItemMeetingLinkRow,
+    ActionItemMinuteQueryRow,
+    ActionItemTaskLinkRow,
+    ActionItemTaskQueryRow,
+    CommitteeActionItemKind,
+    CommitteeActionItemViewModel,
+    CommitteeActionItemsComputationInput,
+    CommitteesActionItemsSummary,
+} from './committees-action-items-widget.component';
+
+export {
+    BuildMyCommitteesOverviewSummary,
+    COMMITTEES_MY_OVERVIEW_SUPPORTED_SURFACES,
+    COMMITTEES_MY_OVERVIEW_WIDGET_CLASS,
+    COMMITTEES_MY_OVERVIEW_WIDGET_METADATA,
+    CommitteesMyOverviewWidgetComponent,
+    MY_OVERVIEW_MEMBERSHIP_FIELDS,
+} from './committees-my-overview-widget.component';
+export type {
+    CommitteesMyOverviewSummary,
+    MyCommitteeSeatViewModel,
+    MyCommitteesOverviewComputationInput,
+    MyOverviewMembershipRow,
+    MyOverviewRoleRow,
+    MyOverviewTermRow,
+} from './committees-my-overview-widget.component';
+
+/** Retains all compiled Committees `BaseDashboardPart` widgets against tree-shaking. */
 export function LoadCommitteesWidgets(): void {
     void CommitteesUpcomingMeetingsWidgetComponent;
     void CommitteesOpenMotionsWidgetComponent;
+    void CommitteesHealthSummaryWidgetComponent;
+    void CommitteesCommandCenterStatsWidgetComponent;
+    void CommitteesActionItemsWidgetComponent;
+    void CommitteesMyOverviewWidgetComponent;
 }

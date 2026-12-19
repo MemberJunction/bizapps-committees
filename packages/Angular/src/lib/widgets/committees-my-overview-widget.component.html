@@ -1,0 +1,160 @@
+<mj-surface
+    class="cw-surface"
+    [class.cw-compact]="IsCompactSurface"
+    Level="bare"
+    [Frameless]="true"
+    Padding="none"
+    Radius="none"
+    [attr.data-surface]="surface"
+    [attr.data-size]="sizeClass"
+    aria-label="My Committees">
+    <mj-card class="cw-shell" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="My Committees">
+        <div mjCardHeader class="cw-header">
+            <div class="cw-title-group">
+                <div class="cw-title-row">
+                    <mj-icon Name="user" Size="sm" [Tone]="Summary.StatusTone" [Decorative]="true" />
+                    <span class="cw-title">My Committees</span>
+                    @if (!ErrorMessage && Summary.HasLoadedOnce) {
+                        <mj-badge
+                            [Tone]="Summary.StatusTone"
+                            Variant="subtle"
+                            [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                            [Pill]="true"
+                            [Dot]="Summary.RenewalNeededCount > 0">
+                            {{ Summary.StatusLabel }}
+                        </mj-badge>
+                    }
+                </div>
+                @if (!IsCompactSurface) {
+                    <span class="cw-subtitle">Active committee seats, roles &amp; renewal windows</span>
+                }
+            </div>
+            <div class="cw-header-actions">
+                <mj-badge
+                    Tone="neutral"
+                    Variant="subtle"
+                    Size="xs"
+                    [Pill]="true"
+                    [Interactive]="true"
+                    AriaLabel="Refresh my committees"
+                    (Activated)="loadContent()">
+                    {{ IsLoading ? 'Loading…' : 'Refresh' }}
+                </mj-badge>
+            </div>
+        </div>
+
+        <div mjCardBody class="cw-body">
+            <div class="cw-kpi-grid" [class.cw-kpi-grid-compact]="IsCompactSurface">
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.TotalSeats > 0 ? 'info' : 'neutral'"
+                    Label="Active Seats"
+                    [Value]="ErrorMessage ? '—' : Summary.TotalSeats"
+                    IconName="user"
+                    [IconTone]="Summary.TotalSeats > 0 ? 'info' : 'neutral'" />
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.VotingSeatCount > 0 ? 'success' : 'neutral'"
+                    Label="Voting Seats"
+                    [Value]="ErrorMessage ? '—' : Summary.VotingSeatCount"
+                    IconName="check"
+                    [IconTone]="Summary.VotingSeatCount > 0 ? 'success' : 'neutral'" />
+                @if (!IsCompactSurface) {
+                    <mj-card class="cw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="xs">
+                        <mj-metric
+                            Label="Renewals Due"
+                            [Value]="ErrorMessage ? '—' : Summary.RenewalNeededCount"
+                            Size="sm"
+                            Density="sm"
+                            [Tone]="Summary.RenewalNeededCount > 0 ? 'warning' : 'neutral'" />
+                    </mj-card>
+                }
+            </div>
+
+            @if (IsLoading && !Summary.HasLoadedOnce) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" aria-busy="true">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">Loading committee seats…</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Loading</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (ErrorMessage) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" Tone="error" data-state="error">
+                    <mj-row Density="sm" Tone="error">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text" role="alert">{{ ErrorMessage }}</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (Summary.VisibleSeats.length === 0) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" data-state="empty">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">
+                            {{ HasResolvedScope ? 'No active committee seats found.' : 'No committee scope resolved for active seats.' }}
+                        </span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Empty</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else {
+                <mj-card class="cw-list-card" Level="base" Elevation="none" Padding="xs" Gap="xs" AriaLabel="Active committee seats list">
+                    @for (seat of Summary.VisibleSeats; track seat.MembershipID) {
+                        <mj-row
+                            class="cw-item-row"
+                            [attr.data-membership-id]="seat.MembershipID"
+                            [Density]="IsCompactSurface ? 'sm' : 'md'"
+                            [Interactive]="true"
+                            [Tone]="seat.Tone"
+                            (AfterSelect)="OnOpenCommittee(seat)">
+                            <span mjRowLeading aria-hidden="true">
+                                <mj-icon
+                                    [Name]="seat.IconName"
+                                    Size="sm"
+                                    [Tone]="seat.Tone"
+                                    [Decorative]="true" />
+                            </span>
+                            <div mjRowContent class="cw-row-content">
+                                <span class="cw-row-title">{{ seat.CommitteeName }}</span>
+                                <span class="cw-row-meta">
+                                    <span>{{ seat.RoleName }}</span>
+                                    @if (!IsCompactSurface) {
+                                        <span>· {{ seat.TermEndLabel }}</span>
+                                    }
+                                </span>
+                            </div>
+                            <div mjRowTrailing class="cw-row-trailing">
+                                <mj-badge [Tone]="seat.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                                    {{ seat.StatusLabel }}
+                                </mj-badge>
+                            </div>
+                        </mj-row>
+                    }
+                </mj-card>
+            }
+        </div>
+
+        <div mjCardFooter class="cw-footer">
+            <span>Showing {{ Summary.ShowingCount }} of {{ Summary.TotalSeats }}</span>
+            <span>Surface: {{ surface }}</span>
+        </div>
+    </mj-card>
+</mj-surface>

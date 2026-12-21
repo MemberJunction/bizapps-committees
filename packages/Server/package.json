@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-server",
   "type": "module",
-  "version": "7.2.0",
+  "version": "7.3.0",
   "description": "Server bootstrap — resolvers and class registration for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -27,10 +27,10 @@
   },
   "dependencies": {
     "rxjs": "^7.8.1",
-    "@mj-biz-apps/committees-core": "7.2.0",
-    "@mj-biz-apps/committees-core-entities-server": "7.2.0",
-    "@mj-biz-apps/committees-entities": "7.2.0",
-    "@mj-biz-apps/committees-actions": "7.2.0",
+    "@mj-biz-apps/committees-core": "7.3.0",
+    "@mj-biz-apps/committees-core-entities-server": "7.3.0",
+    "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/committees-actions": "7.3.0",
     "class-validator": "^0.14.3"
   },
   "devDependencies": {

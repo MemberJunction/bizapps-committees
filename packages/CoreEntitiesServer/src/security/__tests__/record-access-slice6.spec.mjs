@@ -18,11 +18,18 @@ const VALID_UUID = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12
 
 describe('BizApps Committees — Record Access Slice 6A', () => {
     it('removes all bizapps-collaboration TVF calls from Committees RLS filters and emits Native/Native SQL + PG', () => {
-        const filters = JSON.parse(readFileSync(RLS_PATH, 'utf8'));
+        const allFilters = JSON.parse(readFileSync(RLS_PATH, 'utf8'));
+        // No Committees filter may call a Collaboration function Record Access retired, whichever role it serves.
+        for (const f of allFilters) {
+            assert.match(f.primaryKey.ID, VALID_UUID);
+            assert.ok(!/fnCollaboration\w+/.test(f.fields.FilterText), `${f.fields.Name} must not call a retired Collaboration function`);
+        }
+        // The Data Reach filters are the Record Access ones; the organization-scoped filters (a host's role confined to
+        // one organization) read Committees' own tables and are checked by the organization-role tests.
+        const filters = allFilters.filter((f) => f.fields.Name.startsWith('Collaboration: Data Reach - '));
         assert.equal(filters.length, 8);
 
         for (const f of filters) {
-            assert.match(f.primaryKey.ID, VALID_UUID);
             assert.ok(!f.fields.FilterText.includes('fnCollaborationAccess'), `${f.fields.Name} must not reference fnCollaborationAccess`);
             assert.ok(!f.fields.FilterText.includes('fnCollaborationMeetingAccess'), `${f.fields.Name} must not reference fnCollaborationMeetingAccess`);
             assert.ok(f.fields.FilterText.includes('[__mj].[RecordAccessGrant]'));

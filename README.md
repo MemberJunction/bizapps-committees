@@ -181,7 +181,7 @@ pnpm run seed:showcase
 | Command | What It Verifies |
 |---|---|
 | `pnpm run test` | Fast Vitest + `node:test` unit suites across `Core`, `CoreEntitiesServer`, `Angular`, `Entities`, `Actions`, and `Server` |
-| `pnpm run test:integration` | Dual-DBMS integration harness (`COM-WORLD` + 5 governance bundles on SQL Server; pass `DB_PLATFORM=postgresql` for PostgreSQL) |
+| `pnpm run test:integration` | Dual-DBMS integration harness (`COM-WORLD` + 6 governance bundles on SQL Server; pass `DB_PLATFORM=postgresql` for PostgreSQL) |
 | `pnpm run test:integration:live` | End-to-end live full-stack suite against a running `MJAPI` + seeded More Cheese DB: **(1)** C4 Committee/Term IsA CRUD, Seat Sync, `MeetingGovernance`, `mj-bizapps-voting` election lifecycle & dual-band `MJ Docs`; **(2)** real HTTP GraphQL wire RLS across Chair (`Team + Shared`), Member (`Shared` only), and Outsider (`0` private rows); **(3)** live-LLM `Chief of Staff` execution verifying `Committees & Governance` skill activation, grounded ICF answers, and zero mutations |
 
 ---
@@ -205,7 +205,7 @@ pnpm run screenshots:refresh -- --url http://localhost:4207 --out docs/images/re
 
 ## Seed Data & Metadata
 
-Managed via `metadata/` using `mj-sync` (14 folders in `directoryOrder`):
+Managed via `metadata/` using `mj-sync` (18 folders in `directoryOrder`; `space-types` comes after the row filters and entity permissions that Collaboration checks a space type's subtype against):
 
 - **5 Committee Types**: Board of Directors, Standing Committee, Ad Hoc Committee, Workgroup, Standards Working Group
 - **7 Roles**: Chair, Vice Chair, Secretary, Member, Non-Voting Member, Liaison, Advisor

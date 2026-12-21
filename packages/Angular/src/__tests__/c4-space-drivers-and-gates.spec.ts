@@ -236,6 +236,14 @@ describe('Slice 3: Dual-Surface Landing Role Gate & CommandCenter Access Control
         expect(IsInternalCommandCenterRole(admin)).toBe(true);
         expect(IsExternalSpaceParticipant(admin)).toBe(false);
 
+        // The staff role this app ships is internal, alone or next to Space Participant
+        const staff = { ID: 'u-stf', Type: 'User', UserRoles: [{ Role: 'Committees Staff' }] };
+        const staffAndParticipant = { ID: 'u-stp', Type: 'User', UserRoles: [{ Role: 'Space Participant' }, { Role: 'Committees Staff' }] };
+        expect(IsInternalCommandCenterRole(staff)).toBe(true);
+        expect(IsExternalSpaceParticipant(staff)).toBe(false);
+        expect(IsInternalCommandCenterRole(staffAndParticipant)).toBe(true);
+        expect(IsExternalSpaceParticipant(staffAndParticipant)).toBe(false);
+
         expect(IsInternalCommandCenterRole(developer)).toBe(true);
         expect(IsInternalCommandCenterRole(owner)).toBe(true);
         expect(IsInternalCommandCenterRole(hybridExternalPlusAdmin)).toBe(true);

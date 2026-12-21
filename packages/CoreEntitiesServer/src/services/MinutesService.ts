@@ -1,10 +1,14 @@
 import { Metadata, RunView, UserInfo, LogError } from '@memberjunction/core';
+import { AIPromptParams } from '@memberjunction/ai-core-plus';
+import { AIPromptRunner } from '@memberjunction/ai-prompts';
 import { AIEngine } from '@memberjunction/aiengine';
 import { mjBizAppsTasksMeetingEntity } from '@mj-biz-apps/tasks-entities';
 import { mjBizAppsCommitteesMinuteEntity } from '@mj-biz-apps/committees-entities';
-import { CompletionWithFallback } from './aiModel.js';
 import { assertPublicHttpsTarget, pinnedHttpsRequest } from '../security/ssrf-guard.js';
 import { COMMITTEES_ENTITY_ID, GUID_PATTERN } from '../drivers/committee-driver-helpers.js';
+
+/** Name of the metadata-defined MJ: AI Prompts record for meeting minutes drafting. */
+export const DRAFT_MINUTES_PROMPT_NAME = 'Committees - Draft Meeting Minutes';
 
 /**
  * Result returned by GenerateDraftMinutes. Content is Markdown-formatted
@@ -85,6 +89,34 @@ interface CommitteeRow {
     Name: string;
 }
 
+/** Structured template data passed to the Committees - Draft Meeting Minutes prompt. */
+interface DraftMinutesTemplateData {
+    meetingName: string;
+    meetingDate: string;
+    committeeName: string;
+    locationLine: string;
+    quorumRequired: number | null;
+    quorumMet: boolean | null;
+    presentMembers: string[];
+    absentMembers: string[];
+    agendaItems: Array<{
+        Sequence: number;
+        Name: string;
+        Type: string;
+        Status: string;
+        Description: string | null;
+        Outcome: string | null;
+    }>;
+    motions: Array<{
+        Name: string;
+        Result: string;
+        Tally: string;
+        Description: string | null;
+        Notes: string | null;
+    }>;
+    transcript: string | null;
+}
+
 /** Aggregated meeting data used to build the AI prompt. */
 interface MeetingBundle {
     meeting: mjBizAppsTasksMeetingEntity;
@@ -131,8 +163,8 @@ export class MinutesService {
                 ? await this.fetchTranscript(transcriptURLOverride)
                 : null;
             const transcript = transcriptText ?? fetchedTranscript ?? bundle.storedNotesText;
-            const prompt = this.buildPrompt(bundle, transcript);
-            const content = await this.callAI(prompt, contextUser);
+            const templateData = this.buildTemplateData(bundle, transcript);
+            const content = await this.executeMinutesPrompt(templateData, contextUser);
 
             return { Success: true, MeetingID: meetingID, Content: content };
         } catch (error) {
@@ -320,11 +352,11 @@ export class MinutesService {
     }
 
     // -------------------------------------------------------------------------
-    // Prompt construction
+    // Prompt data assembly & execution
     // -------------------------------------------------------------------------
 
-    /** Assembles the full AI prompt from meeting bundle and optional transcript/notes. */
-    private buildPrompt(bundle: MeetingBundle, transcript: string | null): string {
+    /** Assembles Nunjucks template variables from the meeting bundle and optional transcript/notes. */
+    private buildTemplateData(bundle: MeetingBundle, transcript: string | null): DraftMinutesTemplateData {
         const { meeting, committeeName, governance, agendaItems, motions, attendees } = bundle;
 
         const meetingDate = new Date(meeting.StartsAt).toLocaleDateString('en-US', {
@@ -336,94 +368,70 @@ export class MinutesService {
             meeting.MeetingProvider ? `via ${meeting.MeetingProvider}` : null,
         ].filter(Boolean).join(' — ');
 
-        const quorumLine = governance?.QuorumRequired != null
-            ? `\n**Quorum:** ${governance.QuorumMet ? 'Met' : 'Recorded'} (${governance.QuorumRequired} required)`
-            : '';
-
-        const attendanceSection = this.formatAttendanceForPrompt(attendees);
-        const agendaSection = this.formatAgendaForPrompt(agendaItems);
-        const motionsSection = this.formatMotionsForPrompt(motions);
-        const transcriptSection = transcript
-            ? `\n\n## MEETING NOTES & TRANSCRIPT\n${transcript}`
-            : '\n\n(No transcript or notes provided — draft minutes from structured data above.)';
-
-        return `You are a professional parliamentary secretary generating official meeting minutes.
-
-## MEETING DATA
-
-**Meeting:** ${meeting.Name}
-**Date:** ${meetingDate}
-**Committee:** ${committeeName}
-**Format:** ${locationLine}${quorumLine}
-
-${attendanceSection}
-
-## AGENDA
-${agendaSection}
-
-## MOTIONS
-${motionsSection}
-${transcriptSection}
-
----
-
-Generate formal, professional meeting minutes in Markdown with this exact structure:
-1. # [Meeting Name] — Minutes
-2. ## Meeting Details
-3. ## Attendance
-4. ## Agenda Items (one ### subsection per agenda item with a brief discussion summary)
-5. ## Motions & Votes
-6. ## Action Items (tasks assigned or mentioned; omit section if none)
-7. ## Adjournment
-
-Be concise and factual. Use passive voice appropriate for formal minutes. If a transcript or meeting notes are provided, extract key decisions, action items, and discussion points cleanly without verbatim dialogue.`;
-    }
-
-    private formatAttendanceForPrompt(rows: AttendeeRow[]): string {
         const nameOf = (r: AttendeeRow) => r.Person || r.DisplayName || 'Unknown Attendee';
-        const present = rows
+        const presentMembers = attendees
             .filter(r => r.AttendanceStatus === 'Present' || r.AttendanceStatus === 'Late' || r.AttendanceStatus === 'LeftEarly')
             .map(nameOf);
-        const absent = rows
+        const absentMembers = attendees
             .filter(r => r.AttendanceStatus === 'Absent' || r.AttendanceStatus === 'Excused')
             .map(nameOf);
 
-        return [
-            `**Members Present (${present.length}):** ${present.length ? present.join(', ') : 'None recorded'}`,
-            `**Members Absent/Excused:** ${absent.length ? absent.join(', ') : 'None'}`,
-        ].join('\n');
+        return {
+            meetingName: meeting.Name,
+            meetingDate,
+            committeeName,
+            locationLine,
+            quorumRequired: governance?.QuorumRequired ?? null,
+            quorumMet: governance?.QuorumMet ?? null,
+            presentMembers,
+            absentMembers,
+            agendaItems: agendaItems.map(item => ({
+                Sequence: item.Sequence,
+                Name: item.Name,
+                Type: item.Type ?? 'Item',
+                Status: item.Status,
+                Description: item.Description,
+                Outcome: item.Outcome,
+            })),
+            motions: motions.map(m => ({
+                Name: m.Name,
+                Result: m.Result,
+                Tally: m.ResultSummary
+                    ? m.ResultSummary
+                    : m.YesCount != null ? `${m.YesCount} Yes / ${m.NoCount ?? 0} No / ${m.AbstainCount ?? 0} Abstain` : '',
+                Description: m.Description,
+                Notes: m.Notes,
+            })),
+            transcript,
+        };
     }
 
-    private formatAgendaForPrompt(items: AgendaItemRow[]): string {
-        if (!items.length) return '(No agenda items recorded)';
-        return items.map(item => {
-            const lines = [`${item.Sequence}. **${item.Name}** (${item.Type ?? 'Item'} — ${item.Status})`];
-            if (item.Description) lines.push(`   ${item.Description}`);
-            if (item.Outcome) lines.push(`   Outcome: ${item.Outcome}`);
-            return lines.join('\n');
-        }).join('\n\n');
-    }
-
-    private formatMotionsForPrompt(motions: MotionRow[]): string {
-        if (!motions.length) return '(No motions recorded)';
-        return motions.map(m => {
-            const tally = m.ResultSummary
-                ? m.ResultSummary
-                : m.YesCount != null ? `${m.YesCount} Yes / ${m.NoCount ?? 0} No / ${m.AbstainCount ?? 0} Abstain` : '';
-            const lines = [`- **${m.Name}** — ${m.Result}${tally ? ` (${tally})` : ''}`];
-            if (m.Description) lines.push(`  ${m.Description}`);
-            if (m.Notes) lines.push(`  Notes: ${m.Notes}`);
-            return lines.join('\n');
-        }).join('\n');
-    }
-
-    // -------------------------------------------------------------------------
-    // AI call
-    // -------------------------------------------------------------------------
-
-    /** Initialises the AI engine and runs a completion on the best credentialed model. */
-    private async callAI(prompt: string, contextUser: UserInfo): Promise<string> {
+    /** Executes the metadata-defined draft minutes prompt through AIPromptRunner. */
+    private async executeMinutesPrompt(templateData: DraftMinutesTemplateData, contextUser: UserInfo): Promise<string> {
         await AIEngine.Instance.Config(false, contextUser);
-        return CompletionWithFallback(prompt, contextUser);
+        const prompt = AIEngine.Instance.Prompts.find(p => p.Name === DRAFT_MINUTES_PROMPT_NAME);
+        if (!prompt) {
+            throw new Error(`AI prompt "${DRAFT_MINUTES_PROMPT_NAME}" not found in metadata — run mj sync push for metadata/prompts`);
+        }
+
+        const params = new AIPromptParams();
+        params.prompt = prompt;
+        params.contextUser = contextUser;
+        params.data = { ...templateData };
+
+        const result = await new AIPromptRunner().ExecutePrompt(params);
+        if (!result.success) {
+            throw new Error(result.errorMessage || `AI prompt "${DRAFT_MINUTES_PROMPT_NAME}" failed`);
+        }
+
+        const content = typeof result.rawResult === 'string' && result.rawResult.trim()
+            ? result.rawResult
+            : typeof result.result === 'string'
+                ? result.result
+                : '';
+        if (!content.trim()) {
+            throw new Error(`AI prompt "${DRAFT_MINUTES_PROMPT_NAME}" returned an empty response`);
+        }
+        return content;
     }
 }

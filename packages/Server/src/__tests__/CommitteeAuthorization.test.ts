@@ -2,6 +2,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('@memberjunction/server', () => ({
     BaseServerMiddleware: class BaseServerMiddleware {},
+    GetReadWriteProvider: () => null,
+}));
+
+const PERSON_ID = '66666666-6666-4666-8666-666666666601';
+vi.mock('@mj-biz-apps/common-entities', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@mj-biz-apps/common-entities')>()),
+    ResolvePersonIDForUser: async () => PERSON_ID,
 }));
 
 import { RunView, type UserInfo } from '@memberjunction/core';
@@ -11,6 +18,7 @@ import {
     COMMITTEES_ENTITY_ID,
     CommitteeSpaceServerDriver,
     TermSpaceServerDriver,
+    CommitteeOrganizationAccess,
 } from '@mj-biz-apps/committees-core-entities-server';
 import { BaseSpaceTypeServerDriver } from '@mj-biz-apps/collaboration-core-entities-server';
 import { CommitteeAuthorization } from '../authorization/CommitteeAuthorization.js';
@@ -20,7 +28,6 @@ const COMMITTEE_ID = '11111111-1111-4111-8111-111111111111';
 const MEETING_ID = '88888888-8888-4888-8888-888888888801';
 const MOTION_ID = '99999999-9999-4999-8999-999999999901';
 const TERM_ID = '22222222-2222-4222-8222-222222222222';
-const PERSON_ID = '66666666-6666-4666-8666-666666666601';
 const OFFICER_ROLE_ID = '44444444-4444-4444-8444-444444444402';
 const MEMBER_ROLE_ID = '44444444-4444-4444-8444-444444444403';
 
@@ -76,22 +83,19 @@ describe('CommitteeAuthorization & Server Bootstrap (C4)', () => {
     });
 
     it('authorizes officers via Committees: Terms ParentID filter and blocks regular members from acting as officers', async () => {
-        const runViewsSpy = vi.spyOn(RunView.prototype, 'RunViews')
-            // officer call: prerequisites
-            .mockResolvedValueOnce([
-                { Success: true, Results: [] },
-                { Success: true, Results: [{ ID: PERSON_ID }] },
-                { Success: true, Results: [{ ID: TERM_ID }] },
-            ] as Awaited<ReturnType<RunView['RunViews']>>)
+        const staffSpy = vi.spyOn(CommitteeOrganizationAccess.prototype, 'IsCommitteesStaff').mockResolvedValue(false);
+        const runViewSpy = vi.spyOn(RunView.prototype, 'RunView').mockResolvedValue({
+            Success: true,
+            Results: [{ ID: TERM_ID }],
+            RowCount: 1,
+            TotalRowCount: 1,
+            ExecutionTime: 1,
+            ErrorMessage: '',
+        });
+        vi.spyOn(RunView.prototype, 'RunViews')
             // officer call: active memberships
             .mockResolvedValueOnce([
                 { Success: true, Results: [{ RoleID: OFFICER_ROLE_ID }] },
-            ] as Awaited<ReturnType<RunView['RunViews']>>)
-            // member call: prerequisites
-            .mockResolvedValueOnce([
-                { Success: true, Results: [] },
-                { Success: true, Results: [{ ID: PERSON_ID }] },
-                { Success: true, Results: [{ ID: TERM_ID }] },
             ] as Awaited<ReturnType<RunView['RunViews']>>)
             // member call: active memberships
             .mockResolvedValueOnce([
@@ -101,7 +105,8 @@ describe('CommitteeAuthorization & Server Bootstrap (C4)', () => {
         expect(await CommitteeAuthorization.CanActOnCommittee(COMMITTEE_ID, CONTEXT_USER)).toBe(true);
         expect(await CommitteeAuthorization.CanActOnCommittee(COMMITTEE_ID, CONTEXT_USER)).toBe(false);
 
-        const termsQuery = runViewsSpy.mock.calls[0][0][2];
+        expect(staffSpy).toHaveBeenCalledTimes(2);
+        const termsQuery = runViewSpy.mock.calls[0][0];
         expect(termsQuery.EntityName).toBe('Committees: Terms');
         expect(termsQuery.ExtraFilter).toBe(`ParentID = '${COMMITTEE_ID}'`);
     });

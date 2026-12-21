@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-server",
   "type": "module",
-  "version": "7.2.0",
+  "version": "7.3.0",
   "description": "Server bootstrap — resolvers and class registration for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -22,14 +22,15 @@
     "@memberjunction/core-entities": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/server": ">=6.3.0-edge.4 <6.4.0",
-    "@mj-biz-apps/collaboration-core-entities-server": ">=7.0.0 <8.0.0"
+    "@mj-biz-apps/collaboration-core-entities-server": ">=7.2.0 <8.0.0",
+    "@mj-biz-apps/common-entities": ">=7.0.2 <8.0.0"
   },
   "dependencies": {
     "rxjs": "^7.8.1",
-    "@mj-biz-apps/committees-core": "7.2.0",
-    "@mj-biz-apps/committees-core-entities-server": "7.2.0",
-    "@mj-biz-apps/committees-entities": "7.2.0",
-    "@mj-biz-apps/committees-actions": "7.2.0",
+    "@mj-biz-apps/committees-core": "7.3.0",
+    "@mj-biz-apps/committees-core-entities-server": "7.3.0",
+    "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/committees-actions": "7.3.0",
     "class-validator": "^0.14.3"
   },
   "devDependencies": {
@@ -37,7 +38,8 @@
     "@memberjunction/core-entities": "6.3.0-edge.4",
     "@memberjunction/global": "6.3.0-edge.4",
     "@memberjunction/server": "6.3.0-edge.4",
-    "@mj-biz-apps/collaboration-core-entities-server": "7.1.0",
+    "@mj-biz-apps/collaboration-core-entities-server": "7.2.0",
+    "@mj-biz-apps/common-entities": "7.0.2",
     "typescript": "^5.9.3",
     "vitest": "1.6.1"
   },

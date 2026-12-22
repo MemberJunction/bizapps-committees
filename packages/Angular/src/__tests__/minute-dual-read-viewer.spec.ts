@@ -3,10 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Metadata, RunView } from '@memberjunction/core';
-import { UserInfoEngine } from '@memberjunction/core-entities';
+import { ResourceData, UserInfoEngine } from '@memberjunction/core-entities';
 import { NavigationService } from '@memberjunction/ng-shared';
 import {
     ArtifactBundleMap,
@@ -471,26 +470,21 @@ describe('UUID filter guard defence-in-depth for MeetingDetailView & CommitteeWo
             markForCheck: vi.fn(),
             detectChanges: vi.fn(),
         };
-        const mockRoute = {
-            snapshot: {
-                queryParamMap: {
-                    get: (_key: string): string | null => "' OR 1=1 --",
-                },
-            },
-        };
-        const mockRouter: Pick<Router, 'navigate'> = {
-            navigate: vi.fn().mockResolvedValue(true),
+        const mockNav = {
+            SwitchToApp: vi.fn().mockResolvedValue(true),
+            OpenNavItemByName: vi.fn().mockResolvedValue('tab-cc'),
         };
         const injector = Injector.create({
             providers: [
                 { provide: ChangeDetectorRef, useValue: mockCdr },
-                { provide: ActivatedRoute, useValue: mockRoute },
-                { provide: Router, useValue: mockRouter },
-                { provide: NavigationService, useValue: {} },
+                { provide: NavigationService, useValue: mockNav },
             ],
         });
 
         const component = runInInjectionContext(injector, () => new CommitteeWorkspaceComponent());
+        component.Data = new ResourceData({
+            Configuration: { queryParams: { committeeId: "' OR 1=1 --" } },
+        });
         vi.spyOn(component, 'NotifyLoadStarted').mockImplementation(() => {});
         vi.spyOn(component, 'NotifyLoadComplete').mockImplementation(() => {});
 
@@ -503,5 +497,11 @@ describe('UUID filter guard defence-in-depth for MeetingDetailView & CommitteeWo
         expect(component.Artifacts).toEqual([]);
         expect(component.ResolvedArtifacts).toEqual([]);
         expect(component.Meetings).toEqual([]);
+
+        component.BackToCommandCenter();
+        expect(mockNav.SwitchToApp).toHaveBeenCalledWith(
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02',
+            'Command Center',
+        );
     });
 });

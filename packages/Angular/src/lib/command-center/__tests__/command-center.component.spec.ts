@@ -2,7 +2,6 @@ import '@angular/compiler';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
-import { Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MJGlobal } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -298,17 +297,16 @@ describe('CommandCenter UI Primitives Adoption', () => {
         vi.spyOn(CommitteePermissionHelper, 'GetMemberCommitteeIDs').mockResolvedValue(new Set([portfolio.Rows[0].CommitteeID]));
 
         const mockCdr = { markForCheck: vi.fn(), detectChanges: vi.fn() };
-        const mockRouter = { navigate: vi.fn().mockResolvedValue(true) };
         const mockNav = {
             OpenEntityRecord: vi.fn(),
             OpenNewEntityRecord: vi.fn(),
-            SwitchToApp: vi.fn().mockResolvedValue(undefined),
+            SwitchToApp: vi.fn().mockResolvedValue(true),
+            OpenNavItemByName: vi.fn().mockResolvedValue('tab-1'),
         };
 
         const injector = Injector.create({
             providers: [
                 { provide: ChangeDetectorRef, useValue: mockCdr },
-                { provide: Router, useValue: mockRouter },
                 { provide: NavigationService, useValue: mockNav },
             ],
         });
@@ -335,11 +333,21 @@ describe('CommandCenter UI Primitives Adoption', () => {
         expect(component.FilteredRows).toHaveLength(1);
         expect(component.FilteredRows[0].Name).toBe('Standards Board');
 
+        // Tab navigation routes through NavigationService (never @angular/router)
+        component.NavigateToTab('Committees');
+        expect(mockNav.SwitchToApp).toHaveBeenCalledWith(
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02',
+            'Committees',
+        );
+
         // Access denied short-circuit redirects to My Committees
         vi.spyOn(CommitteePermissionHelper, 'CanAccessCommandCenter').mockResolvedValue(false);
         const deniedComponent = runInInjectionContext(injector, () => new CommandCenterComponent());
         await deniedComponent.ngOnInit();
         expect(deniedComponent.AccessDenied).toBe(true);
-        expect(mockNav.SwitchToApp).toHaveBeenCalled();
+        expect(mockNav.SwitchToApp).toHaveBeenCalledWith(
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01',
+            'My Committees',
+        );
     });
 });

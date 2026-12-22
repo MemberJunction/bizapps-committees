@@ -288,6 +288,12 @@ get myInput(): string | null { return this._myInput; }
 ### Icon Libraries
 - **Primary**: Font Awesome (already included)
 
+### L0→L4 UI Layering & Desktop/Electron Compatibility
+- **L0→L4 architecture**: Keep domain logic pure in L0 (`packages/Core`, `packages/Entities`), presentational widgets in L1, data-reading composites in L2 (provider-scoped, zero navigation), Explorer surfaces (`BaseResourceComponent`, forms, space drivers) in L3 (`@mj-biz-apps/committees-ng`), and shell/URL/window ownership in L4 (MJ Explorer Web & Desktop/Electron shells).
+- **Never import `@angular/router` (`Router` / `ActivatedRoute`) in `@mj-biz-apps/committees-ng`**: Explorer is a multi-tab workspace where L4 owns URL sync, OS Back/Forward, Tab Tear-Off, and Electron window navigation.
+- **Route all navigation through `NavigationService`** (`SwitchToApp`, `OpenNavItemByName`, `OpenEntityRecord`, `OpenNewEntityRecord`) and read/sync tab parameters through **`BaseResourceComponent`** (`this.Data?.Configuration`, `GetQueryParams()`, `OnQueryParamsChanged()`, `UpdateQueryParams()`).
+- **Desktop/Electron shell hygiene**: Never bypass `NavigationService` with raw `/app/...` URLs, never call `window.print()`, and persist user preferences via `UserInfoEngine.Instance` (never `localStorage`/`sessionStorage`).
+
 ---
 
 ## CodeGen

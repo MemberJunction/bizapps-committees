@@ -15,7 +15,6 @@ const SINGLETON_ANGULAR_PACKAGES = [
   '@angular/compiler',
   '@angular/forms',
   '@angular/platform-browser',
-  '@angular/router',
 ] as const;
 
 function buildExactAliases(packages: readonly string[]): Array<{ find: RegExp; replacement: string }> {

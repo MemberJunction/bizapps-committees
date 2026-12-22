@@ -3,7 +3,7 @@
         <button type="button" class="ws-back" (click)="CloseWorkspace()">
             <i class="fa-solid fa-arrow-left"></i> All committees
         </button>
-        <committee-workspace [CommitteeID]="WorkspaceCommitteeID"></committee-workspace>
+        <committee-workspace [CommitteeID]="WorkspaceCommitteeID" [ParentTabId]="getTabId() || null"></committee-workspace>
     </div>
 } @else {
 <mj-page-layout>

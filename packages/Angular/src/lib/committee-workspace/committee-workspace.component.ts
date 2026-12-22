@@ -1,7 +1,6 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, Input, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
 import { RegisterClass } from '@memberjunction/global';
-import { BaseResourceComponent } from '@memberjunction/ng-shared';
+import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
 import { RunView } from '@memberjunction/core';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
@@ -126,16 +125,49 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
     get CommitteeID(): string | null { return this._committeeID; }
 
     private readonly cdr = inject(ChangeDetectorRef);
-    private readonly route = inject(ActivatedRoute);
-    private readonly router = inject(Router);
+    private readonly navigation = inject(NavigationService);
     private readonly bridgeService = new MinuteArtifactBridgeService();
+    private initialized = false;
+
+    private static readonly COMMITTEE_MGMT_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02';
 
     async ngOnInit(): Promise<void> {
         queueMicrotask(() => this.NotifyLoadStarted());
-        const fromRoute = this.route.snapshot.queryParamMap.get('committeeId');
-        if (!this._committeeID && fromRoute) this._committeeID = fromRoute;
+        const fromConfig = this.readCommitteeIdFromConfig();
+        if (!this._committeeID && fromConfig) {
+            this._committeeID = fromConfig;
+        }
+        // Only subscribe to BaseResourceComponent query-param streams when scoped to a tab;
+        // embedded instances without a tabId would otherwise match cross-tab QueryParamChanged$ events.
+        if (this.navigation?.QueryParamChanged$ && this.getTabId()) {
+            super.ngOnInit();
+        }
+        this.initialized = true;
         await this.reload();
         this.NotifyLoadComplete();
+    }
+
+    protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
+        const nextId = params['committeeId'] ?? null;
+        if (nextId && nextId !== this._committeeID) {
+            this._committeeID = nextId;
+            if (this.initialized) {
+                void this.reload();
+            }
+        }
+    }
+
+    private readCommitteeIdFromConfig(): string | null {
+        const queryParams = this.GetQueryParams();
+        const fromQuery = queryParams['committeeId'];
+        if (typeof fromQuery === 'string' && fromQuery.trim().length > 0) {
+            return fromQuery;
+        }
+        const fromConfig = this.Data?.Configuration?.['committeeId'];
+        if (typeof fromConfig === 'string' && fromConfig.trim().length > 0) {
+            return fromConfig;
+        }
+        return null;
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {
@@ -193,7 +225,20 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
     }
 
     BackToCommandCenter(): void {
-        this.router.navigate(['/app/mjcommitteemgmt']);
+        if (typeof this.navigation?.SwitchToApp === 'function') {
+            void this.navigation.SwitchToApp(
+                CommitteeWorkspaceComponent.COMMITTEE_MGMT_APP_ID,
+                'Command Center',
+            );
+            return;
+        }
+        if (typeof this.navigation?.OpenNavItemByName === 'function') {
+            void this.navigation.OpenNavItemByName(
+                'Command Center',
+                undefined,
+                CommitteeWorkspaceComponent.COMMITTEE_MGMT_APP_ID,
+            );
+        }
     }
 
     IsOverdue(a: CommitteeTaskRow): boolean {

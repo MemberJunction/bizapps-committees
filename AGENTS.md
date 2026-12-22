@@ -54,6 +54,13 @@ Every `RunView` is a network + SQL round trip. Follow all five rules across `pac
 - **Category B — `MJ: Comments` (`Committees: Comments`)**: Use for threaded review discussions and conversational feedback attached to committees, meetings, artifacts, or tasks.
 - **Category C — Relational Quick Notes**: Keep `Motion.Notes`, `Vote.Notes`, and `Attendance.Notes` as strictly relational columns — never migrate them to `MJ: Artifacts`.
 
+## L0→L4 & Desktop/Electron Compatibility
+
+- **Zero `@angular/router` in `@mj-biz-apps/committees-ng`**: Follow MJ's L0→L4 layering — L0 (pure TS runtime), L1 (presentational widgets), L2 (provider-scoped composites, zero navigation), L3 (Explorer resource/form/driver surfaces in `packages/Angular`), and L4 (Web & Desktop/Electron shell URL/tab/window host).
+- **Navigate only through `NavigationService`** (`SwitchToApp`, `OpenNavItemByName`, `OpenEntityRecord`, `OpenNewEntityRecord`) so deep links, OS Back/Forward, Tab Tear-Off, and Electron windows stay synchronized.
+- **Read/write tab query params via `BaseResourceComponent`** (`this.Data?.Configuration`, `GetQueryParams()`, `OnQueryParamsChanged()`, `UpdateQueryParams()`), never `ActivatedRoute`.
+- **Desktop/Electron safety**: No raw `/app/...` router URLs, no `window.print()`, and no `localStorage`/`sessionStorage` (use `UserInfoEngine.Instance`).
+
 ## Build & Verification
 
 ```bash

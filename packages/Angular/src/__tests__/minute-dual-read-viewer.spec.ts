@@ -3,17 +3,21 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Metadata, RunView } from '@memberjunction/core';
 import { ResourceData, UserInfoEngine } from '@memberjunction/core-entities';
-import { NavigationService } from '@memberjunction/ng-shared';
+import { NavigationService, QueryParamChangeEvent } from '@memberjunction/ng-shared';
+import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core/lookup';
 import {
     ArtifactBundleMap,
     CommitteeArtifactBridgeInput,
+    CommitteeTaskService,
     MJArtifactSummaryRow,
     MJArtifactVersionSummaryRow,
     MinuteArtifactBridgeService,
     MinuteDualReadInput,
+    MotionService,
 } from '@mj-biz-apps/committees-core';
 import {
     BuildCommitteeArtifactDisplayState,
@@ -503,5 +507,133 @@ describe('UUID filter guard defence-in-depth for MeetingDetailView & CommitteeWo
             'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02',
             'Command Center',
         );
+    });
+
+    it('runs a single initial reload on deep-link mount even when ObserveTabQueryParams replays synchronously', async () => {
+        const deepLinkCommitteeId = '11111111-1111-4111-8111-111111111111';
+        const queryParamChanged$ = new Subject<QueryParamChangeEvent>();
+        const tabParams$ = new BehaviorSubject<Record<string, string>>({ committeeId: deepLinkCommitteeId });
+
+        const configSpy = vi.spyOn(CommitteesLookupEngine.Instance, 'Config').mockResolvedValue(undefined);
+        vi.spyOn(CommitteeTaskService.prototype, 'GetTasks').mockResolvedValue([]);
+        vi.spyOn(MotionService.prototype, 'GetRegister').mockResolvedValue({
+            Summary: { TotalMotions: 0, PassedCount: 0, FailedCount: 0, PendingCount: 0, OpenBallotsCount: 0 },
+            Rows: [],
+        });
+        vi.spyOn(MinuteArtifactBridgeService.prototype, 'LoadAndResolveCommitteeArtifacts').mockResolvedValue([]);
+        vi.spyOn(RunView.prototype, 'RunViews').mockResolvedValue([
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+        ] as Awaited<ReturnType<RunView['RunViews']>>);
+
+        const mockCdr: Pick<ChangeDetectorRef, 'markForCheck' | 'detectChanges'> = {
+            markForCheck: vi.fn(),
+            detectChanges: vi.fn(),
+        };
+        const mockNav = {
+            QueryParamChanged$: queryParamChanged$.asObservable(),
+            ObserveTabQueryParams: vi.fn().mockReturnValue(tabParams$.asObservable()),
+            IsTabShowingResource: vi.fn().mockReturnValue(true),
+        };
+        const injector = Injector.create({
+            providers: [
+                { provide: ChangeDetectorRef, useValue: mockCdr },
+                { provide: NavigationService, useValue: mockNav },
+            ],
+        });
+
+        const component = runInInjectionContext(injector, () => new CommitteeWorkspaceComponent());
+        component.Data = new ResourceData({
+            Configuration: { tabId: 'tab-ws-1', queryParams: { committeeId: deepLinkCommitteeId } },
+        });
+        vi.spyOn(component, 'NotifyLoadStarted').mockImplementation(() => {});
+        vi.spyOn(component, 'NotifyLoadComplete').mockImplementation(() => {});
+
+        await component.ngOnInit();
+
+        expect(component.CommitteeID).toBe(deepLinkCommitteeId);
+        expect(configSpy).toHaveBeenCalledTimes(1);
+
+        // Cold-load race: Data.Configuration has tabId without queryParams yet, ObserveTabQueryParams replays synchronously
+        configSpy.mockClear();
+        const coldComponent = runInInjectionContext(injector, () => new CommitteeWorkspaceComponent());
+        coldComponent.Data = new ResourceData({
+            Configuration: { tabId: 'tab-ws-2' },
+        });
+        vi.spyOn(coldComponent, 'NotifyLoadStarted').mockImplementation(() => {});
+        vi.spyOn(coldComponent, 'NotifyLoadComplete').mockImplementation(() => {});
+
+        await coldComponent.ngOnInit();
+
+        expect(coldComponent.CommitteeID).toBe(deepLinkCommitteeId);
+        expect(configSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('prevents cross-tab QueryParamChanged$ hijack when embedded via @Input() without a tabId or with ParentTabId', async () => {
+        const initialId = '11111111-1111-4111-8111-111111111111';
+        const otherTabId = '22222222-2222-4222-8222-222222222222';
+        const queryParamChanged$ = new Subject<QueryParamChangeEvent>();
+
+        const configSpy = vi.spyOn(CommitteesLookupEngine.Instance, 'Config').mockResolvedValue(undefined);
+        vi.spyOn(CommitteeTaskService.prototype, 'GetTasks').mockResolvedValue([]);
+        vi.spyOn(MotionService.prototype, 'GetRegister').mockResolvedValue({
+            Summary: { TotalMotions: 0, PassedCount: 0, FailedCount: 0, PendingCount: 0, OpenBallotsCount: 0 },
+            Rows: [],
+        });
+        vi.spyOn(MinuteArtifactBridgeService.prototype, 'LoadAndResolveCommitteeArtifacts').mockResolvedValue([]);
+        vi.spyOn(RunView.prototype, 'RunViews').mockResolvedValue([
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+            { Success: true, Results: [] },
+        ] as Awaited<ReturnType<RunView['RunViews']>>);
+
+        const mockCdr: Pick<ChangeDetectorRef, 'markForCheck' | 'detectChanges'> = {
+            markForCheck: vi.fn(),
+            detectChanges: vi.fn(),
+        };
+        const mockNav = {
+            QueryParamChanged$: queryParamChanged$.asObservable(),
+            ObserveTabQueryParams: vi.fn().mockReturnValue(new BehaviorSubject<Record<string, string>>({}).asObservable()),
+            IsTabShowingResource: vi.fn().mockReturnValue(true),
+        };
+        const injector = Injector.create({
+            providers: [
+                { provide: ChangeDetectorRef, useValue: mockCdr },
+                { provide: NavigationService, useValue: mockNav },
+            ],
+        });
+
+        // Case 1: embedded via @Input() CommitteeID without ParentTabId or Data.Configuration.tabId
+        const embeddedNoTab = runInInjectionContext(injector, () => new CommitteeWorkspaceComponent());
+        embeddedNoTab.CommitteeID = initialId;
+        vi.spyOn(embeddedNoTab, 'NotifyLoadStarted').mockImplementation(() => {});
+        vi.spyOn(embeddedNoTab, 'NotifyLoadComplete').mockImplementation(() => {});
+
+        await embeddedNoTab.ngOnInit();
+        expect(configSpy).toHaveBeenCalledTimes(1);
+
+        queryParamChanged$.next({ TabId: 'some-other-tab', Params: { committeeId: otherTabId } });
+        expect(embeddedNoTab.CommitteeID).toBe(initialId);
+        expect(configSpy).toHaveBeenCalledTimes(1);
+
+        // Case 2: embedded with [ParentTabId] — ignores events for other tabs
+        configSpy.mockClear();
+        const embeddedWithParentTab = runInInjectionContext(injector, () => new CommitteeWorkspaceComponent());
+        embeddedWithParentTab.ParentTabId = 'tab-mcl-1';
+        embeddedWithParentTab.CommitteeID = initialId;
+        vi.spyOn(embeddedWithParentTab, 'NotifyLoadStarted').mockImplementation(() => {});
+        vi.spyOn(embeddedWithParentTab, 'NotifyLoadComplete').mockImplementation(() => {});
+
+        await embeddedWithParentTab.ngOnInit();
+        expect(configSpy).toHaveBeenCalledTimes(1);
+
+        queryParamChanged$.next({ TabId: 'some-other-tab', Params: { committeeId: otherTabId } });
+        expect(embeddedWithParentTab.CommitteeID).toBe(initialId);
+        expect(configSpy).toHaveBeenCalledTimes(1);
     });
 });

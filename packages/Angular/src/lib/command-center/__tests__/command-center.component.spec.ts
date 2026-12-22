@@ -349,5 +349,16 @@ describe('CommandCenter UI Primitives Adoption', () => {
             'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01',
             'My Committees',
         );
+
+        // When SwitchToApp rejects, redirectToMemberHome falls back cleanly to OpenNavItemByName without throwing
+        mockNav.SwitchToApp.mockRejectedValueOnce(new Error('app switcher unavailable'));
+        const fallbackComponent = runInInjectionContext(injector, () => new CommandCenterComponent());
+        await expect(fallbackComponent.ngOnInit()).resolves.toBeUndefined();
+        expect(fallbackComponent.AccessDenied).toBe(true);
+        expect(mockNav.OpenNavItemByName).toHaveBeenCalledWith(
+            'My Committees',
+            undefined,
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01',
+        );
     });
 });

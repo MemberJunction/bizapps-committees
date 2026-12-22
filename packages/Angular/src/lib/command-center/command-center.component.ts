@@ -67,19 +67,27 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
     }
 
     private async redirectToMemberHome(): Promise<void> {
-        if (typeof this.navigation?.SwitchToApp === 'function') {
-            await this.navigation.SwitchToApp(
-                CommandCenterComponent.MY_COMMITTEES_APP_ID,
-                'My Committees',
-            );
-            return;
+        try {
+            if (typeof this.navigation?.SwitchToApp === 'function') {
+                await this.navigation.SwitchToApp(
+                    CommandCenterComponent.MY_COMMITTEES_APP_ID,
+                    'My Committees',
+                );
+                return;
+            }
+        } catch {
+            // Fall through to OpenNavItemByName when SwitchToApp fails or is unavailable
         }
-        if (typeof this.navigation?.OpenNavItemByName === 'function') {
-            await this.navigation.OpenNavItemByName(
-                'My Committees',
-                undefined,
-                CommandCenterComponent.MY_COMMITTEES_APP_ID,
-            );
+        try {
+            if (typeof this.navigation?.OpenNavItemByName === 'function') {
+                await this.navigation.OpenNavItemByName(
+                    'My Committees',
+                    undefined,
+                    CommandCenterComponent.MY_COMMITTEES_APP_ID,
+                );
+            }
+        } catch {
+            // Keep the AccessDenied card visible if navigation is unavailable
         }
     }
 

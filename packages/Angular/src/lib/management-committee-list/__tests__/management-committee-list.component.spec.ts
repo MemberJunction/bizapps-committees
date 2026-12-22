@@ -34,6 +34,7 @@ describe('ManagementCommitteeList UI Primitives Adoption', () => {
 
         expect(html).toContain('<mj-page-layout>');
         expect(html).toContain('</mj-page-layout>');
+        expect(html).toContain('[ParentTabId]="getTabId() || null"');
         expect(ts).toContain('ChangeDetectionStrategy.OnPush');
         expect(ts).toContain('queueMicrotask(() => this.NotifyLoadStarted())');
         expect(ts).toContain('this.NotifyLoadComplete()');

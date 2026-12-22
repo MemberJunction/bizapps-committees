@@ -127,18 +127,22 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly navigation = inject(NavigationService);
     private readonly bridgeService = new MinuteArtifactBridgeService();
+    private initialized = false;
 
     private static readonly COMMITTEE_MGMT_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02';
 
     async ngOnInit(): Promise<void> {
-        if (this.navigation?.QueryParamChanged$) {
-            super.ngOnInit();
-        }
         queueMicrotask(() => this.NotifyLoadStarted());
         const fromConfig = this.readCommitteeIdFromConfig();
         if (!this._committeeID && fromConfig) {
             this._committeeID = fromConfig;
         }
+        // Only subscribe to BaseResourceComponent query-param streams when scoped to a tab;
+        // embedded instances without a tabId would otherwise match cross-tab QueryParamChanged$ events.
+        if (this.navigation?.QueryParamChanged$ && this.getTabId()) {
+            super.ngOnInit();
+        }
+        this.initialized = true;
         await this.reload();
         this.NotifyLoadComplete();
     }
@@ -147,7 +151,9 @@ export class CommitteeWorkspaceComponent extends BaseResourceComponent implement
         const nextId = params['committeeId'] ?? null;
         if (nextId && nextId !== this._committeeID) {
             this._committeeID = nextId;
-            void this.reload();
+            if (this.initialized) {
+                void this.reload();
+            }
         }
     }
 

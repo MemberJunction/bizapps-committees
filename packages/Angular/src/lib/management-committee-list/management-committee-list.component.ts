@@ -76,11 +76,11 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
     private navigation = inject(NavigationService);
 
     async ngOnInit(): Promise<void> {
-        if (this.navigation?.QueryParamChanged$) {
-            super.ngOnInit();
-        }
         queueMicrotask(() => this.NotifyLoadStarted());
         this.WorkspaceCommitteeID = this.readWorkspaceCommitteeId();
+        if (this.navigation?.QueryParamChanged$ && this.getTabId()) {
+            super.ngOnInit();
+        }
         await this.loadCommittees();
         this.IsLoading = false;
         this.NotifyLoadComplete();

@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-actions",
   "type": "module",
-  "version": "7.3.0",
+  "version": "7.4.0",
   "description": "Action subclasses for the Committees OpenApp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -48,8 +48,8 @@
     "@mj-biz-apps/voting-entities": ">=7.0.0 <8.0.0"
   },
   "dependencies": {
-    "@mj-biz-apps/committees-core": "7.3.0",
-    "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/committees-core": "7.4.0",
+    "@mj-biz-apps/committees-entities": "7.4.0",
     "zod": "^3.25.28"
   },
   "repository": {

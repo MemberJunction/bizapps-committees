@@ -213,6 +213,7 @@ Managed via `metadata/` using `mj-sync` (18 folders in `directoryOrder`; `space-
 - **2 Collaboration SpaceTypes**: `committee` (`CommitteeSpaceServerDriver` / `CommitteeSpaceUIDriver`) & `committee-term` (`TermSpaceServerDriver` / `TermSpaceUIDriver`)
 - **9 Parliamentary `MeetingAgendaItemTypes`**: `CALL_TO_ORDER`, `ROLL_CALL`, `APPROVAL_OF_MINUTES`, `MOTION`, `VOTE`, `ACTION_ITEM`, `EXECUTIVE_SESSION`, `OTHER`, `ADJOURNMENT`
 - **8 `Collaboration: Data Reach` RLS Filters (`C0300001-*`)** + **`Committees & Governance` Chief of Staff Skill** (with RLS-safe `Get Records` / `Get Record` action bindings)
+- **5 Built-In Data Explorer Views** (`metadata/user-views/.builtin-views.json` + `metadata/resource-permissions/.builtin-views-permissions.json`) — see **[`docs/BUILT_IN_VIEWS.md`](docs/BUILT_IN_VIEWS.md)** for the full catalog, modalities, stable View IDs, deep links, and admin governance controls
 
 ---
 

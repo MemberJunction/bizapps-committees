@@ -32,7 +32,9 @@
     "entity-permissions",
     "space-types",
     "chief-of-staff-skills",
-    "components"
+    "components",
+    "user-views",
+    "resource-permissions"
   ],
   "emitSyncNotes": false
 }

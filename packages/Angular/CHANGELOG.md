@@ -1,5 +1,14 @@
 # @mj-biz-apps/committees-ng
 
+## 7.4.0
+
+### Patch Changes
+
+- 064f04a: Replace `@angular/router` (`Router` / `ActivatedRoute`) usage in L3 Explorer components and `CommitteeSpaceDataService` with `NavigationService` (`SwitchToApp` / `OpenNavItemByName`) and `BaseResourceComponent` (`GetQueryParams` / `OnQueryParamsChanged` / `UpdateQueryParams` / `Data.Configuration`), and remove the unused `@angular/router` peer dependency for full Tab Tear-Off, OS Back/Forward, and Desktop/Electron shell compatibility.
+- Updated dependencies [6fd5cdc]
+  - @mj-biz-apps/committees-entities@7.4.0
+  - @mj-biz-apps/committees-core@7.4.0
+
 ## 7.3.0
 
 ### Minor Changes

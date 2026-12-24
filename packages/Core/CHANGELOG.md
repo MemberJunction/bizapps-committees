@@ -1,5 +1,12 @@
 # @mj-biz-apps/committees-core
 
+## 7.4.0
+
+### Patch Changes
+
+- Updated dependencies [6fd5cdc]
+  - @mj-biz-apps/committees-entities@7.4.0
+
 ## 7.3.0
 
 ### Minor Changes

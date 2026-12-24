@@ -96,10 +96,10 @@ importers:
   packages/Actions:
     dependencies:
       '@mj-biz-apps/committees-core':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
       zod:
         specifier: ^3.25.28
@@ -163,10 +163,10 @@ importers:
         specifier: 21.2.22
         version: 21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.2))
       '@mj-biz-apps/committees-core':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
       '@mj-biz-apps/common-entities':
         specifier: '>=7.0.2 <8.0.0'
@@ -281,7 +281,7 @@ importers:
   packages/Core:
     dependencies:
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/core':
@@ -318,10 +318,10 @@ importers:
   packages/CoreEntitiesServer:
     dependencies:
       '@mj-biz-apps/committees-core':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Core
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -410,19 +410,19 @@ importers:
   packages/IntegrationTests:
     dependencies:
       '@mj-biz-apps/committees-actions':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Actions
       '@mj-biz-apps/committees-core':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Core
       '@mj-biz-apps/committees-core-entities-server':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
       '@mj-biz-apps/committees-server':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Server
     devDependencies:
       '@memberjunction/actions':
@@ -489,16 +489,16 @@ importers:
   packages/Server:
     dependencies:
       '@mj-biz-apps/committees-actions':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Actions
       '@mj-biz-apps/committees-core':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Core
       '@mj-biz-apps/committees-core-entities-server':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../CoreEntitiesServer
       '@mj-biz-apps/committees-entities':
-        specifier: 7.3.0
+        specifier: 7.4.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3

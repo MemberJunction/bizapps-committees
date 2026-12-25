@@ -371,7 +371,7 @@ describe('MeetingOverviewPanel (ui-primitives-core DOM & fail-closed RunView)', 
         fixture.detectChanges();
 
         expect(H.logError).toHaveBeenCalledWith(
-            'MeetingOverviewPanel.LoadDetails',
+            'MeetingOverviewPanel.loadDetails',
             undefined,
             'Agenda query failed',
         );
@@ -395,7 +395,7 @@ describe('MeetingOverviewPanel (ui-primitives-core DOM & fail-closed RunView)', 
         fixture2.detectChanges();
 
         expect(H.logError).toHaveBeenCalledTimes(1);
-        expect(H.logError.mock.calls[0]?.[0]).toBe('MeetingOverviewPanel.LoadDetails');
+        expect(H.logError.mock.calls[0]?.[0]).toBe('MeetingOverviewPanel.loadDetails');
         expect(H.logError.mock.calls[0]?.[2]).toBeInstanceOf(Error);
         const errorRow2 = (fixture2.nativeElement as HTMLElement).querySelector('mj-row[data-state="error"]');
         expect(errorRow2?.textContent).toContain('Network offline');

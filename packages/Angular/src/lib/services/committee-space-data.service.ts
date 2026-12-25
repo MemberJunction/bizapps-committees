@@ -142,7 +142,7 @@ export interface CommitteeMotionSummary {
     readonly Election: CommitteeElectionSummary | null;
 }
 
-export interface CommitteeSpaceBundle {
+export interface CommitteeSpaceBundle {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly spaceId: string;
     readonly resolvedCommitteeId: string;
     readonly spaceTypeCode: 'committee' | 'committee-term';
@@ -254,7 +254,7 @@ interface RawPersonUserQueryRow {
 
 let activeServiceInstance: CommitteeSpaceDataService | null = null;
 
-export function getActiveCommitteeSpaceDataService(): CommitteeSpaceDataService | null {
+export function getActiveCommitteeSpaceDataService(): CommitteeSpaceDataService | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return activeServiceInstance;
 }
 

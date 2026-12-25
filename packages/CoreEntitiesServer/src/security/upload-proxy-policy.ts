@@ -52,7 +52,7 @@ export interface UploadTargetCheckResult {
     Host?: string;
 }
 
-export interface CorsHeaderTarget {
+export interface CorsHeaderTarget {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     get(name: string): string | undefined;
     set(headers: Record<string, string>): unknown;
 }
@@ -61,7 +61,7 @@ export interface CorsHeaderTarget {
  * Validates a target upload URL against the HTTPS scheme and storage-provider host
  * suffix allowlist (default MJStorage providers + optional deployment-configured suffixes).
  */
-export function validateUploadTarget(
+export function validateUploadTarget(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     targetUrl: string,
     extraAllowedHostsEnv: string = process.env['COMMITTEES_UPLOAD_PROXY_ALLOWED_HOSTS'] ?? '',
 ): UploadTargetCheckResult {
@@ -91,7 +91,7 @@ export function validateUploadTarget(
  * Parses the maximum proxied body size in bytes: positive `UPLOAD_PROXY_MAX_BYTES`
  * env override when valid, otherwise `DEFAULT_MAX_UPLOAD_BYTES` (100 MB).
  */
-export function parseMaxUploadBytes(rawEnv: string | undefined = process.env['UPLOAD_PROXY_MAX_BYTES']): number {
+export function parseMaxUploadBytes(rawEnv: string | undefined = process.env['UPLOAD_PROXY_MAX_BYTES']): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const fromEnv = Number(rawEnv);
     return Number.isFinite(fromEnv) && fromEnv > 0 ? Math.floor(fromEnv) : DEFAULT_MAX_UPLOAD_BYTES;
 }
@@ -100,7 +100,7 @@ export function parseMaxUploadBytes(rawEnv: string | undefined = process.env['UP
  * Buffers a Node Readable stream into a single Uint8Array, enforcing `maxBytes`.
  * Destroys the stream and throws `PayloadTooLargeError` the moment the body exceeds the cap.
  */
-export async function readBoundedStream(stream: Readable, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBoundedStream(stream: Readable, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const encoder = new TextEncoder();
     const chunks: Uint8Array[] = [];
     let totalBytes = 0;
@@ -135,7 +135,7 @@ function copyToUint8Array(chunk: ArrayLike<number>): Uint8Array<ArrayBuffer> {
  * Respects host-configured CORS headers from MJServer's global CORS middleware when present,
  * falling back to `*` only when `Access-Control-Allow-Origin` is unset.
  */
-export function applyFallbackCorsHeaders(res: CorsHeaderTarget): void {
+export function applyFallbackCorsHeaders(res: CorsHeaderTarget): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!res.get('Access-Control-Allow-Origin')) {
         res.set({
             'Access-Control-Allow-Origin': '*',

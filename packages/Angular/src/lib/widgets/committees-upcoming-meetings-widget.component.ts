@@ -128,7 +128,7 @@ export interface UpcomingMeetingItemViewModel {
 }
 
 /** Input accepted by {@link BuildUpcomingMeetingsSummary}. */
-export interface UpcomingMeetingsComputationInput {
+export interface UpcomingMeetingsComputationInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly meetings: readonly UpcomingMeetingQueryRow[];
     readonly links?: readonly UpcomingMeetingLinkRow[];
     readonly governances?: readonly UpcomingMeetingGovernanceRow[];
@@ -498,7 +498,7 @@ export class CommitteesUpcomingMeetingsWidgetComponent extends BaseCommitteesWid
         );
     }
 
-    public async loadContent(): Promise<void> {
+    public async loadContent(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const requestId = ++this.activeRequestId;
         const maxItems = this.EffectiveMaxItems;
         const horizonDays = this.EffectiveHorizonDays;

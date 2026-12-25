@@ -83,7 +83,7 @@ const WORLD_EMAIL = 'com-world.test';
 
 type SeatRole = 'chair' | 'vice' | 'secretary' | 'member' | 'nonVoting';
 
-export interface WorldUserSpec {
+export interface WorldUserSpec {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     key: string;
     id: string;
     mjRole: string;
@@ -231,7 +231,7 @@ const BOARD_WINDOWS: ReadonlyArray<{
     },
 ];
 
-function BoardDates(startYear: number): { start: Date; end: Date } {
+function boardDates(startYear: number): { start: Date; end: Date } {
     return {
         start: new Date(Date.UTC(startYear, 6, 1)),
         end: new Date(Date.UTC(startYear + 2, 5, 30)),
@@ -311,7 +311,7 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
 
     const boardTerms: Record<string, string> = {};
     for (const window of BOARD_WINDOWS) {
-        const { start, end } = BoardDates(window.startYear);
+        const { start, end } = boardDates(window.startYear);
         const termID = await upsertTerm(ctx, board, window.name, start, end, window.status);
         boardTerms[window.key] = termID;
         await seedRoster(ctx, termID, people, roles, window.seats, {

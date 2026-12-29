@@ -48,7 +48,7 @@ time. Each package's **Settings → Trusted Publisher** on npmjs.com must name
 - Rulesets: `protect-next` (PR required, the four door checks, strict; App bypass for pull
   requests only), `protect-main` (the seven `rr:` checks plus `build`, one approval) and
   `protect-lts` on `lts/*` (PR required, one approval, code-owner review, the `lines:` checks,
-  the door checks and `build`; App bypass for pull requests only, for the back-merge and an
+  the door checks and `build`, strict; App bypass for pull requests only, for the back-merge and an
   older line's release PR).
 
 ## Notes

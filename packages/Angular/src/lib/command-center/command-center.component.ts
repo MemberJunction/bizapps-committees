@@ -1,5 +1,4 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { RegisterClass } from '@memberjunction/global';
 import { CompositeKey } from '@memberjunction/core';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -41,10 +40,10 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
     readonly SkeletonRailItems = [0, 1, 2];
 
     private cdr = inject(ChangeDetectorRef);
-    private router = inject(Router);
     private navigation = inject(NavigationService);
 
     private static readonly MY_COMMITTEES_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01';
+    private static readonly COMMITTEE_MGMT_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02';
 
     async ngOnInit(): Promise<void> {
         queueMicrotask(() => this.NotifyLoadStarted());
@@ -77,9 +76,19 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
                 return;
             }
         } catch {
-            // Fall through to router fallback when NavigationService app switcher is unavailable
+            // Fall through to OpenNavItemByName when SwitchToApp fails or is unavailable
         }
-        await this.router.navigate(['/app/mjcommittees']);
+        try {
+            if (typeof this.navigation?.OpenNavItemByName === 'function') {
+                await this.navigation.OpenNavItemByName(
+                    'My Committees',
+                    undefined,
+                    CommandCenterComponent.MY_COMMITTEES_APP_ID,
+                );
+            }
+        } catch {
+            // Keep the AccessDenied card visible if navigation is unavailable
+        }
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {
@@ -106,7 +115,13 @@ export class CommandCenterComponent extends BaseResourceComponent implements OnI
 
     /** Navigates to a top-level tab of the Committee Management app. */
     NavigateToTab(tabName: string): void {
-        this.router.navigate(['/app/mjcommitteemgmt', tabName]);
+        if (typeof this.navigation?.SwitchToApp === 'function') {
+            void this.navigation.SwitchToApp(CommandCenterComponent.COMMITTEE_MGMT_APP_ID, tabName);
+            return;
+        }
+        if (typeof this.navigation?.OpenNavItemByName === 'function') {
+            void this.navigation.OpenNavItemByName(tabName, undefined, CommandCenterComponent.COMMITTEE_MGMT_APP_ID);
+        }
     }
 
     /** Staff: full Explorer record, not the in-app workspace slide-in. */

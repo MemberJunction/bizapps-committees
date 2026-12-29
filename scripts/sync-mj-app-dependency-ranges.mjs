@@ -22,6 +22,7 @@ const UPSTREAMS = [
   { app: 'mj-bizapps-tasks', source: 'packages/Angular/package.json', dep: '@mj-biz-apps/tasks-entities' },
   { app: 'mj-bizapps-common', source: 'packages/Core/package.json', dep: '@mj-biz-apps/common-entities' },
   { app: 'mj-bizapps-collaboration', source: 'packages/Entities/package.json', dep: '@mj-biz-apps/collaboration-entities' },
+  { app: 'mj-bizapps-voting', source: 'packages/Core/package.json', dep: '@mj-biz-apps/voting-entities' },
 ];
 
 const escape = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -35,7 +36,7 @@ for (const { app, source, dep } of UPSTREAMS) {
     console.error(`✗ could not derive the ${app} range: ${source} must declare ${dep}`);
     process.exit(1);
   }
-  const min = spec.replace(/^[^0-9]*/, ''); // drop ^, ~, >=, … but keep any prerelease suffix
+  const min = spec.replace(/^[^0-9]*/, '').split(/\s+/)[0]; // drop ^, ~, >=, … and any upper bound, keep prerelease suffix
   const major = Number.parseInt(min.split('.')[0], 10);
   if (Number.isNaN(major)) {
     console.error(`✗ could not parse a major version from ${dep} "${spec}" in ${source}`);

@@ -40,6 +40,7 @@ vi.mock('@mj-biz-apps/collaboration-ng-widgets', async () => {
         BaseSpaceTypeUIDriver,
         COLLAB_OPEN_ARTIFACT: Symbol('COLLAB_OPEN_ARTIFACT'),
         CollabSpaceMeetingsTabComponent: class {},
+        SpaceMeetingsTabComponent: class {},
         CollabSpaceLibraryComponent: class {},
         overlayDescriptors: <T extends { key: string; sortKey?: number }>(defaults: readonly T[], own: readonly T[]) => {
             const map = new Map<string, T>();
@@ -310,6 +311,24 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
         for (const file of allFiles) {
             const content = readFileSync(file, 'utf8');
             expect(content, `Forbidden window.print() in ${relative(ANGULAR_ROOT, file)}`).not.toMatch(/\bwindow\.print\s*\(/);
+        }
+    });
+
+    it('enforces zero @angular/router imports or peerDependencies in @mj-biz-apps/committees-ng (L3 NavigationService & Desktop/Electron compat)', () => {
+        const pkg = JSON.parse(readFileSync(join(ANGULAR_ROOT, 'package.json'), 'utf8')) as {
+            dependencies?: Record<string, string>;
+            peerDependencies?: Record<string, string>;
+        };
+        expect(pkg.dependencies?.['@angular/router']).toBeUndefined();
+        expect(pkg.peerDependencies?.['@angular/router']).toBeUndefined();
+
+        const allTsFiles = walkFiles(join(ANGULAR_ROOT, 'src'), new Set(['.ts']));
+        for (const file of allTsFiles) {
+            const content = readFileSync(file, 'utf8');
+            expect(
+                content,
+                `Forbidden @angular/router import in ${relative(ANGULAR_ROOT, file)} — use NavigationService / BaseResourceComponent`
+            ).not.toMatch(/['"]@angular\/router['"]/);
         }
     });
 

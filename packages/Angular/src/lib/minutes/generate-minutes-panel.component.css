@@ -9,6 +9,7 @@
 
 .minutes-panel {
     width: 720px;
+    max-width: 100vw;
     border-radius: var(--mj-radius-xl);
     box-shadow: var(--mj-shadow-xl), 0 4px 16px color-mix(in srgb, var(--mj-brand-primary) 8%, transparent);
 }
@@ -381,4 +382,27 @@
 
 .edit-textarea:focus {
     outline: none;
+}
+
+@media (max-width: 768px) {
+    .minutes-panel {
+        width: 100%;
+        max-width: 100vw;
+        border-radius: 0;
+    }
+
+    .preview-toolbar {
+        padding: var(--mj-space-2) var(--mj-space-4);
+        flex-wrap: wrap;
+    }
+
+    .markdown-preview {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+    }
+
+    .save-error {
+        padding: var(--mj-space-2-5) var(--mj-space-4);
+    }
 }

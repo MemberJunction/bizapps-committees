@@ -1,5 +1,72 @@
 # @mj-biz-apps/committees-entities
 
+## 7.3.0
+
+### Minor Changes
+
+- e9c17ea: **Breaking for raw SQL: `[__mj_BizAppsCommittees].[Committee].[OrganizationID]` is dropped** (`V202612170340__v6.3.x__Committee_Organization_From_Space`). The column has been in the schema since the 1.x baseline. A committee's organization is now its space's: `[__mj_BizAppsCollaboration].[Space].[OrganizationID]`, on the row with the committee's `ID`.
+
+  This ships as a minor inside app major 7, which is the 6.3 line's major (`release-lines.json`), although dropping a column is a break under the no-breaking-changes policy. The release owner approved that exception on the pull request (MemberJunction/bizapps-committees#121); the alternative is a new major, which the line does not have.
+
+  - **Entity readers are unchanged.** `Committees: Committees.OrganizationID` is still a field, inherited from `Collaboration: Spaces`, and `vwCommittees` still returns it.
+  - **Entity writers are not.** The field is the space's, and Collaboration fixes a space's organization when the space is created:
+    - A committee's organization is chosen when the committee is created and **cannot be changed afterwards**. The committee dialog shows it read-only on a saved committee.
+    - Naming an organization on a new top-level committee needs membership of that organization or Collaboration's `Administer Spaces of Every Organization` authorization. `Committees Staff` now holds it (`metadata/authorization-roles`), so staff create committees for any organization as before. A user confined to an organization creates through `Committees.CreateCommittee`.
+  - **Before upgrading, give every committee that should have an organization its organization.** After the upgrade the value cannot be set through the application. To list the committees without one: `SELECT ID FROM [__mj_BizAppsCommittees].[Committee] WHERE OrganizationID IS NULL`.
+  - SQL that reads or writes `[Committee].[OrganizationID]` on the table breaks. Read `vwCommittees.OrganizationID`, or join `Space` on `ID`.
+  - The migration copies each committee's organization onto its space, and down the committee's tree, before it drops the column. A space in the tree that names its own organization keeps it and passes it to what is beneath it.
+  - **One case loses a value:** a committee whose space already names a different organization keeps the space's, and the committee's own value goes with the column. The migration counts those committees before it changes anything and reports the number as a message (SQL Server) or a warning (PostgreSQL). To see them beforehand: `SELECT c.ID FROM [__mj_BizAppsCommittees].[Committee] c JOIN [__mj_BizAppsCollaboration].[Space] s ON s.ID = c.ID WHERE s.OrganizationID <> c.OrganizationID`.
+  - **Needs BizApps Collaboration 7.2.0 or later**, the release that added `Space.OrganizationID` (its `V202612161700`) and the `Administer Spaces of Every Organization` authorization. `mj-app.json` and the packages' ranges now start at 7.2.0. On a database without the column, the migration's first batch stops with a message that says so.
+  - **PostgreSQL:** the migration rebuilds the views over `vwCommittees` and puts back each one with its options, owner, comments and grants, and the functions over them. It stops before changing anything, naming the objects, if a host has a materialized view over those views, a rule or trigger on one of them, or a view that reads `Committee."OrganizationID"` itself: drop those, upgrade, and create them again.
+
+- 7cec5af: `Committees: Committees.OrganizationID` and `Committees: Terms.OrganizationID` are writable fields inherited from `Collaboration: Spaces`. `V202612170340` moves a committee's organization onto its Space, and its CodeGen section (MemberJunction CodeGen 6.3.0-edge.4) turns the old `Committees: Committees.OrganizationID` field row into the inherited field (`IsVirtual = 1`, `AllowUpdateAPI = 1`) and adds the field to Terms, which is also a space. Without that, a committee created over GraphQL or from the client lost its organization without an error.
+
+  The same CodeGen run catches both entities up with BizApps Collaboration 7.0.0, which added seven fields to Spaces: `PriorityLevel`, `ObjectiveSummary`, `KpiTargetSummary`, `CalendarSyncProvider`, `CalendarSyncBindingID`, `AssistantIndexingPolicy` and `ContactPrivacyLevel`. Committees and Terms now carry them in their views, entity classes, GraphQL types and generated forms.
+
+  **GraphQL: the per-entity read operations are gone.** CodeGen 6.3.0-edge.4 no longer emits `Run<Entity>ViewByID`, `Run<Entity>ViewByName`, `Run<Entity>DynamicView`, the single-record `<Entity>(ID)` query or the `Run<Entity>ViewResult` types, so the regenerated resolver file drops them for all eleven Committees entities. Reads go through MemberJunction's generic `RunViewByID`, `RunViewByName`, `RunDynamicView`, `RunViews` and `GetEntityRecord` resolvers, which is what the MemberJunction 6.3 client already calls. The create, update and delete mutations are unchanged.
+
+- b3ce81c: Add `V202612211625__v7.3.x__Metadata_Sync.sql` (and its PostgreSQL split-bake counterpart) to ship the metadata changes added since v7.2.0: organization-scoped security roles, authorization roles, row-level security filters, entity permissions, dashboard widget components, and extracted AI prompts (`Committees - Draft Meeting Minutes` and `Committees - Succession Suggestions`).
+
+## 7.2.0
+
+### Minor Changes
+
+- 1a23a0b: Add migration `V202612170330__v7.2.x__Drop_Legacy_Hierarchy_Functions` (SQL Server and PostgreSQL) dropping the six remaining orphaned legacy hierarchy functions (`fnAgendaItemParentAgendaItemID_{GetHierarchyMeta,GetDescendants,GetAncestors}` and `fnCommitteeParentCommitteeID_{GetHierarchyMeta,GetDescendants,GetAncestors}`, plus their PostgreSQL snake_case counterparts) left behind after `V202611281200` dropped `AgendaItem` and `Committee.ParentCommitteeID`.
+
+## 7.1.0
+
+### Minor Changes
+
+- ea6c66f: Add migration `V202612170140__v7.1.x__Drop_Legacy_RootID_Functions` (SQL Server and PostgreSQL) dropping the two orphaned legacy root-ID functions (`fnAgendaItemParentAgendaItemID_GetRootID` and `fnCommitteeParentCommitteeID_GetRootID`) left behind after `V202611281200` dropped `AgendaItem` and `Committee.ParentCommitteeID`.
+
+## 7.0.0
+
+### Major Changes
+
+- 6e51649: Release v7.0.0 for MemberJunction 6.3 (`6.3.0-edge.4`) with full PostgreSQL migration parity and updated v7.x BizApp dependencies (`common@7.0.2`, `tasks@7.0.0`, `collaboration@7.0.0`, `voting@7.0.0`).
+
+### Minor Changes
+
+- d91ca92: Clean-sheet 6.3 C4 foundation: rebuild Committees on Collaboration Spaces (IsA subtypes), Tasks Meetings, MJ Docs, and BizApps Voting, add MeetingGovernance, parliamentary agenda item types, and Collaboration RLS filters.
+- 3984dca: Add strictly additive `MJArtifactID` and `ApprovedArtifactVersionID` foreign keys to `Committees: Minutes` and `MJArtifactID` to `Committees: Artifacts` (with deterministic PostgreSQL `split-bake v1` parity), regenerate CodeGen entities/resolvers/forms with `MinuteEntityCustom` ownership validation, implement `MinuteArtifactBridgeService` dual-read/pinning/opt-in bridging helpers, integrate `@memberjunction/ng-artifacts` (`<mj-artifact-viewer-panel>`) into Minutes viewing/review and Artifact previews while preserving legacy `Minute.Content` and external URL links, and add dual-DBMS integration checks and the MJ Docs vs. Comments vs. Quick Notes architectural rubric.
+- 7695c1f: Consolidate fresh-install baseline (`B202611251200__v6.3__Committees_Baseline_Metadata_Sync.sql`) with an `IF NOT EXISTS` guard around the shared `"Video Provider OAuth"` credential type (`DAA02013-510D-41F4-BFAA-9250C7BC7D37`) owned by `bizapps-tasks`, and remove the duplicate `credential-types` metadata seed from `bizapps-committees`.
+- 0b269d6: Implement Record Access Slice 6A for BizApps Committees: maintain dual-DB `RecordHierarchyClosure` (`Containment` and `Membership`) across the Committee/Term space tree (`Space.ParentID`, as Committee IsA Space) and `Comment.ParentCommentID`; project active `Membership` rows into `__mj.PrincipalGroupMember`; declare `MJ: Entity Access Policies`; remove all `bizapps-collaboration` TVF (`fnCollaborationAccess` / `fnCollaborationMeetingAccess`) coupling from Committees RLS filters; emit `Native / Native` dual-dialect RLS filters and atomic backfill-before-flip (`RecordAccessModel = 'RecordGrant'`).
+
+### Patch Changes
+
+- cda0eaa: Consolidated security hardening:
+  - Guard all programmatic `window.open` calls of record-stored URLs (`MJ: Files.ProviderKey`, `Meeting.VideoJoinURL`) through `OpenExternalUrl`, enforcing `http:`/`https:` schemes and `noopener,noreferrer` to prevent stored XSS and reverse tabnabbing.
+  - UUID-validate `AssignedToPersonID` (and entity/assignee IDs) in `CommitteeTaskService` before SQL `ExtraFilter` interpolation.
+  - Centralize email literal escaping in `BulkImportService` through `@memberjunction/global`'s `EscapeSQLString`.
+  - Restrict `/api/upload-proxy` targets to known storage-provider host suffixes (extensible via `COMMITTEES_UPLOAD_PROXY_ALLOWED_HOSTS`), respect host-configured CORS headers instead of unconditionally overwriting with `*`, set `Connection: close` on 413 rejections, and close DNS-rebinding TOCTOU and hex IPv4-mapped IPv6 bypasses in `ssrf-guard` by pinning outbound HTTPS requests (`UploadProxyMiddleware`, `MinutesService`) to vetted public IPs.
+  - Allow empty `ID` on unsaved `MembershipEntity` records during UUID-guarded duplicate-membership validation while still rejecting any non-UUID `ID`, `PersonID`, or `TermID`.
+
+## 1.6.0
+
+### Minor Changes
+
+- 3bc2c79: Add PostgreSQL migration counterparts for `V202609181200__v1.3.x__Metadata_Sync` and `V202609202356__v1.4.0__Predictive_Meeting_Quorum_Fields` (100% T-SQL ↔ PostgreSQL migration parity).
+
 ## 1.5.0
 
 ### Minor Changes

@@ -1,0 +1,22 @@
+[
+  {
+    "fields": {
+      "Name": "Committees",
+      "DefaultForNewUser": false,
+      "DefaultSequence": 460
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Applications.Name=Committees"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Committee Management",
+      "DefaultForNewUser": false,
+      "DefaultSequence": 465
+    },
+    "primaryKey": {
+      "ID": "@lookup:MJ: Applications.Name=Committee Management"
+    }
+  }
+]

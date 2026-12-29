@@ -1,6 +1,9 @@
-import { RunView, UserInfo, LogError } from '@memberjunction/core';
+import { Metadata, RunView, LogError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
+import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
+import { GetReadWriteProvider, type AppContext } from '@memberjunction/server';
 import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
 import { COMMITTEES_ENTITY_ID } from '@mj-biz-apps/committees-core-entities-server';
+import { CommitteeOrganizationAccess } from '@mj-biz-apps/committees-core-entities-server/access';
 
 /** Read-only shape for a single-column ID lookup. */
 interface IdRow {
@@ -37,34 +40,49 @@ const IN_CHUNK_SIZE = 400;
  * All checks FAIL CLOSED: any lookup error, missing record, or unresolved person
  * yields "not authorized".
  *
+ * Staff are decided by role (`CommitteeOrganizationAccess.IsCommitteesStaff`), never by the
+ * user's own install of the Committee Management application (`MJ: User Applications`), which
+ * any UI user can create for themselves.
+ *
+ * Every read runs on the provider handed in (a resolver passes the request's, from
+ * {@link CommitteeAuthorization.RequestProvider}); callers without a request fall back to
+ * `Metadata.Provider`.
+ *
  * The officer path mirrors the client-side CommitteePermissionHelper:
- * User -> Person (LinkedUserID) -> active Membership -> Term (ParentID = Committee)
- * -> Committee, with the membership Role's IsOfficer flag granting officer authority.
+ * User -> Person (BizApps Common's ResolvePersonIDForUser: the user's own People link, else the
+ * deprecated Person.LinkedUserID) -> active Membership -> Term (ParentID = Committee) -> Committee,
+ * with the membership Role's IsOfficer flag granting officer authority.
  */
 export class CommitteeAuthorization {
     private constructor() { /* static-only utility */ }
 
-    /** True if the user has "Committee Management" application access (staff). */
-    public static async IsStaffUser(contextUser: UserInfo): Promise<boolean> {
-        const rv = new RunView();
-        const result = await rv.RunView<IdRow>({
-            EntityName: 'MJ: User Applications',
-            ExtraFilter: `UserID = '${contextUser.ID}' AND Application = 'Committee Management'`,
-            Fields: ['ID'],
-            MaxRows: 1,
-            ResultType: 'simple',
-        }, contextUser);
-        return result.Success === true && Array.isArray(result.Results) && result.Results.length > 0;
+    /**
+     * The provider of the request (its read-write provider, else its read-only one), which every check
+     * below reads through. Throws when the request carries none.
+     */
+    public static RequestProvider(providers: AppContext['providers']): IMetadataProvider {
+        const provider = GetReadWriteProvider(providers, { allowFallbackToReadOnly: true });
+        if (provider == null) throw new Error('No database provider is available for this request.');
+        return provider;
+    }
+
+    /** True if the user is Committees staff, by the access rule in force (role-based; a host may replace it). */
+    public static async IsStaffUser(contextUser: UserInfo, provider: IMetadataProvider = Metadata.Provider): Promise<boolean> {
+        return CommitteeOrganizationAccess.Current.IsCommitteesStaff(contextUser, provider);
     }
 
     /**
      * True if the user may perform officer/management-level actions on the committee:
      * staff, or an active officer of that specific committee. Fails closed.
      */
-    public static async CanActOnCommittee(committeeID: string | null, contextUser: UserInfo): Promise<boolean> {
+    public static async CanActOnCommittee(
+        committeeID: string | null,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<boolean> {
         if (!committeeID || !UUID_RE.test(committeeID)) return false;
         try {
-            return await this.checkCommitteeAccess(committeeID, true, contextUser);
+            return await this.checkCommitteeAccess(committeeID, true, contextUser, provider);
         } catch (error) {
             LogError(`[CommitteeAuthorization] CanActOnCommittee failed for committee ${committeeID}: ${errorMessage(error)}`);
             return false;
@@ -75,10 +93,14 @@ export class CommitteeAuthorization {
      * True if the user may view committee records/ballots/votes: staff, or an active member
      * (any role) of that committee. Fails closed.
      */
-    public static async CanViewCommittee(committeeID: string | null, contextUser: UserInfo): Promise<boolean> {
+    public static async CanViewCommittee(
+        committeeID: string | null,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<boolean> {
         if (!committeeID || !UUID_RE.test(committeeID)) return false;
         try {
-            return await this.checkCommitteeAccess(committeeID, false, contextUser);
+            return await this.checkCommitteeAccess(committeeID, false, contextUser, provider);
         } catch (error) {
             LogError(`[CommitteeAuthorization] CanViewCommittee failed for committee ${committeeID}: ${errorMessage(error)}`);
             return false;
@@ -89,9 +111,13 @@ export class CommitteeAuthorization {
      * Resolves the owning CommitteeID for an MJ_BizApps_Tasks: Meetings record via
      * Committees: Meeting Governances or MJ_BizApps_Tasks: Meeting Links.
      */
-    public static async GetMeetingCommitteeID(meetingID: string, contextUser: UserInfo): Promise<string | null> {
+    public static async GetMeetingCommitteeID(
+        meetingID: string,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<string | null> {
         if (!UUID_RE.test(meetingID)) return null;
-        const rv = new RunView();
+        const rv = RunView.FromMetadataProvider(provider);
         const [govRes, linkRes] = await rv.RunViews([
             {
                 EntityName: 'Committees: Meeting Governances',
@@ -124,9 +150,13 @@ export class CommitteeAuthorization {
      * Resolves the owning CommitteeID for a Committees: Motions record (via Motion.CommitteeID
      * or via its MeetingID -> GetMeetingCommitteeID).
      */
-    public static async GetMotionCommitteeID(motionID: string, contextUser: UserInfo): Promise<string | null> {
+    public static async GetMotionCommitteeID(
+        motionID: string,
+        contextUser: UserInfo,
+        provider: IMetadataProvider = Metadata.Provider,
+    ): Promise<string | null> {
         if (!UUID_RE.test(motionID)) return null;
-        const rv = new RunView();
+        const rv = RunView.FromMetadataProvider(provider);
         const result = await rv.RunView<MotionCommitteeRow>({
             EntityName: 'Committees: Motions',
             ExtraFilter: `ID = '${motionID}'`,
@@ -142,63 +172,45 @@ export class CommitteeAuthorization {
             return row.CommitteeID;
         }
         if (row.MeetingID && UUID_RE.test(row.MeetingID)) {
-            return this.GetMeetingCommitteeID(row.MeetingID, contextUser);
+            return this.GetMeetingCommitteeID(row.MeetingID, contextUser, provider);
         }
         return null;
     }
 
     /**
-     * Batches the three independent access prerequisites (staff app access, linked PersonID,
-     * and committee TermIDs via ParentID) into one RunViews round trip, then checks active membership
-     * and (when required) officer role via CommitteesLookupEngine. Fails closed.
+     * Staff (by role) pass outright. Otherwise resolves the caller's Person and the committee's
+     * TermIDs (via ParentID), then checks active membership and (when required) officer role via
+     * CommitteesLookupEngine. Fails closed.
      */
     private static async checkCommitteeAccess(
         committeeID: string,
         requireOfficer: boolean,
-        contextUser: UserInfo
+        contextUser: UserInfo,
+        provider: IMetadataProvider,
     ): Promise<boolean> {
-        const rv = new RunView();
-        const [staffRes, personRes, termsRes] = await rv.RunViews([
-            {
-                EntityName: 'MJ: User Applications',
-                ExtraFilter: `UserID = '${contextUser.ID}' AND Application = 'Committee Management'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-            {
-                EntityName: 'MJ_BizApps_Common: People',
-                ExtraFilter: `LinkedUserID = '${contextUser.ID}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-            {
+        if (await this.IsStaffUser(contextUser, provider)) return true;
+
+        const rv = RunView.FromMetadataProvider(provider);
+        const [personID, termsRes] = await Promise.all([
+            ResolvePersonIDForUser(contextUser, provider, contextUser),
+            rv.RunView<IdRow>({
                 EntityName: 'Committees: Terms',
                 ExtraFilter: `ParentID = '${committeeID}'`,
                 Fields: ['ID'],
                 ResultType: 'simple',
-            },
-        ], contextUser);
-
-        if (staffRes?.Success === true && Array.isArray(staffRes.Results) && staffRes.Results.length > 0) {
-            return true;
-        }
-
-        const personRows = (personRes?.Success ? personRes.Results : []) as IdRow[];
-        const personID = personRows[0]?.ID ?? null;
+            }, contextUser),
+        ]);
         if (!personID || !UUID_RE.test(personID)) return false;
 
         if (!termsRes?.Success) return false;
-        const termRows = (termsRes.Results ?? []) as IdRow[];
-        const termIDs = termRows.map(r => r.ID).filter(id => Boolean(id) && UUID_RE.test(id));
+        const termIDs = (termsRes.Results ?? []).map(r => r.ID).filter(id => Boolean(id) && UUID_RE.test(id));
         if (termIDs.length === 0) return false;
 
         const roleIDs = await this.activeMembershipRoleIDs(rv, personID, termIDs, contextUser);
         if (roleIDs.length === 0) return false;
         if (!requireOfficer) return true;
 
-        await CommitteesLookupEngine.Instance.Config(false, contextUser);
+        await CommitteesLookupEngine.Instance.Config(false, contextUser, provider);
         return roleIDs.some(roleID => CommitteesLookupEngine.Instance.IsOfficerRole(roleID));
     }
 

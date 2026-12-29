@@ -30,8 +30,11 @@ import { BaseSpaceTypeServerDriver } from '@mj-biz-apps/collaboration-core-entit
 import {
     BootstrapIntegrationRuntime,
     C4CollaborationMeetingsChecks,
+    CommitteeOperationsChecks,
     CommitteesWorldChecks,
     MinuteArtifactDualReadChecks,
+    OrganizationScopeChecks,
+    SeatHolderWritesChecks,
     PgParityAndBoundaryChecks,
     SetWorld,
     VotingMotionBallotsChecks,
@@ -127,7 +130,7 @@ function makeDualDbProvider(platform: 'sqlserver' | 'postgresql'): IMetadataProv
 }
 
 describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
-    it('registers all 5 C4 bundles and lifecycles on IntegrationCheckRegistry', () => {
+    it('registers all 8 bundles and lifecycles on IntegrationCheckRegistry', () => {
         BootstrapIntegrationRuntime();
         const registry = IntegrationCheckRegistry.Instance;
         const expectedBundles = [
@@ -136,6 +139,9 @@ describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
             'voting-motion-ballots',
             'minute-artifact-dual-read',
             'pg-parity-and-boundary',
+            'committee-operations',
+            'organization-scope',
+            'seat-holder-writes',
         ];
         for (const bundle of expectedBundles) {
             expect(registry.GetBundle(bundle).length, `Bundle '${bundle}' must have checks`).toBeGreaterThan(0);
@@ -146,6 +152,9 @@ describe('Slice 4: C4 Integration Tests Suite & Hygiene', () => {
         expect(VotingMotionBallotsChecks.length).toBe(5);
         expect(MinuteArtifactDualReadChecks.length).toBe(7);
         expect(PgParityAndBoundaryChecks.length).toBe(9);
+        expect(CommitteeOperationsChecks.length).toBe(11);
+        expect(OrganizationScopeChecks.length).toBe(11);
+        expect(SeatHolderWritesChecks.length).toBe(8);
     });
 
     it('registers C4 custom entities, actions, and Space server drivers in ClassFactory', () => {

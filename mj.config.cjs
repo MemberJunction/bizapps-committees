@@ -178,7 +178,7 @@ module.exports = {
     folderPath: './migrations/codegen/',
     appendToFile: false,
     convertCoreSchemaToFlywayMigrationFile: true,
-    omitRecurringScriptsFromLog: false,
+    omitRecurringScriptsFromLog: true,
     schemaPlaceholders: [
       { schema: '__mj_BizAppsCommittees', placeholder: '${flyway:defaultSchema}' },
       { schema: '__mj', placeholder: '${mjSchema}' },

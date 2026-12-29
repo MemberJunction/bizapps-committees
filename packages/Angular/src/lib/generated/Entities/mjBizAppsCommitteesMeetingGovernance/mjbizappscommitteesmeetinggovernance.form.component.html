@@ -7,14 +7,17 @@
 
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="before-fields" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
 
+    <!-- ========================================
+         FIELD PANELS
+         ======================================== -->
     <!-- Details Section -->
     <mj-collapsible-panel
         SectionKey="details"
         SectionName="Details"
-        Icon="fa fa-align-left"
+        Icon="fa-solid fa-align-left"
         [Form]="this"
         [FormContext]="formContext">
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="MeetingID"
@@ -23,7 +26,7 @@
             [FormContext]="formContext"
             LinkType="Record"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="CommitteeID"
@@ -32,7 +35,7 @@
             [FormContext]="formContext"
             LinkType="Record"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="QuorumRequired"
@@ -40,7 +43,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="QuorumMet"
@@ -48,15 +51,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
-            [Record]="record"
-            [ShowLabel]="true"
-            FieldName="HasExecutiveSession"
-            Type="checkbox"
-            [EditMode]="EditMode"
-            [FormContext]="formContext"
-        ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="CallToOrderAt"
@@ -64,7 +59,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="AdjournedAt"
@@ -72,15 +67,15 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
-            FieldName="PredictedQuorumRiskBand"
-            Type="select"
+            FieldName="HasExecutiveSession"
+            Type="checkbox"
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="PredictedQuorumRiskProbability"
@@ -88,7 +83,15 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
+            [Record]="record"
+            [ShowLabel]="true"
+            FieldName="PredictedQuorumRiskBand"
+            Type="select"
+            [EditMode]="EditMode"
+            [FormContext]="formContext"
+        ></mj-form-field>
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="PredictedQuorumRiskScoredAt"
@@ -96,7 +99,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="__mj_CreatedAt"
@@ -104,7 +107,7 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
-        <mj-form-field
+        <mj-form-field 
             [Record]="record"
             [ShowLabel]="true"
             FieldName="__mj_UpdatedAt"
@@ -112,8 +115,11 @@
             [EditMode]="EditMode"
             [FormContext]="formContext"
         ></mj-form-field>
+
     </mj-collapsible-panel>
 
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="after-fields" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
+
     <mj-form-panel-slot Entity="{{record.EntityInfo.Name}}" Slot="after-related" [Record]="record" [FormComponent]="this" [FormContext]="formContext"></mj-form-panel-slot>
 </mj-record-form-container>
+        

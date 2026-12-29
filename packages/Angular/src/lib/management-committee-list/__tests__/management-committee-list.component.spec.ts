@@ -2,12 +2,12 @@ import '@angular/compiler';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ChangeDetectorRef, Injector, runInInjectionContext } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, EMPTY } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MJGlobal } from '@memberjunction/global';
 import { RunView } from '@memberjunction/core';
-import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
+import { ResourceData } from '@memberjunction/core-entities';
+import { BaseResourceComponent, NavigationService, QueryParamChangeEvent } from '@memberjunction/ng-shared';
 import { ComputeBadgeProps, ComputeCardProps, ComputeStatTileProps, ComputeSurfaceProps } from '@memberjunction/ui-primitives-core/core';
 import { ManagementCommitteeListComponent, RawCommitteeQueryRow } from '../management-committee-list.component';
 
@@ -34,6 +34,7 @@ describe('ManagementCommitteeList UI Primitives Adoption', () => {
 
         expect(html).toContain('<mj-page-layout>');
         expect(html).toContain('</mj-page-layout>');
+        expect(html).toContain('[ParentTabId]="getTabId() || null"');
         expect(ts).toContain('ChangeDetectionStrategy.OnPush');
         expect(ts).toContain('queueMicrotask(() => this.NotifyLoadStarted())');
         expect(ts).toContain('this.NotifyLoadComplete()');
@@ -103,22 +104,43 @@ describe('ManagementCommitteeList UI Primitives Adoption', () => {
         ] as Awaited<ReturnType<RunView['RunViews']>>);
 
         const mockCdr = { markForCheck: vi.fn(), detectChanges: vi.fn() };
-        const mockRoute = { queryParamMap: of({ get: () => null }) };
+        const queryParamChanged$ = new Subject<QueryParamChangeEvent>();
         const mockNav = {
             OpenEntityRecord: vi.fn(),
             OpenNewEntityRecord: vi.fn(),
+            QueryParamChanged$: queryParamChanged$.asObservable(),
+            ObserveTabQueryParams: vi.fn().mockReturnValue(EMPTY),
+            IsTabShowingResource: vi.fn().mockReturnValue(true),
+            UpdateTabQueryParams: vi.fn(),
         };
 
         const injector = Injector.create({
             providers: [
                 { provide: ChangeDetectorRef, useValue: mockCdr },
-                { provide: ActivatedRoute, useValue: mockRoute },
                 { provide: NavigationService, useValue: mockNav },
             ],
         });
 
         const component = runInInjectionContext(injector, () => new ManagementCommitteeListComponent());
+        component.Data = new ResourceData({
+            Configuration: { tabId: 'tab-mcl-1', queryParams: { committeeId: 'c-1' } },
+        });
         await component.ngOnInit();
+
+        expect(component.WorkspaceCommitteeID).toBe('c-1');
+        component.CloseWorkspace();
+        expect(component.WorkspaceCommitteeID).toBeNull();
+        expect(mockNav.UpdateTabQueryParams).toHaveBeenCalledWith(
+            'tab-mcl-1',
+            { committeeId: null },
+            expect.any(Object),
+        );
+
+        // Popstate query-param delivery reopens the committee workspace via BaseResourceComponent
+        queryParamChanged$.next({ TabId: 'tab-mcl-1', Params: { committeeId: 'c-2' } });
+        expect(component.WorkspaceCommitteeID).toBe('c-2');
+        component.CloseWorkspace();
+        expect(component.WorkspaceCommitteeID).toBeNull();
 
         expect(component.IsLoading).toBe(false);
         expect(component.Committees).toHaveLength(3);

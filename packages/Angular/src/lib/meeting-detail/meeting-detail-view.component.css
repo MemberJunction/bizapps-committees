@@ -630,3 +630,101 @@
     color: var(--mj-status-info-text);
     border-color: color-mix(in srgb, var(--mj-status-info-border) 35%, transparent);
 }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .detail-container {
+        padding: var(--mj-space-4) var(--mj-space-4) var(--mj-space-8);
+    }
+
+    .header-meta {
+        flex-wrap: wrap;
+        gap: var(--mj-space-2);
+    }
+
+    .meeting-title {
+        font-size: var(--mj-text-xl);
+    }
+
+    .meeting-datetime {
+        flex-wrap: wrap;
+        gap: var(--mj-space-1-5) var(--mj-space-2);
+        margin-bottom: var(--mj-space-5);
+    }
+
+    .section-nav {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        margin-bottom: var(--mj-space-5);
+        max-width: 100%;
+    }
+
+    .section-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    .section-tab {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: var(--mj-space-2) var(--mj-space-3);
+    }
+
+    .overview-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--mj-space-3);
+    }
+
+    .info-card {
+        min-width: 0;
+        padding: var(--mj-space-4);
+    }
+
+    .agenda-item {
+        gap: var(--mj-space-3);
+        padding: var(--mj-space-3);
+    }
+
+    .agenda-content {
+        min-width: 0;
+    }
+
+    .agenda-title-row,
+    .agenda-meta,
+    .motion-header,
+    .vote-tally {
+        flex-wrap: wrap;
+        gap: var(--mj-space-2);
+    }
+
+    .motion-card {
+        padding: var(--mj-space-4);
+    }
+
+    .minutes-toolbar {
+        flex-wrap: wrap;
+        padding: var(--mj-space-3) var(--mj-space-4);
+        gap: var(--mj-space-2);
+    }
+
+    .toolbar-spacer {
+        display: none;
+    }
+
+    .markdown-preview {
+        padding: var(--mj-space-4);
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+    }
+
+    .minutes-viewer-body {
+        padding: var(--mj-space-3);
+        overflow-x: auto;
+    }
+
+    .artifact-row {
+        flex-wrap: wrap;
+        padding: var(--mj-space-3);
+    }
+}

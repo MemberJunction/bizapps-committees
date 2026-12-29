@@ -35,7 +35,6 @@
 
 /* ── Layout: tab rail + panel ───────────────────────────────── */
 .ws { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
-@media (max-width: 800px) { .ws { grid-template-columns: 1fr; } }
 
 .ws-tabs { display: flex; flex-direction: column; gap: 2px; }
 .ws-tabs button {
@@ -74,7 +73,6 @@
 
 /* ── Two-column panel layout ────────────────────────────────── */
 .two { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
 .two > div > .card { margin-bottom: 16px; }
 
 /* ── Live meeting entry ─────────────────────────────────────── */
@@ -183,4 +181,27 @@
     color: var(--mj-text-secondary);
     font-size: 20px;
     margin-bottom: 10px;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .two > * { min-width: 0; }
+}
+@media (max-width: 800px) {
+    .ws { grid-template-columns: minmax(0, 1fr); }
+    .ws > * { min-width: 0; }
+    .ws-tabs {
+        flex-direction: row;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 4px;
+    }
+    .ws-tabs::-webkit-scrollbar { display: none; }
+    .ws-tabs button {
+        width: auto;
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
 }

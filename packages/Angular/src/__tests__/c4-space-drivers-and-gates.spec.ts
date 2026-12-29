@@ -6,7 +6,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MJGlobal } from '@memberjunction/global';
 import { Metadata, RunView } from '@memberjunction/core';
 import { NavigationService } from '@memberjunction/ng-shared';
-import { ActivatedRoute, Router } from '@angular/router';
 
 vi.mock('@mj-biz-apps/common-ng', () => ({
     AddressEditorComponent: class AddressEditorComponentStub {},
@@ -24,6 +23,43 @@ vi.mock('@mj-biz-apps/voting-ng', () => ({
 vi.mock('@mj-biz-apps/collaboration-ng', () => ({
     CollabSpaceWorkWorkspaceComponent: class CollabSpaceWorkWorkspaceComponentStub {},
 }));
+vi.mock('@mj-biz-apps/collaboration-ng-widgets', async () => {
+    const actual = await vi.importActual<typeof import('@mj-biz-apps/collaboration-ng-widgets')>(
+        '@mj-biz-apps/collaboration-ng-widgets'
+    ).catch(() => null);
+    if (actual) return actual;
+    class BaseSpaceTab {}
+    class BaseSpaceOverviewCard {}
+    class BaseSpaceTypeUIDriver {
+        public GetTabLabel(_ctx: unknown, _key: string, fallback: string): string {
+            return fallback;
+        }
+        public GetTabs(): unknown[] {
+            return [];
+        }
+        public GetOverviewCards(): unknown[] {
+            return [];
+        }
+        public GetHeaderActions(): unknown[] {
+            return [];
+        }
+    }
+    return {
+        BaseSpaceTab,
+        BaseSpaceOverviewCard,
+        BaseSpaceTypeUIDriver,
+        COLLAB_OPEN_ARTIFACT: Symbol('COLLAB_OPEN_ARTIFACT'),
+        CollabSpaceMeetingsTabComponent: class {},
+        SpaceMeetingsTabComponent: class {},
+        CollabSpaceLibraryComponent: class {},
+        overlayDescriptors: <T extends { key: string; sortKey?: number }>(defaults: readonly T[], own: readonly T[]) => {
+            const map = new Map<string, T>();
+            for (const d of defaults) map.set(d.key.toLowerCase(), d);
+            for (const o of own) map.set(o.key.toLowerCase(), o);
+            return [...map.values()].sort((a, b) => (a.sortKey ?? 100) - (b.sortKey ?? 100));
+        },
+    };
+});
 
 import {
     BaseSpaceTab,
@@ -199,14 +235,21 @@ describe('Slice 3: Dual-Surface Landing Role Gate & CommandCenter Access Control
         expect(IsInternalCommandCenterRole(admin)).toBe(true);
         expect(IsExternalSpaceParticipant(admin)).toBe(false);
 
+        // The staff role this app ships is internal, alone or next to Space Participant
+        const staff = { ID: 'u-stf', Type: 'User', UserRoles: [{ Role: 'Committees Staff' }] };
+        const staffAndParticipant = { ID: 'u-stp', Type: 'User', UserRoles: [{ Role: 'Space Participant' }, { Role: 'Committees Staff' }] };
+        expect(IsInternalCommandCenterRole(staff)).toBe(true);
+        expect(IsExternalSpaceParticipant(staff)).toBe(false);
+        expect(IsInternalCommandCenterRole(staffAndParticipant)).toBe(true);
+        expect(IsExternalSpaceParticipant(staffAndParticipant)).toBe(false);
+
         expect(IsInternalCommandCenterRole(developer)).toBe(true);
         expect(IsInternalCommandCenterRole(owner)).toBe(true);
         expect(IsInternalCommandCenterRole(hybridExternalPlusAdmin)).toBe(true);
     });
 
     it('CommandCenterComponent denies external Space Participants and redirects cleanly to My Committees', async () => {
-        const switchToApp = vi.fn().mockResolvedValue(undefined);
-        const routerNavigate = vi.fn().mockResolvedValue(true);
+        const switchToApp = vi.fn().mockResolvedValue(true);
         const detectChanges = vi.fn();
         const markForCheck = vi.fn();
 
@@ -216,8 +259,6 @@ describe('Slice 3: Dual-Surface Landing Role Gate & CommandCenter Access Control
             providers: [
                 { provide: ChangeDetectorRef, useValue: { detectChanges, markForCheck } },
                 { provide: NavigationService, useValue: { SwitchToApp: switchToApp } },
-                { provide: Router, useValue: { navigate: routerNavigate } },
-                { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: new Map() } } },
             ],
         });
 
@@ -244,14 +285,19 @@ describe('Slice 3: CommitteesLookupEngine User-Switch Cache Safety & Band Isolat
         expect('VideoProviders' in (engine as unknown as Record<string, unknown>)).toBe(false);
         expect('DefaultVideoProvider' in (engine as unknown as Record<string, unknown>)).toBe(false);
 
+        const switchToApp = vi.fn().mockResolvedValue(true);
         const injector = Injector.create({
             providers: [
-                { provide: NavigationService, useValue: {} },
-                { provide: Router, useValue: {} },
+                { provide: NavigationService, useValue: { SwitchToApp: switchToApp } },
             ],
         });
         const spaceData = runInInjectionContext(injector, () => new CommitteeSpaceDataService());
         expect(spaceData.PeekBundleSync('22222222-2222-2222-2222-222222222222')).toBeNull();
+        spaceData.NavigateToCommandCenter();
+        expect(switchToApp).toHaveBeenCalledWith(
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02',
+            'Command Center',
+        );
         spaceData.InvalidateCache();
     });
 

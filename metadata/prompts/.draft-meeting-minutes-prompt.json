@@ -1,0 +1,22 @@
+{
+  "fields": {
+    "Name": "Committees - Draft Meeting Minutes",
+    "Description": "Generates formal, Markdown-formatted parliamentary meeting minutes from structured meeting data, attendance, agenda items, motions, and an optional transcript or stored meeting notes.",
+    "TypeID": "@lookup:MJ: AI Prompt Types.Name=Chat",
+    "TemplateText": "@file:templates/draft-meeting-minutes.template.md",
+    "ResponseFormat": "Markdown",
+    "SelectionStrategy": "Default",
+    "PowerPreference": "Balanced",
+    "FailoverStrategy": "NextBestModel",
+    "FailoverMaxAttempts": 3,
+    "MaxRetries": 1,
+    "RetryDelayMS": 500,
+    "RetryStrategy": "Fixed",
+    "PromptRole": "System",
+    "PromptPosition": "First",
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "81FE7CD4-3E0D-4E1A-B3A5-1FFEF3310784"
+  }
+}

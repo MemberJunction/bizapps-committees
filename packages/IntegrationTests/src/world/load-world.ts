@@ -12,6 +12,7 @@ import { Assert } from '@memberjunction/testing-integration/registry';
 import type {
     mjBizAppsCommonOrganizationEntity,
     mjBizAppsCommonPersonEntity,
+    mjBizAppsCommonRelationshipEntity,
 } from '@mj-biz-apps/common-entities';
 import type {
     mjBizAppsTasksMeetingAgendaItemEntity,
@@ -48,6 +49,8 @@ import {
     E_MOTION,
     E_ORGANIZATION,
     E_PERSON,
+    E_RELATIONSHIP,
+    E_RELATIONSHIP_TYPE,
     E_ROLE,
     E_TASK_AGENDA_ITEM,
     E_TASK_AGENDA_ITEM_TYPE,
@@ -92,7 +95,7 @@ export interface WorldUserSpec {
  * Sign-in personas:
  * - marcus, priya, alex, ruth: external Space Participants linked via Person.LinkedUserID
  * - jamie: external Space Participant bound via MJ: Users.LinkedEntityID / LinkedEntityRecordID (People.LinkedUserID = null)
- * - admin: internal Committee Admin with Committee Management application access
+ * - admin: internal Committees Staff with Committee Management application access
  */
 export const WORLD_USERS: ReadonlyArray<WorldUserSpec> = [
     { key: 'marcus', id: 'C0000001-0000-4000-8000-000000000001', mjRole: 'Space Participant', bind: 'linked-user-id' },
@@ -103,11 +106,20 @@ export const WORLD_USERS: ReadonlyArray<WorldUserSpec> = [
     {
         key: 'admin',
         id: 'C0000001-0000-4000-8000-000000000006',
-        mjRole: 'Committee Admin',
+        mjRole: 'Committees Staff',
         bind: 'linked-user-id',
         grantCommitteeManagementApp: true,
     },
 ];
+
+/**
+ * A second organization that no world person belongs to, so the organization-scoped bundles have one
+ * organization inside a user's scope and one outside it on a database with no other data.
+ */
+const OTHER_ORGANIZATION_NAME = 'Harbor Reading Society';
+
+/** World people with a current relationship to the world's organization, by BizApps Common relationship type. */
+const WORLD_RELATIONSHIPS: ReadonlyArray<{ key: string; type: string }> = [{ key: 'marcus', type: 'Employee' }];
 
 export function WorldUserEmail(key: string): string {
     const person = PEOPLE.find((p) => p.key === key);
@@ -228,8 +240,10 @@ function BoardDates(startYear: number): { start: Date; end: Date } {
 
 export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds> {
     const orgID = await upsertOrg(ctx);
+    await upsertOrganization(ctx, OTHER_ORGANIZATION_NAME);
     const people = await upsertPeople(ctx);
     const users = await upsertUsers(ctx, people);
+    await upsertRelationships(ctx, orgID, people);
     const types = await loadTypes(ctx);
     const roles = await loadRoles(ctx);
     const agendaTypes = await loadParliamentaryAgendaTypes(ctx);
@@ -628,14 +642,45 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
 }
 
 async function upsertOrg(ctx: IntegrationCheckContext): Promise<string> {
-    const existing = await FindId(ctx, E_ORGANIZATION, `Name = 'Blue Cypress Press'`);
+    return upsertOrganization(ctx, 'Blue Cypress Press');
+}
+
+async function upsertOrganization(ctx: IntegrationCheckContext, name: string): Promise<string> {
+    const existing = await FindId(ctx, E_ORGANIZATION, `Name = '${Quote(name)}'`);
     if (existing) return existing;
     const org = await GetTypedEntity<mjBizAppsCommonOrganizationEntity>(ctx, E_ORGANIZATION);
     org.NewRecord();
-    org.Name = 'Blue Cypress Press';
+    org.Name = name;
     org.Status = 'Active';
-    await RequireSave(org, 'Blue Cypress Press');
+    await RequireSave(org, name);
     return org.ID;
+}
+
+/** Gives each person in {@link WORLD_RELATIONSHIPS} a current relationship to the world's organization. */
+async function upsertRelationships(ctx: IntegrationCheckContext, orgID: string, people: Record<string, string>): Promise<void> {
+    for (const spec of WORLD_RELATIONSHIPS) {
+        const personID = people[spec.key];
+        Assert(!!personID, `person ${spec.key}`);
+        const typeID = await FindId(ctx, E_RELATIONSHIP_TYPE, `Name = '${Quote(spec.type)}'`);
+        Assert(!!typeID, `BizApps Common relationship type ${spec.type}`);
+        const existing = await FindId(
+            ctx,
+            E_RELATIONSHIP,
+            `FromPersonID = '${personID}' AND ToOrganizationID = '${orgID}' AND RelationshipTypeID = '${typeID}'`,
+        );
+        const relationship = await GetTypedEntity<mjBizAppsCommonRelationshipEntity>(ctx, E_RELATIONSHIP);
+        if (existing) {
+            Assert(await LoadById(relationship, existing), `load relationship ${spec.key}`);
+        } else {
+            relationship.NewRecord();
+            relationship.FromPersonID = personID;
+            relationship.ToOrganizationID = orgID;
+            relationship.RelationshipTypeID = typeID!;
+        }
+        relationship.Status = 'Active';
+        relationship.EndDate = null;
+        await RequireSave(relationship, `relationship ${spec.key} ${spec.type}`);
+    }
 }
 
 async function upsertPeople(ctx: IntegrationCheckContext): Promise<Record<string, string>> {
@@ -707,12 +752,7 @@ async function upsertUsers(ctx: IntegrationCheckContext, people: Record<string, 
 
 async function grantRole(ctx: IntegrationCheckContext, userID: string, roleName: string): Promise<void> {
     const roleID = await FindId(ctx, E_MJ_ROLE, `Name = '${Quote(roleName)}'`);
-    if (!roleID) {
-        if (roleName === 'Committee Admin') {
-            return;
-        }
-        Assert(false, `MemberJunction role ${roleName}`);
-    }
+    Assert(!!roleID, `MemberJunction role ${roleName} exists (push the metadata first)`);
     if (await FindId(ctx, E_USER_ROLE, `UserID = '${userID}' AND RoleID = '${roleID}'`)) return;
     const link = await GetTypedEntity<MJUserRoleEntity>(ctx, E_USER_ROLE);
     link.NewRecord();

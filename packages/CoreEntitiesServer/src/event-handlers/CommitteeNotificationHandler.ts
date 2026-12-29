@@ -19,11 +19,12 @@ import {
     RunView,
     UserInfo,
 } from '@memberjunction/core';
+import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 import { MJUserNotificationEntity } from '@memberjunction/core-entities';
 import { MJEvent, MJEventType, MJGlobal, UUIDsEqual } from '@memberjunction/global';
 import { mjBizAppsTasksMeetingEntity, mjBizAppsTasksMeetingLinkEntity } from '@mj-biz-apps/tasks-entities';
 import { mjBizAppsVotingElectionEntity } from '@mj-biz-apps/voting-entities';
-import { MotionService, ResolveUserIDsForPeople } from '@mj-biz-apps/committees-core';
+import { MotionService } from '@mj-biz-apps/committees-core';
 import {
     mjBizAppsCommitteesCommentEntity,
     mjBizAppsCommitteesMembershipEntity,
@@ -407,7 +408,7 @@ function parseMentionedPersonIDs(json: string): string[] {
 
 /**
  * Returns MJ UserIDs for all active members in open Terms of a committee.
- * Three-step RLS-safe resolution (Terms -> Memberships -> People).
+ * Three-step RLS-safe resolution (Terms -> Memberships -> users through BizApps Common's resolver).
  */
 async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserInfo): Promise<string[]> {
     if (!GUID_PATTERN.test(committeeID)) return [];
@@ -462,14 +463,16 @@ async function getCommitteeMemberUserIDs(committeeID: string, contextUser: UserI
 }
 
 /**
- * Resolves PersonIDs to their MJ UserIDs (the user's People link first, else LinkedUserID).
+ * Resolves many PersonIDs to their MJ UserIDs in one batch, through BizApps Common's resolver: a user
+ * whose own People link (LinkedEntityID / LinkedEntityRecordID) names the Person, else the Person's
+ * deprecated LinkedUserID. A failed lookup is logged and yields no users.
  */
 async function getLinkedUserIDsForPeople(personIDs: string[], contextUser: UserInfo): Promise<string[]> {
     const validIDs = extractValidGuids(personIDs);
     if (validIDs.length === 0) return [];
     try {
-        const resolved = await ResolveUserIDsForPeople(validIDs, Metadata.Provider, contextUser);
-        return extractValidGuids([...resolved.values()]);
+        const users = await ResolveUserIDsForPeople(validIDs, Metadata.Provider, contextUser);
+        return extractValidGuids([...users.values()]);
     } catch (error) {
         LogError(`[Committees] Failed to resolve users for people: ${error instanceof Error ? error.message : String(error)}`);
         return [];

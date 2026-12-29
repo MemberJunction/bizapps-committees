@@ -7,6 +7,9 @@
  *   node test-harnesses/integration.mjs voting-motion-ballots
  *   node test-harnesses/integration.mjs minute-artifact-dual-read
  *   node test-harnesses/integration.mjs pg-parity-and-boundary
+ *   node test-harnesses/integration.mjs committee-operations
+ *   node test-harnesses/integration.mjs organization-scope
+ *   node test-harnesses/integration.mjs seat-holder-writes
  *   DB_PLATFORM=postgresql node test-harnesses/integration.mjs
  *
  * committees-world COMMITS COM-WORLD so Explorer has rows. Exit 0 pass · 1 fail · 2 bootstrap.
@@ -15,6 +18,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { loadEnvFrom } from './load-env.mjs';
+
+// The checks build dates at UTC midnight. node-postgres reads a `date` column as local midnight, so west of UTC a row dated
+// today reads as later than "today" and same-day checks fail on PostgreSQL only. Servers run in UTC; so does the suite.
+process.env.TZ ??= 'UTC';
 
 if (!process.env.DB_DATABASE && !process.env.PG_DATABASE) {
     loadEnvFrom(import.meta.url);
@@ -26,15 +33,26 @@ const DEFAULT_BUNDLES = [
     'voting-motion-ballots',
     'minute-artifact-dual-read',
     'pg-parity-and-boundary',
+    'committee-operations',
+    'organization-scope',
+    'seat-holder-writes',
 ];
 
 const args = process.argv.slice(2);
 const summaryDirIdx = args.indexOf('--summary-dir');
 const summaryDir = summaryDirIdx >= 0 ? args[summaryDirIdx + 1] : null;
-const only = args.filter((a, i) => !a.startsWith('-') && i !== summaryDirIdx + 1);
+// The value after --summary-dir is not a bundle name. Without the flag summaryDirIdx is -1, and the first argument must not be dropped.
+const only = args.filter((a, i) => !a.startsWith('-') && (summaryDirIdx < 0 || i !== summaryDirIdx + 1));
 const platform = (process.env.DB_PLATFORM ?? 'sqlserver').trim().toLowerCase();
 const isPostgres = platform === 'postgresql' || platform === 'postgres' || platform === 'pg';
 const coreSchema = process.env.MJ_CORE_SCHEMA || '__mj';
+
+/**
+ * Record Access, as MJAPI and `mj test` configure it by default. With it the provider stamps each
+ * statement with the acting user, so the database's row policies decide every read and write here
+ * as they do on the server. Without it a database that has those policies refuses every write.
+ */
+const RLS_ENFORCEMENT_ROLLOUT = { Mode: 'sensitive', AllowBootstrapEntities: false };
 
 async function bootstrapProvider() {
     if (isPostgres) {
@@ -51,22 +69,22 @@ async function bootstrapProvider() {
         const password = process.env.DB_PASSWORD ?? process.env.PG_PASSWORD ?? process.env.PGPASSWORD;
 
         const provider = new PostgreSQLDataProvider();
-        await provider.Config(
-            new PostgreSQLProviderConfigData(
-                {
-                    Host: host,
-                    Port: port,
-                    Database: database,
-                    User: user,
-                    Password: password,
-                    MaxConnections: 10,
-                    MinConnections: 1,
-                    MJCoreSchemaName: coreSchema,
-                },
-                coreSchema,
-                1,
-            ),
+        const pgConfig = new PostgreSQLProviderConfigData(
+            {
+                Host: host,
+                Port: port,
+                Database: database,
+                User: user,
+                Password: password,
+                MaxConnections: 10,
+                MinConnections: 1,
+                MJCoreSchemaName: coreSchema,
+            },
+            coreSchema,
+            1,
         );
+        pgConfig.RLSEnforcementRolloutConfig = RLS_ENFORCEMENT_ROLLOUT;
+        await provider.Config(pgConfig);
         SetProvider(provider);
         await UserCache.Instance.Refresh(provider);
         const systemUser = GetServerPrincipal() ?? undefined;
@@ -98,9 +116,9 @@ async function bootstrapProvider() {
     const { setupSQLServerClient, SQLServerProviderConfigData, UserCache } = await import(
         '@memberjunction/sqlserver-dataprovider'
     );
-    const provider = await setupSQLServerClient(
-        new SQLServerProviderConfigData(pool, coreSchema),
-    );
+    const sqlConfig = new SQLServerProviderConfigData(pool, coreSchema);
+    sqlConfig.RLSEnforcementRolloutConfig = RLS_ENFORCEMENT_ROLLOUT;
+    const provider = await setupSQLServerClient(sqlConfig);
     await UserCache.Instance.Refresh(provider);
     return {
         provider,

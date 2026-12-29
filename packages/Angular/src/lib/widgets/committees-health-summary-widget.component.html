@@ -1,0 +1,161 @@
+<mj-surface
+    class="cw-surface"
+    [class.cw-compact]="IsCompactSurface"
+    Level="bare"
+    [Frameless]="true"
+    Padding="none"
+    Radius="none"
+    [attr.data-surface]="surface"
+    [attr.data-size]="sizeClass"
+    aria-label="Committee Health">
+    <mj-card class="cw-shell" Level="base" Elevation="none" Padding="md" Gap="sm" AriaLabel="Committee Health">
+        <div mjCardHeader class="cw-header">
+            <div class="cw-title-group">
+                <div class="cw-title-row">
+                    <mj-icon Name="activity" Size="sm" [Tone]="Summary.StatusTone" [Decorative]="true" />
+                    <span class="cw-title">Committee Health</span>
+                    @if (!ErrorMessage && Summary.HasLoadedOnce) {
+                        <mj-badge
+                            [Tone]="Summary.StatusTone"
+                            Variant="subtle"
+                            [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                            [Pill]="true"
+                            [Dot]="Summary.AttentionCount > 0">
+                            {{ Summary.StatusLabel }}
+                        </mj-badge>
+                    }
+                </div>
+                @if (!IsCompactSurface) {
+                    <span class="cw-subtitle">Sorted needs-attention first across terms, quorum, minutes &amp; tasks</span>
+                }
+            </div>
+            <div class="cw-header-actions">
+                <mj-badge
+                    Tone="neutral"
+                    Variant="subtle"
+                    Size="xs"
+                    [Pill]="true"
+                    [Interactive]="true"
+                    AriaLabel="Refresh committee health"
+                    (Activated)="loadContent()">
+                    {{ IsLoading ? 'Loading…' : 'Refresh' }}
+                </mj-badge>
+            </div>
+        </div>
+
+        <div mjCardBody class="cw-body">
+            <div class="cw-kpi-grid" [class.cw-kpi-grid-compact]="IsCompactSurface">
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.AtRiskCount > 0 ? 'error' : Summary.WatchCount > 0 ? 'warning' : 'neutral'"
+                    Label="Needs Attention"
+                    [Value]="ErrorMessage ? '—' : Summary.AttentionCount"
+                    IconName="alert-triangle"
+                    [IconTone]="Summary.AtRiskCount > 0 ? 'error' : Summary.WatchCount > 0 ? 'warning' : 'neutral'"
+                    [BadgeText]="Summary.AtRiskCount + ' risk'"
+                    [BadgeTone]="Summary.AtRiskCount > 0 ? 'error' : 'neutral'"
+                    BadgeVariant="subtle" />
+                <mj-stat-tile
+                    class="cw-kpi-tile"
+                    Level="elevated"
+                    Elevation="sm"
+                    [Size]="IsCompactSurface ? 'xs' : 'sm'"
+                    [Tone]="Summary.HealthyCount > 0 ? 'success' : 'neutral'"
+                    Label="Healthy"
+                    [Value]="ErrorMessage ? '—' : Summary.HealthyCount"
+                    IconName="check"
+                    [IconTone]="Summary.HealthyCount > 0 ? 'success' : 'neutral'" />
+                @if (!IsCompactSurface) {
+                    <mj-card class="cw-metric-card" Level="elevated" Elevation="sm" Padding="sm" Gap="xs">
+                        <mj-metric
+                            Label="Minutes Pending"
+                            [Value]="ErrorMessage ? '—' : Summary.PendingMinutesTotal"
+                            Size="sm"
+                            Density="sm"
+                            Tone="neutral" />
+                    </mj-card>
+                }
+            </div>
+
+            @if (IsLoading && !Summary.HasLoadedOnce) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" aria-busy="true">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">Loading committee health…</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Loading</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (ErrorMessage) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" Tone="error" data-state="error">
+                    <mj-row Density="sm" Tone="error">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text" role="alert">{{ ErrorMessage }}</span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="error" Variant="subtle" Size="xs" [Pill]="true">Error</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else if (Summary.VisibleCommittees.length === 0) {
+                <mj-card class="cw-state-card" Level="sunken" Elevation="none" Padding="sm" Gap="xs" data-state="empty">
+                    <mj-row Density="sm" Tone="neutral">
+                        <span mjRowLeading aria-hidden="true">
+                            <mj-icon Name="info" Size="sm" Tone="neutral" [Decorative]="true" />
+                        </span>
+                        <span mjRowContent class="cw-state-text">
+                            {{ HasResolvedScope ? 'No committees available in this scope.' : 'No committee scope resolved for health summary.' }}
+                        </span>
+                        <span mjRowTrailing>
+                            <mj-badge Tone="neutral" Variant="subtle" Size="xs" [Pill]="true">Empty</mj-badge>
+                        </span>
+                    </mj-row>
+                </mj-card>
+            } @else {
+                <mj-card class="cw-list-card" Level="base" Elevation="none" Padding="xs" Gap="xs" AriaLabel="Committee health summary list">
+                    @for (committee of Summary.VisibleCommittees; track committee.CommitteeID) {
+                        <mj-row
+                            class="cw-item-row"
+                            [attr.data-committee-id]="committee.CommitteeID"
+                            [Density]="IsCompactSurface ? 'sm' : 'md'"
+                            [Interactive]="true"
+                            [Tone]="committee.Tone"
+                            (AfterSelect)="OnOpenCommittee(committee)">
+                            <span mjRowLeading aria-hidden="true">
+                                <mj-icon
+                                    [Name]="committee.IconName"
+                                    Size="sm"
+                                    [Tone]="committee.Tone"
+                                    [Decorative]="true" />
+                            </span>
+                            <div mjRowContent class="cw-row-content">
+                                <span class="cw-row-title">{{ committee.Name }}</span>
+                                <span class="cw-row-meta">
+                                    <span>{{ committee.TypeName }}</span>
+                                    <span>· {{ committee.SignalsLabel }}</span>
+                                </span>
+                            </div>
+                            <div mjRowTrailing class="cw-row-trailing">
+                                <mj-badge [Tone]="committee.Tone" Variant="subtle" Size="xs" [Pill]="true">
+                                    {{ committee.HealthLabel }}
+                                </mj-badge>
+                            </div>
+                        </mj-row>
+                    }
+                </mj-card>
+            }
+        </div>
+
+        <div mjCardFooter class="cw-footer">
+            <span>Showing {{ Summary.ShowingCount }} of {{ Summary.TotalCommittees }}</span>
+            <span>Surface: {{ surface }}</span>
+        </div>
+    </mj-card>
+</mj-surface>

@@ -41,7 +41,7 @@
   "packageManager": "pnpm@10.33.0",
   "devDependencies": {
     "@changesets/cli": "^2.29.8",
-    "@memberjunction/cli": "^6.3.0-edge.1",
+    "@memberjunction/cli": "6.3.0-edge.4",
     "@vitest/coverage-v8": "1.6.1",
     "beasties": "0.3.5",
     "simple-git": "^3.31.1",
@@ -53,11 +53,11 @@
     "dotenv": "^17.2.4",
     "mssql": "^11.0.1",
     "pg": "^8.16.0",
-    "@memberjunction/core": "^6.3.0-edge.1",
-    "@memberjunction/generic-database-provider": "^6.3.0-edge.1",
-    "@memberjunction/postgresql-dataprovider": "^6.3.0-edge.1",
-    "@memberjunction/sqlserver-dataprovider": "^6.3.0-edge.1",
-    "@memberjunction/testing-integration": "^6.3.0-edge.1",
+    "@memberjunction/core": "6.3.0-edge.4",
+    "@memberjunction/generic-database-provider": "6.3.0-edge.4",
+    "@memberjunction/postgresql-dataprovider": "6.3.0-edge.4",
+    "@memberjunction/sqlserver-dataprovider": "6.3.0-edge.4",
+    "@memberjunction/testing-integration": "6.3.0-edge.4",
     "@mj-biz-apps/committees-integration-tests": "workspace:*",
     "@mj-biz-apps/committees-entities": "workspace:*",
     "@mj-biz-apps/committees-server": "workspace:*"
@@ -65,26 +65,5 @@
   "engines": {
     "node": ">=18.0.0",
     "pnpm": ">=10.0.0"
-  },
-  "pnpm": {
-    "overrides": {
-      "zod": "^3.25.28",
-      "@types/node": "20.14.2",
-      "@types/express": "^5.0.6",
-      "@angular/animations": "21.2.22",
-      "@angular/cli": "21.2.23",
-      "@angular/common": "21.2.22",
-      "@angular/compiler": "21.2.22",
-      "@angular/compiler-cli": "21.2.22",
-      "@angular/core": "21.2.22",
-      "@angular/forms": "21.2.22",
-      "@angular/localize": "21.2.22",
-      "@angular/platform-browser": "21.2.22",
-      "@angular/platform-browser-dynamic": "21.2.22",
-      "@angular/router": "21.2.22",
-      "@angular/service-worker": "21.2.22",
-      "@memberjunction/core": "6.3.0-edge.1",
-      "@memberjunction/global": "6.3.0-edge.1"
-    }
   }
 }

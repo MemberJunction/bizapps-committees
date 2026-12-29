@@ -1,0 +1,22 @@
+[
+  {
+    "fields": {
+      "AuthorizationID": "@lookup:MJ: Authorizations.Name=Administer Spaces of Every Organization",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow"
+    },
+    "primaryKey": {
+      "ID": "D2AD54B2-8687-43B8-A2AD-BA047D010D10"
+    }
+  },
+  {
+    "fields": {
+      "AuthorizationID": "@lookup:MJ: Authorizations.Name=Configure Spaces",
+      "RoleID": "@lookup:MJ: Roles.Name=Committees Staff",
+      "Type": "Allow"
+    },
+    "primaryKey": {
+      "ID": "475AFEEC-8A03-4E50-A379-CBEABEFBE483"
+    }
+  }
+]

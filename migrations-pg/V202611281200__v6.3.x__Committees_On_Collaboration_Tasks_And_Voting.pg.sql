@@ -1,4 +1,4 @@
--- @mj-pg-provenance: split-bake v1 source=V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql source-sha256=34483625644418ebf0e569f058cd5dcf7cb7b1cb3037ae161066b6836ff2cdf1 mode=needs-hand-rebaked
+-- @mj-pg-provenance: split-bake v1 source=V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql source-sha256=58e8e0d72371cf35432e9ef8058d7b310c8e65fab99f72d84d9ee66af2438551 mode=needs-hand-rebaked
 -- ============================================================================
 -- MemberJunction PostgreSQL Migration — V202611281200__v6.3.x__Committees_On_Collaboration_Tasks_And_Voting.sql
 -- Split-and-regenerate with INLINE NATIVE CodeGen baking: hand-written DDL transpiled
@@ -317,6 +317,48 @@ WHERE
     '194B3496-2829-4806-BC42-CF0724A1DD26',
     '94A59079-7436-4178-A31B-9B42DDA822C1'
   );
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = '__mj' AND table_name = 'EntityIndexField'
+  ) AND EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = '__mj' AND table_name = 'EntityIndex'
+  ) THEN
+    DELETE FROM "__mj"."EntityIndexField"
+    WHERE
+      "EntityIndexID" IN (
+        SELECT
+          "ID"
+        FROM "__mj"."EntityIndex"
+        WHERE
+          "EntityID" IN (
+            'E7D9813E-3C34-4233-AFCC-4CB76CFE081C',
+            'D7F80482-E5EE-4DD9-ABAC-1F357D8A76E8',
+            'F7DEBA2D-4E28-4C6E-971B-6099217FAB29',
+            'F11B4DC5-9850-4782-B3A1-7D2277A19837',
+            '194B3496-2829-4806-BC42-CF0724A1DD26',
+            '94A59079-7436-4178-A31B-9B42DDA822C1'
+          )
+      );
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = '__mj' AND table_name = 'EntityIndex'
+  ) THEN
+    DELETE FROM "__mj"."EntityIndex"
+    WHERE
+      "EntityID" IN (
+        'E7D9813E-3C34-4233-AFCC-4CB76CFE081C',
+        'D7F80482-E5EE-4DD9-ABAC-1F357D8A76E8',
+        'F7DEBA2D-4E28-4C6E-971B-6099217FAB29',
+        'F11B4DC5-9850-4782-B3A1-7D2277A19837',
+        '194B3496-2829-4806-BC42-CF0724A1DD26',
+        '94A59079-7436-4178-A31B-9B42DDA822C1'
+      );
+  END IF;
+END $$;
 DELETE FROM "__mj"."Entity"
 WHERE
   "ID" IN (

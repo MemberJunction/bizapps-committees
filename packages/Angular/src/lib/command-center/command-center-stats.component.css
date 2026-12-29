@@ -42,3 +42,14 @@
 .stat .d.up { color: var(--mj-status-success-text); }
 .stat .d.down { color: var(--mj-status-error-text); }
 .stat .d.warn { color: var(--mj-status-warning-text); }
+
+@media (max-width: 640px) {
+    .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .stat {
+        min-width: 0;
+        padding: 10px 12px;
+    }
+}

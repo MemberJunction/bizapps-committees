@@ -1,0 +1,22 @@
+{
+  "fields": {
+    "Name": "Committees - Succession Suggestions",
+    "Description": "Evaluates verified committee membership and attendance evidence to rank up to maxSuggestions succession candidates, returning structured JSON picks.",
+    "TypeID": "@lookup:MJ: AI Prompt Types.Name=Chat",
+    "TemplateText": "@file:templates/succession-suggestions.template.md",
+    "ResponseFormat": "JSON",
+    "SelectionStrategy": "Default",
+    "PowerPreference": "Balanced",
+    "FailoverStrategy": "NextBestModel",
+    "FailoverMaxAttempts": 3,
+    "MaxRetries": 1,
+    "RetryDelayMS": 500,
+    "RetryStrategy": "Fixed",
+    "PromptRole": "System",
+    "PromptPosition": "First",
+    "Status": "Active"
+  },
+  "primaryKey": {
+    "ID": "55FA0E5D-3C92-4732-90BD-1A795CA349A8"
+  }
+}

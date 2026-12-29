@@ -1,7 +1,11 @@
 import { RunView, UserInfo, LogError } from '@memberjunction/core';
+import { AIPromptParams, type AIPromptRunResult } from '@memberjunction/ai-core-plus';
+import { AIPromptRunner } from '@memberjunction/ai-prompts';
 import { AIEngine } from '@memberjunction/aiengine';
-import { CompletionWithFallback } from './aiModel.js';
 import { chunkArray, extractValidGuids } from '../drivers/committee-driver-helpers.js';
+
+/** Name of the metadata-defined MJ: AI Prompts record for succession suggestions. */
+export const SUCCESSION_SUGGESTIONS_PROMPT_NAME = 'Committees - Succession Suggestions';
 
 /**
  * AI succession suggestions for People & Terms (UX v2 screen 05).
@@ -71,6 +75,29 @@ interface AttendeeRow {
     AttendanceStatus: string;
 }
 
+interface RawSuccessorPick {
+    PersonID?: string;
+    Fit?: string;
+    Rationale?: string;
+}
+
+interface SuccessionTemplateData {
+    committeeName: string;
+    openings: string[];
+    candidates: Array<{
+        PersonID: string;
+        PersonName: string;
+        RolesText: string;
+        AttendanceText: string;
+        CommitteeCount: number;
+    }>;
+    maxSuggestions: number;
+}
+
+function isRawSuccessorPick(item: unknown): item is RawSuccessorPick {
+    return typeof item === 'object' && item !== null;
+}
+
 const MAX_CANDIDATES = 12;
 const MAX_SUGGESTIONS = 3;
 const MAX_QUERY_ROWS = 500;
@@ -82,9 +109,9 @@ export class SuccessionSuggestionService {
             if (evidence.openings.length === 0 || evidence.candidates.length === 0) {
                 return { Success: true, Suggestions: [] };
             }
-            const prompt = this.buildPrompt(evidence);
-            const raw = await this.callAI(prompt, contextUser);
-            const picks = this.parsePicks(raw);
+            const templateData = this.buildTemplateData(evidence);
+            const result = await this.executeSuccessionPrompt(templateData, contextUser);
+            const picks = this.extractPicks(result);
             const byID = new Map(evidence.candidates.map(c => [c.PersonID.toLowerCase(), c]));
             const suggestions: SuccessorSuggestion[] = [];
             for (const pick of picks.slice(0, MAX_SUGGESTIONS)) {
@@ -246,37 +273,58 @@ export class SuccessionSuggestionService {
 
     // ── AI fit assessment ───────────────────────────────────────
 
-    private buildPrompt(ev: { committeeName: string; openings: string[]; candidates: CandidateEvidence[] }): string {
-        const candidateLines = ev.candidates.map(c =>
-            `- PersonID="${c.PersonID}" | ${c.PersonName} | Roles: ${c.Roles.join('; ')} | Attendance: ${c.AttendanceRate != null ? c.AttendanceRate + '%' : 'no completed meetings'} | Committees: ${c.CommitteeCount}`
-        ).join('\n');
-
-        return `You are advising a board governance chair on succession for "${ev.committeeName}".
-
-Openings:
-${ev.openings.map(o => `- ${o}`).join('\n')}
-
-Candidate pool (people active on other committees; statistics are verified):
-${candidateLines}
-
-Pick up to ${MAX_SUGGESTIONS} strongest candidates from the list above. Do NOT invent candidates, metrics, or numbers not present in the evidence above. Return ONLY a JSON array of objects with exact fields:
-[
-  {
-    "PersonID": "<must match a PersonID above>",
-    "Fit": "<short label, e.g. High Governance Fit>",
-    "Rationale": "<1-2 concise sentences citing verified evidence above>"
-  }
-]`;
+    private buildTemplateData(ev: { committeeName: string; openings: string[]; candidates: CandidateEvidence[] }): SuccessionTemplateData {
+        return {
+            committeeName: ev.committeeName,
+            openings: ev.openings,
+            candidates: ev.candidates.map(c => ({
+                PersonID: c.PersonID,
+                PersonName: c.PersonName,
+                RolesText: c.Roles.join('; '),
+                AttendanceText: c.AttendanceRate != null ? `${c.AttendanceRate}%` : 'no completed meetings',
+                CommitteeCount: c.CommitteeCount,
+            })),
+            maxSuggestions: MAX_SUGGESTIONS,
+        };
     }
 
-    private parsePicks(raw: string): Array<{ PersonID?: string; Fit?: string; Rationale?: string }> {
+    private async executeSuccessionPrompt(templateData: SuccessionTemplateData, contextUser: UserInfo): Promise<AIPromptRunResult> {
+        await AIEngine.Instance.Config(false, contextUser);
+        const prompt = AIEngine.Instance.Prompts.find(p => p.Name === SUCCESSION_SUGGESTIONS_PROMPT_NAME);
+        if (!prompt) {
+            throw new Error(`AI prompt "${SUCCESSION_SUGGESTIONS_PROMPT_NAME}" not found in metadata — run mj sync push for metadata/prompts`);
+        }
+
+        const params = new AIPromptParams();
+        params.prompt = prompt;
+        params.contextUser = contextUser;
+        params.data = { ...templateData };
+
+        const result = await new AIPromptRunner().ExecutePrompt(params);
+        if (!result.success) {
+            throw new Error(result.errorMessage || `AI prompt "${SUCCESSION_SUGGESTIONS_PROMPT_NAME}" failed`);
+        }
+        return result;
+    }
+
+    private extractPicks(result: AIPromptRunResult): RawSuccessorPick[] {
+        if (Array.isArray(result.result)) {
+            return result.result.filter(isRawSuccessorPick);
+        }
+        const raw = typeof result.rawResult === 'string' && result.rawResult.trim()
+            ? result.rawResult
+            : typeof result.result === 'string'
+                ? result.result
+                : '';
+        return this.parsePicks(raw);
+    }
+
+    private parsePicks(raw: string): RawSuccessorPick[] {
         const cleaned = raw.trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
         try {
             const parsed: unknown = JSON.parse(cleaned);
             if (Array.isArray(parsed)) {
-                return parsed.filter((item): item is { PersonID?: string; Fit?: string; Rationale?: string } =>
-                    typeof item === 'object' && item !== null
-                );
+                return parsed.filter(isRawSuccessorPick);
             }
         } catch {
             const start = cleaned.indexOf('[');
@@ -285,9 +333,7 @@ Pick up to ${MAX_SUGGESTIONS} strongest candidates from the list above. Do NOT i
                 try {
                     const sliced: unknown = JSON.parse(cleaned.slice(start, end + 1));
                     if (Array.isArray(sliced)) {
-                        return sliced.filter((item): item is { PersonID?: string; Fit?: string; Rationale?: string } =>
-                            typeof item === 'object' && item !== null
-                        );
+                        return sliced.filter(isRawSuccessorPick);
                     }
                 } catch {
                     // Fallback to empty array
@@ -295,10 +341,5 @@ Pick up to ${MAX_SUGGESTIONS} strongest candidates from the list above. Do NOT i
             }
         }
         return [];
-    }
-
-    private async callAI(prompt: string, contextUser: UserInfo): Promise<string> {
-        await AIEngine.Instance.Config(false, contextUser);
-        return CompletionWithFallback(prompt, contextUser);
     }
 }

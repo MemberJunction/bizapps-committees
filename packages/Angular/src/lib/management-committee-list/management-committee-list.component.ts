@@ -1,5 +1,4 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 import { RegisterClass } from '@memberjunction/global';
 import { CompositeKey, RunView } from '@memberjunction/core';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
@@ -74,24 +73,44 @@ export class ManagementCommitteeListComponent extends BaseResourceComponent impl
     WorkspaceCommitteeID: string | null = null;
 
     private cdr = inject(ChangeDetectorRef);
-    private route = inject(ActivatedRoute);
     private navigation = inject(NavigationService);
 
     async ngOnInit(): Promise<void> {
         queueMicrotask(() => this.NotifyLoadStarted());
-        this.route.queryParamMap.subscribe(params => {
-            this.WorkspaceCommitteeID = params.get('committeeId');
-            this.cdr.markForCheck();
-        });
+        this.WorkspaceCommitteeID = this.readWorkspaceCommitteeId();
+        if (this.navigation?.QueryParamChanged$ && this.getTabId()) {
+            super.ngOnInit();
+        }
         await this.loadCommittees();
         this.IsLoading = false;
         this.NotifyLoadComplete();
         this.cdr.markForCheck();
     }
 
+    protected override OnQueryParamsChanged(params: Record<string, string>, _source: 'popstate' | 'deeplink'): void {
+        this.WorkspaceCommitteeID = params['committeeId'] || null;
+        this.cdr.markForCheck();
+    }
+
     CloseWorkspace(): void {
         this.WorkspaceCommitteeID = null;
+        if (this.getTabId()) {
+            this.UpdateQueryParams({ committeeId: null });
+        }
         this.cdr.markForCheck();
+    }
+
+    private readWorkspaceCommitteeId(): string | null {
+        const queryParams = this.GetQueryParams();
+        const fromQuery = queryParams['committeeId'];
+        if (typeof fromQuery === 'string' && fromQuery.trim().length > 0) {
+            return fromQuery;
+        }
+        const fromConfig = this.Data?.Configuration?.['committeeId'];
+        if (typeof fromConfig === 'string' && fromConfig.trim().length > 0) {
+            return fromConfig;
+        }
+        return null;
     }
 
     async GetResourceDisplayName(_data: ResourceData): Promise<string> {

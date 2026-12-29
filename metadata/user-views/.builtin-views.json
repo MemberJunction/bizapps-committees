@@ -1,0 +1,522 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Committees",
+      "Name": "Committees — Governance Roster & Master-Detail",
+      "Description": "Governance directory of boards, standing committees, and subcommittees with inline Master-Detail access to Committee Overview and Active Roster form panels, multi-year Terms, nested Memberships, Motions, Meeting Governances, and Artifacts.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"Type\",\"direction\":\"asc\"},{\"field\":\"Name\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "Type", "dir": "asc" },
+          { "field": "Name", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Name", "DisplayName": "Committee", "orderIndex": 0, "width": 260, "pinned": "left" },
+          { "Name": "Type", "DisplayName": "Type", "orderIndex": 1, "width": 170 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 2, "width": 115 },
+          { "Name": "PriorityLevel", "DisplayName": "Priority", "orderIndex": 3, "width": 105 },
+          { "Name": "Organization", "DisplayName": "Organization", "orderIndex": 4, "width": 180 },
+          { "Name": "IsPublic", "DisplayName": "Public", "orderIndex": 5, "width": 85, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "InheritsMembership", "DisplayName": "Inherits Roster", "orderIndex": 6, "width": 125, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "StartedAt", "DisplayName": "Chartered", "orderIndex": 7, "width": 130, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "MissionStatement", "DisplayName": "Mission", "orderIndex": 8, "width": 320 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Name": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "com-active", "field": "Status", "style": "badge", "op": "eq", "value": "Active", "tone": "success" },
+                { "id": "com-pending", "field": "Status", "style": "badge", "op": "eq", "value": "Pending", "tone": "info" },
+                { "id": "com-inactive", "field": "Status", "style": "badge", "op": "eq", "value": "Inactive", "tone": "warning" },
+                { "id": "com-dissolved", "field": "Status", "style": "badge", "op": "eq", "value": "Dissolved", "tone": "error" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 3,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "com-overview-panel",
+                    "type": "form-contribution",
+                    "title": "Committee Overview",
+                    "registrationKey": "form-panel:Committees:overview",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "com-roster-panel",
+                    "type": "form-contribution",
+                    "title": "Active Roster",
+                    "contributionKey": "members",
+                    "registrationKey": "form-panel:Committees:members",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "com-terms",
+                    "type": "related-view",
+                    "title": "Terms & Seats",
+                    "relatedEntityName": "Committees: Terms",
+                    "foreignKeyField": "ParentID",
+                    "viewType": "Grid",
+                    "maxRows": 50,
+                    "masterDetail": {
+                      "enabled": true,
+                      "layout": "stacked",
+                      "maxDepth": 2,
+                      "panels": [
+                        {
+                          "id": "com-term-memberships",
+                          "type": "related-view",
+                          "title": "Term Memberships",
+                          "relatedEntityName": "Committees: Memberships",
+                          "foreignKeyField": "TermID",
+                          "viewType": "Grid",
+                          "maxRows": 100
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "com-motions",
+                    "type": "related-view",
+                    "title": "Motions",
+                    "relatedEntityName": "Committees: Motions",
+                    "foreignKeyField": "CommitteeID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "com-meetings",
+                    "type": "related-view",
+                    "title": "Meetings & Quorum",
+                    "relatedEntityName": "Committees: Meeting Governances",
+                    "foreignKeyField": "CommitteeID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "com-artifacts",
+                    "type": "related-view",
+                    "title": "Governance Artifacts",
+                    "relatedEntityName": "Committees: Artifacts",
+                    "foreignKeyField": "CommitteeID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "com-subcommittees",
+                    "type": "self-hierarchy",
+                    "title": "Subcommittees",
+                    "parentKeyField": "ParentID",
+                    "showEmptyChildrenState": true,
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Hierarchy",
+            "config": {
+              "parentField": "ParentID",
+              "nameField": "Name",
+              "subtitleField": "Type",
+              "iconField": "IconClass",
+              "colorField": "Color",
+              "orientation": "left-to-right",
+              "nodeStyle": "card",
+              "initialExpandDepth": 3,
+              "allowDragDropReparent": false,
+              "showSearch": true
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "4759B3E7-0EFE-4033-A4D4-EE4BEB2BC906"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Motions",
+      "Name": "Motions — Parliamentary Decision Board",
+      "Description": "Kanban decision board tracking formal motions across Pending, Passed, Tabled, Failed, and Withdrawn outcomes, grouped by committee swimlanes with linked e-voting elections and vote totals.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"Committee\",\"direction\":\"asc\"},{\"field\":\"Sequence\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Kanban",
+      "GridState": {
+        "sortSettings": [
+          { "field": "Committee", "dir": "asc" },
+          { "field": "Sequence", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Name", "DisplayName": "Motion", "orderIndex": 0, "width": 280, "pinned": "left" },
+          { "Name": "Committee", "DisplayName": "Committee", "orderIndex": 1, "width": 200 },
+          { "Name": "Meeting", "DisplayName": "Meeting", "orderIndex": 2, "width": 190 },
+          { "Name": "Result", "DisplayName": "Outcome", "orderIndex": 3, "width": 115 },
+          { "Name": "YesCount", "DisplayName": "Yes", "orderIndex": 4, "width": 80, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "NoCount", "DisplayName": "No", "orderIndex": 5, "width": 80, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "AbstainCount", "DisplayName": "Abstain", "orderIndex": 6, "width": 85, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "VotingElection", "DisplayName": "Linked Election", "orderIndex": 7, "width": 210 },
+          { "Name": "ResultSummary", "DisplayName": "Outcome Summary", "orderIndex": 8, "width": 260 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Kanban",
+            "config": {
+              "groupByField": "Result",
+              "swimlaneField": "Committee",
+              "summaryField": "YesCount",
+              "summaryOp": "sum",
+              "summaryFormat": "integer",
+              "titleField": "Name",
+              "subtitleField": "Meeting",
+              "badgeField": "VotingElection",
+              "sortByField": "Sequence",
+              "sortDirection": "asc",
+              "columnOrder": ["Pending", "Passed", "Tabled", "Failed", "Withdrawn"],
+              "allowCardDrag": false,
+              "enableQuickAdd": false
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Name": "count",
+                "YesCount": "sum",
+                "NoCount": "sum",
+                "AbstainCount": "sum"
+              },
+              "conditionalFormatRules": [
+                { "id": "mot-passed", "field": "Result", "style": "badge", "op": "eq", "value": "Passed", "tone": "success" },
+                { "id": "mot-pending", "field": "Result", "style": "badge", "op": "eq", "value": "Pending", "tone": "info" },
+                { "id": "mot-tabled", "field": "Result", "style": "badge", "op": "eq", "value": "Tabled", "tone": "warning" },
+                { "id": "mot-failed", "field": "Result", "style": "badge", "op": "eq", "value": "Failed", "tone": "error" },
+                { "id": "mot-withdrawn", "field": "Result", "style": "badge", "op": "eq", "value": "Withdrawn", "tone": "neutral" }
+              ]
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "564D8B46-80CD-4061-9BC0-81236B3DB35F"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Terms",
+      "Name": "Terms — Governance Term Schedule",
+      "Description": "Gantt timeline spanning active, upcoming, and completed multi-year committee terms from start to planned close, with instant switch to Master-Detail roster inspection.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"StartedAt\",\"direction\":\"desc\"},{\"field\":\"Name\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Gantt",
+      "GridState": {
+        "sortSettings": [
+          { "field": "StartedAt", "dir": "desc" },
+          { "field": "Name", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Name", "DisplayName": "Term", "orderIndex": 0, "width": 260, "pinned": "left" },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 1, "width": 115 },
+          { "Name": "StartedAt", "DisplayName": "Start Date", "orderIndex": 2, "width": 130, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "PlannedCloseAt", "DisplayName": "Planned Close", "orderIndex": 3, "width": 135, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "ClosedAt", "DisplayName": "Closed At", "orderIndex": 4, "width": 130, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "PriorityLevel", "DisplayName": "Priority", "orderIndex": 5, "width": 105 },
+          { "Name": "ObjectiveSummary", "DisplayName": "Objectives", "orderIndex": 6, "width": 300 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Gantt",
+            "config": {
+              "startDateField": "StartedAt",
+              "endDateField": "PlannedCloseAt",
+              "titleField": "Name",
+              "statusField": "Status",
+              "colorByField": "Status",
+              "zoomLevel": "quarter",
+              "showTodayMarker": true,
+              "allowDragReschedule": false,
+              "allowDragResize": false,
+              "leftColumns": ["Name", "Status", "StartedAt", "PlannedCloseAt"]
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "conditionalFormatRules": [
+                { "id": "term-active", "field": "Status", "style": "badge", "op": "eq", "value": "Active", "tone": "success" },
+                { "id": "term-upcoming", "field": "Status", "style": "badge", "op": "eq", "value": "Upcoming", "tone": "info" },
+                { "id": "term-completed", "field": "Status", "style": "badge", "op": "eq", "value": "Completed", "tone": "neutral" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "term-overview",
+                    "type": "record-overview",
+                    "title": "Term Summary",
+                    "fields": ["Name", "Status", "StartedAt", "PlannedCloseAt", "ClosedAt", "PriorityLevel", "ObjectiveSummary", "KpiTargetSummary"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "term-memberships",
+                    "type": "related-view",
+                    "title": "Term Memberships",
+                    "relatedEntityName": "Committees: Memberships",
+                    "foreignKeyField": "TermID",
+                    "viewType": "Grid",
+                    "maxRows": 100
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "A9438C1C-B1A4-4F01-B2D1-499207BF29D3"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Memberships",
+      "Name": "Memberships — Term & Role Participation Matrix",
+      "Description": "Multi-level Term → Role × Status Pivot heatmap analyzing governance seat coverage, officer vs. voting-member composition, and renewal readiness with click-to-drill-down.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"Term\",\"direction\":\"asc\"},{\"field\":\"Role\",\"direction\":\"asc\"},{\"field\":\"Person\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Pivot",
+      "GridState": {
+        "sortSettings": [
+          { "field": "Term", "dir": "asc" },
+          { "field": "Role", "dir": "asc" },
+          { "field": "Person", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Person", "DisplayName": "Member", "orderIndex": 0, "width": 200, "pinned": "left" },
+          { "Name": "Term", "DisplayName": "Term", "orderIndex": 1, "width": 230 },
+          { "Name": "Role", "DisplayName": "Role", "orderIndex": 2, "width": 150 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 3, "width": 110 },
+          { "Name": "RenewalIntent", "DisplayName": "Renewal Intent", "orderIndex": 4, "width": 125 },
+          { "Name": "StartDate", "DisplayName": "Start", "orderIndex": 5, "width": 120, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "EndDate", "DisplayName": "End", "orderIndex": 6, "width": 120, "format": { "type": "date", "dateFormat": "medium" } },
+          { "Name": "EndReason", "DisplayName": "End Reason", "orderIndex": 7, "width": 200 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Pivot",
+            "config": {
+              "rowFields": ["Term", "Role"],
+              "columnFields": ["Status"],
+              "values": [
+                { "field": "ID", "op": "count", "label": "Seats", "format": "integer" },
+                { "field": "ID", "op": "count", "label": "Seat Share", "showAs": "percent_of_row", "format": "percent", "decimals": 1 }
+              ],
+              "showGrandTotals": true,
+              "showSubtotals": true,
+              "cellVisualization": "heatmap",
+              "colorScale": "cool-blue",
+              "iconSet": "dots"
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "FEDDE650-F2D6-40BA-99E2-858A814618CE"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=Committees: Meeting Governances",
+      "Name": "Meeting Governances — Quorum Risk & Session Monitor",
+      "Description": "Parliamentary session console tracking quorum attainment, predicted quorum risk bands, executive sessions, and Master-Detail access to the live Meeting Overview form panel, session Motions, and Minutes.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"CallToOrderAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "CallToOrderAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "Meeting", "DisplayName": "Meeting", "orderIndex": 0, "width": 240, "pinned": "left" },
+          { "Name": "Committee", "DisplayName": "Committee", "orderIndex": 1, "width": 210 },
+          { "Name": "QuorumRequired", "DisplayName": "Quorum Req.", "orderIndex": 2, "width": 110, "format": { "type": "number", "decimals": 0, "align": "right" } },
+          { "Name": "QuorumMet", "DisplayName": "Quorum Met", "orderIndex": 3, "width": 110, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "PredictedQuorumRiskBand", "DisplayName": "Quorum Risk", "orderIndex": 4, "width": 120 },
+          { "Name": "PredictedQuorumRiskProbability", "DisplayName": "Risk Prob.", "orderIndex": 5, "width": 105, "format": { "type": "percent", "decimals": 0, "align": "right" } },
+          { "Name": "HasExecutiveSession", "DisplayName": "Exec. Session", "orderIndex": 6, "width": 115, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "CallToOrderAt", "DisplayName": "Called to Order", "orderIndex": 7, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "AdjournedAt", "DisplayName": "Adjourned", "orderIndex": 8, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Meeting": "count",
+                "QuorumRequired": "avg"
+              },
+              "conditionalFormatRules": [
+                { "id": "qrisk-critical", "field": "PredictedQuorumRiskBand", "style": "badge", "op": "eq", "value": "Critical", "tone": "error" },
+                { "id": "qrisk-high", "field": "PredictedQuorumRiskBand", "style": "badge", "op": "eq", "value": "High", "tone": "error" },
+                { "id": "qrisk-medium", "field": "PredictedQuorumRiskBand", "style": "badge", "op": "eq", "value": "Medium", "tone": "warning" },
+                { "id": "qrisk-low", "field": "PredictedQuorumRiskBand", "style": "badge", "op": "eq", "value": "Low", "tone": "success" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "mg-overview-panel",
+                    "type": "form-contribution",
+                    "title": "Agenda & Logistics",
+                    "registrationKey": "form-panel:MeetingGovernances:overview",
+                    "source": "class",
+                    "showChrome": false
+                  },
+                  {
+                    "id": "mg-summary",
+                    "type": "record-overview",
+                    "title": "Quorum & Gavel Summary",
+                    "fields": ["Meeting", "Committee", "QuorumRequired", "QuorumMet", "PredictedQuorumRiskBand", "PredictedQuorumRiskProbability", "HasExecutiveSession", "CallToOrderAt", "AdjournedAt"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "mg-motions",
+                    "type": "related-view",
+                    "title": "Session Motions",
+                    "relatedEntityName": "Committees: Motions",
+                    "foreignKeyField": "MeetingID",
+                    "parentKeyField": "MeetingID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "mg-minutes",
+                    "type": "related-view",
+                    "title": "Session Minutes",
+                    "relatedEntityName": "Committees: Minutes",
+                    "foreignKeyField": "MeetingID",
+                    "parentKeyField": "MeetingID",
+                    "viewType": "Grid",
+                    "maxRows": 25
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "F3D53AB6-02D5-4957-863A-7FC6C524932C"
+    }
+  }
+]

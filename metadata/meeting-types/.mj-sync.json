@@ -1,0 +1,21 @@
+{
+  "entity": "MJ_BizApps_Tasks: Meeting Types",
+  "filePattern": ".*.json",
+  "defaults": {},
+  "pull": {
+    "createNewFileIfNotFound": true,
+    "newFileName": ".meeting-types.json",
+    "appendRecordsToExistingFile": true,
+    "updateExistingRecords": true,
+    "preserveFields": [],
+    "excludeFields": [
+      "ExtensionEntity"
+    ],
+    "mergeStrategy": "merge",
+    "backupBeforeUpdate": true,
+    "backupDirectory": ".backups",
+    "filter": "ID IN ('4E9C34B3-B69F-490B-B5B5-EB24E3BF9541')",
+    "externalizeFields": [],
+    "lookupFields": {}
+  }
+}

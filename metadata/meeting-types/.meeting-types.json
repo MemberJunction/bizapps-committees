@@ -1,0 +1,24 @@
+[
+  {
+    "_comments": [
+      "Canonical Committee Meeting type registered against MJ_BizApps_Tasks: Meeting Types.",
+      "ExtensionEntity is intentionally omitted (SQL NULL on Wave 1+ schemas and compatible with Tasks >=7.0.0 schemas prior to ExtensionEntity): Committees: Meeting Governances is a published v7.x 1:1 FK extension table (own ID PK, unique MeetingID FK, required CommitteeID NOT NULL) rather than a shared-PK IS-A child of MJ_BizApps_Tasks: Meetings.",
+      "Under PUBLISH_NO_BREAK_POLICY.md its PK cannot be altered in v7.x, and MJ Core 6.3 BaseEntity.validateSubtypeTypeRowFields() rejects any non-IS-A entity name in MeetingType.ExtensionEntity. Use MeetingGovernanceMetadataService from @mj-biz-apps/committees-core for metadata validation and MeetingGovernanceCorrelationService from @mj-biz-apps/committees-core-entities-server to correlate MeetingGovernance rows idempotently by MeetingID."
+    ],
+    "primaryKey": {
+      "ID": "4E9C34B3-B69F-490B-B5B5-EB24E3BF9541"
+    },
+    "fields": {
+      "Name": "Committee Meeting",
+      "Code": "COMMITTEE",
+      "Description": "A formal committee or subcommittee governance meeting with parliamentary agenda structure, quorum tracking, motions, and minutes approval.",
+      "IconClass": "fa-solid fa-gavel",
+      "DefaultDurationMinutes": 60,
+      "DefaultLocationType": "Virtual",
+      "DefaultVisibility": "Standard",
+      "AgendaTemplate": "{\"items\": [{\"title\": \"Call to Order\", \"typeCode\": \"CALL_TO_ORDER\", \"durationMinutes\": 2}, {\"title\": \"Roll Call & Quorum Verification\", \"typeCode\": \"ROLL_CALL\", \"durationMinutes\": 5}, {\"title\": \"Approval of Prior Minutes\", \"typeCode\": \"APPROVAL_OF_MINUTES\", \"durationMinutes\": 5}, {\"title\": \"Committee Business & Motions\", \"typeCode\": \"MOTION\", \"durationMinutes\": 35}, {\"title\": \"Action Item Review\", \"typeCode\": \"ACTION_ITEM\", \"durationMinutes\": 10}, {\"title\": \"Adjournment\", \"typeCode\": \"ADJOURNMENT\", \"durationMinutes\": 3}]}",
+      "IsActive": true,
+      "Sequence": 600
+    }
+  }
+]

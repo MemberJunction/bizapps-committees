@@ -1,7 +1,14 @@
 import { Metadata, RunView, LogError, type IMetadataProvider, type UserInfo } from '@memberjunction/core';
 import { ResolvePersonIDForUser } from '@mj-biz-apps/common-entities';
 import { GetReadWriteProvider, type AppContext } from '@memberjunction/server';
-import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
+import {
+    CommitteesLookupEngine,
+    InspectCommitteeMeetingLinks,
+    MAX_COMMITTEE_LINKS_PER_MEETING,
+    NormalizeMeetingLinkRecordUuid,
+    NormalizeUuid,
+    type CommitteeLinkRow,
+} from '@mj-biz-apps/committees-core';
 import { COMMITTEES_ENTITY_ID } from '@mj-biz-apps/committees-core-entities-server';
 import { CommitteeOrganizationAccess } from '@mj-biz-apps/committees-core-entities-server/access';
 
@@ -23,7 +30,8 @@ interface MotionCommitteeRow {
 
 /** Read-only shape for a Tasks Meeting Link record reference. */
 interface MeetingLinkRow {
-    RecordID: string;
+    ID?: string;
+    RecordID?: string | null;
 }
 
 /** Read-only shape for an active-membership role lookup. */
@@ -110,6 +118,9 @@ export class CommitteeAuthorization {
     /**
      * Resolves the owning CommitteeID for an MJ_BizApps_Tasks: Meetings record via
      * Committees: Meeting Governances or MJ_BizApps_Tasks: Meeting Links.
+     *
+     * Fails closed (`null`) if either read fails, if committee links are truncated beyond
+     * `MAX_COMMITTEE_LINKS_PER_MEETING`, or if links are malformed, conflicting, or ambiguously duplicated.
      */
     public static async GetMeetingCommitteeID(
         meetingID: string,
@@ -123,27 +134,78 @@ export class CommitteeAuthorization {
                 EntityName: 'Committees: Meeting Governances',
                 ExtraFilter: `MeetingID = '${meetingID}'`,
                 Fields: ['CommitteeID'],
-                MaxRows: 1,
+                MaxRows: 2,
                 ResultType: 'simple',
             },
             {
                 EntityName: 'MJ_BizApps_Tasks: Meeting Links',
                 ExtraFilter: `MeetingID = '${meetingID}' AND EntityID = '${COMMITTEES_ENTITY_ID}'`,
-                Fields: ['RecordID'],
-                MaxRows: 1,
+                Fields: ['ID', 'RecordID'],
+                MaxRows: MAX_COMMITTEE_LINKS_PER_MEETING + 1,
                 ResultType: 'simple',
             },
         ], contextUser);
 
-        if (govRes?.Success && govRes.Results && govRes.Results.length > 0) {
-            const cid = (govRes.Results as CommitteeIdRow[])[0].CommitteeID;
-            if (cid && UUID_RE.test(cid)) return cid;
+        if (!govRes?.Success || !linkRes?.Success) {
+            return null;
         }
-        if (linkRes?.Success && linkRes.Results && linkRes.Results.length > 0) {
-            const rid = (linkRes.Results as MeetingLinkRow[])[0].RecordID;
-            if (rid && UUID_RE.test(rid)) return rid;
+
+        const govRows = (govRes.Results ?? []) as CommitteeIdRow[];
+        if (govRows.length > 1) {
+            return null;
         }
-        return null;
+
+        const linkRows = (linkRes.Results ?? []) as MeetingLinkRow[];
+        const linksTruncated =
+            linkRows.length > MAX_COMMITTEE_LINKS_PER_MEETING ||
+            (typeof linkRes.TotalRowCount === 'number' && linkRes.TotalRowCount > linkRows.length);
+        if (linksTruncated) {
+            return null;
+        }
+
+        const normalizedLinks: CommitteeLinkRow[] = linkRows.map((row, idx) => ({
+            ID: typeof row.ID === 'string' && row.ID.length > 0 ? row.ID : `row-${idx}`,
+            RecordID: row.RecordID,
+        }));
+
+        if (govRows.length === 1) {
+            const rawGovCommitteeId = govRows[0].CommitteeID;
+            const normalizedGovCommitteeId = NormalizeUuid(rawGovCommitteeId);
+            if (!normalizedGovCommitteeId || !rawGovCommitteeId) {
+                return null;
+            }
+            if (normalizedLinks.length > 0) {
+                const inspection = InspectCommitteeMeetingLinks(normalizedLinks, normalizedGovCommitteeId);
+                if (
+                    inspection.MalformedLinkID ||
+                    inspection.ConflictingCommitteeID ||
+                    inspection.HasAmbiguousDuplicateLinks
+                ) {
+                    return null;
+                }
+            }
+            return rawGovCommitteeId;
+        }
+
+        if (normalizedLinks.length === 0) {
+            return null;
+        }
+
+        const candidateCommitteeId = NormalizeMeetingLinkRecordUuid(normalizedLinks[0].RecordID);
+        if (!candidateCommitteeId) {
+            return null;
+        }
+
+        const inspection = InspectCommitteeMeetingLinks(normalizedLinks, candidateCommitteeId);
+        if (
+            inspection.MalformedLinkID ||
+            inspection.ConflictingCommitteeID ||
+            inspection.HasAmbiguousDuplicateLinks
+        ) {
+            return null;
+        }
+
+        return candidateCommitteeId;
     }
 
     /**

@@ -11,12 +11,17 @@ vi.mock('@mj-biz-apps/common-entities', async (importOriginal) => ({
     ResolvePersonIDForUser: async () => PERSON_ID,
 }));
 
-import { RunView, type UserInfo } from '@memberjunction/core';
+import { BaseRemotableOperation, RunView, type UserInfo } from '@memberjunction/core';
 import { MJGlobal } from '@memberjunction/global';
-import { CommitteesLookupEngine } from '@mj-biz-apps/committees-core';
+import {
+    CommitteesLookupEngine,
+    CommitteesOperation,
+    MAX_COMMITTEE_LINKS_PER_MEETING,
+} from '@mj-biz-apps/committees-core';
 import {
     COMMITTEES_ENTITY_ID,
     CommitteeSpaceServerDriver,
+    EnsureMeetingGovernanceServerOperation,
     TermSpaceServerDriver,
     CommitteeOrganizationAccess,
 } from '@mj-biz-apps/committees-core-entities-server';
@@ -38,7 +43,7 @@ describe('CommitteeAuthorization & Server Bootstrap (C4)', () => {
         vi.restoreAllMocks();
         vi.spyOn(CommitteesLookupEngine.Instance, 'Config').mockResolvedValue();
         vi.spyOn(CommitteesLookupEngine.Instance, 'IsOfficerRole').mockImplementation(
-            (roleId: string) => roleId.toLowerCase() === OFFICER_ROLE_ID.toLowerCase()
+            (roleId: string | null | undefined) => (roleId ?? '').toLowerCase() === OFFICER_ROLE_ID.toLowerCase()
         );
     });
 
@@ -62,6 +67,49 @@ describe('CommitteeAuthorization & Server Bootstrap (C4)', () => {
             'MJ_BizApps_Tasks: Meeting Links',
         ]);
         expect(spy.mock.calls[0][0][1].ExtraFilter).toContain(COMMITTEES_ENTITY_ID);
+        expect(spy.mock.calls[0][0][1].MaxRows).toBe(MAX_COMMITTEE_LINKS_PER_MEETING + 1);
+    });
+
+    it('fails closed in GetMeetingCommitteeID on conflicting, malformed, duplicate, truncated, or failed committee link queries (M7)', async () => {
+        const OTHER_COMMITTEE_ID = '55555555-5555-4555-8555-555555555555';
+        vi.spyOn(RunView.prototype, 'RunViews')
+            // 1. Conflicting committee links with no governance -> null
+            .mockResolvedValueOnce([
+                { Success: true, Results: [] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: COMMITTEE_ID }, { ID: 'l2', RecordID: OTHER_COMMITTEE_ID }] },
+            ] as Awaited<ReturnType<RunView['RunViews']>>)
+            // 2. Governance disagrees with committee link -> null
+            .mockResolvedValueOnce([
+                { Success: true, Results: [{ CommitteeID: COMMITTEE_ID }] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: OTHER_COMMITTEE_ID }] },
+            ] as Awaited<ReturnType<RunView['RunViews']>>)
+            // 3. Malformed committee link -> null
+            .mockResolvedValueOnce([
+                { Success: true, Results: [] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: 'not-a-uuid' }] },
+            ] as Awaited<ReturnType<RunView['RunViews']>>)
+            // 4. Ambiguous duplicate links (raw + composite) -> null
+            .mockResolvedValueOnce([
+                { Success: true, Results: [] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: COMMITTEE_ID }, { ID: 'l2', RecordID: `ID|${COMMITTEE_ID}` }] },
+            ] as Awaited<ReturnType<RunView['RunViews']>>)
+            // 5. Truncated links (TotalRowCount > returned rows) -> null
+            .mockResolvedValueOnce([
+                { Success: true, Results: [] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: COMMITTEE_ID }], TotalRowCount: MAX_COMMITTEE_LINKS_PER_MEETING + 5 },
+            ] as Awaited<ReturnType<RunView['RunViews']>>)
+            // 6. Single composite ID|<uuid> link -> resolves cleanly
+            .mockResolvedValueOnce([
+                { Success: true, Results: [] },
+                { Success: true, Results: [{ ID: 'l1', RecordID: `ID|${COMMITTEE_ID.toUpperCase()}` }] },
+            ] as Awaited<ReturnType<RunView['RunViews']>>);
+
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBeNull();
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBeNull();
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBeNull();
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBeNull();
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBeNull();
+        expect(await CommitteeAuthorization.GetMeetingCommitteeID(MEETING_ID, CONTEXT_USER)).toBe(COMMITTEE_ID);
     });
 
     it('resolves motion owning CommitteeID directly or via its MeetingID', async () => {
@@ -124,5 +172,10 @@ describe('CommitteeAuthorization & Server Bootstrap (C4)', () => {
         );
         expect(comm).toBeInstanceOf(CommitteeSpaceServerDriver);
         expect(term).toBeInstanceOf(TermSpaceServerDriver);
+        const ensureOp = MJGlobal.Instance.ClassFactory.CreateInstance<BaseRemotableOperation>(
+            BaseRemotableOperation,
+            CommitteesOperation.EnsureMeetingGovernance
+        );
+        expect(ensureOp).toBeInstanceOf(EnsureMeetingGovernanceServerOperation);
     });
 });

@@ -187,7 +187,7 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
         if (this.CommitteeFilter !== 'all') {
             result = result.filter(f => {
                 const committeeIDs = (f['CommitteeIDs'] as string[]) ?? [];
-                return committeeIDs.includes(this.CommitteeFilter);
+                return committeeIDs.some(id => UUIDsEqual(id, this.CommitteeFilter));
             });
         }
 
@@ -284,17 +284,25 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
             { EntityName: 'MJ: File Entity Record Links', Fields: ['FileID', 'EntityID', 'RecordID'], ExtraFilter: `EntityID IN (${entityIDFilter})`, ResultType: 'simple' },
             { EntityName: 'MJ: File Categories', Fields: ['ID', 'Name'], OrderBy: 'Name ASC', ResultType: 'simple' },
             { EntityName: 'Committees: Committees', Fields: ['ID', 'Name'], ExtraFilter: '', OrderBy: 'Name ASC', ResultType: 'simple' },
-            { EntityName: 'MJ_BizApps_Tasks: Meeting Links', Fields: ['MeetingID', 'RecordID'], ExtraFilter: `EntityID = '${committeeEntityId}'`, ResultType: 'simple' },
+            { EntityName: 'MJ_BizApps_Tasks: Meeting Links', Fields: ['MeetingID', 'RecordID'], ExtraFilter: `EntityID = '${committeeEntityId}' AND MeetingID IS NOT NULL`, ResultType: 'simple' },
             { EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items', Fields: ['ID', 'MeetingID'], ResultType: 'simple' },
         ]);
         const taskCommittees = new Map<string, string>();
         for (const t of await tasksPromise) {
-            if (t.CommitteeIDs.length > 0) taskCommittees.set(t.ID, t.CommitteeIDs[0]);
+            if (t.CommitteeIDs.length > 0) taskCommittees.set(t.ID.trim().toLowerCase(), t.CommitteeIDs[0].trim().toLowerCase());
         }
         const mappedMeetingsResult = {
             Success: meetingsResult.Success,
-            Results: (meetingsResult.Success ? (meetingsResult.Results as Array<{ MeetingID: string; RecordID: string }>) : [])
-                .map(l => ({ ID: l.MeetingID, CommitteeID: l.RecordID })),
+            Results: (meetingsResult.Success ? (meetingsResult.Results as Array<{ MeetingID: string | null; RecordID: string | null }>) : [])
+                .filter((l): l is { MeetingID: string; RecordID: string } => typeof l.MeetingID === 'string' && typeof l.RecordID === 'string')
+                .map(l => {
+                    const rawRecordId = l.RecordID.trim();
+                    const normalizedRecordId = rawRecordId.toUpperCase().startsWith('ID|')
+                        ? rawRecordId.slice(3).trim()
+                        : rawRecordId;
+                    return { ID: l.MeetingID, CommitteeID: normalizedRecordId };
+                })
+                .filter(m => m.ID.trim().length > 0 && m.CommitteeID.length > 0),
         };
         return {
             linksResult, categoriesResult, committeesResult, meetingsResult: mappedMeetingsResult, agendasResult, taskCommittees,
@@ -309,11 +317,14 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
 
     private applyCommittees(committeesResult: LinkBatch['committeesResult'], memberCommitteeIDs: Set<string> | null): void {
         if (!committeesResult.Success) return;
+        const normalizedMembers = memberCommitteeIDs
+            ? new Set([...memberCommitteeIDs].map(id => id.trim().toLowerCase()))
+            : null;
         const allCommittees = (committeesResult.Results as { ID: string; Name: string }[])
             .map(c => ({ ID: c.ID, Name: c.Name }));
         // Members/officers see only committees they belong to; staff sees all.
-        this.Committees = memberCommitteeIDs
-            ? allCommittees.filter(c => memberCommitteeIDs.has(c.ID))
+        this.Committees = normalizedMembers
+            ? allCommittees.filter(c => normalizedMembers.has(c.ID.trim().toLowerCase()))
             : allCommittees;
     }
 
@@ -321,15 +332,21 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
     private buildCommitteeLinkMaps(batch: LinkBatch): CommitteeLinkMaps {
         const meetingToCommittee = new Map<string, string>();
         if (batch.meetingsResult.Success) {
-            for (const m of batch.meetingsResult.Results as { ID: string; CommitteeID: string }[]) {
-                meetingToCommittee.set(m.ID, m.CommitteeID);
+            for (const m of batch.meetingsResult.Results as Array<{ ID: string | null; CommitteeID: string | null }>) {
+                if (typeof m.ID !== 'string' || typeof m.CommitteeID !== 'string') continue;
+                const meetingKey = m.ID.trim().toLowerCase();
+                const committeeKey = m.CommitteeID.trim().toLowerCase();
+                if (meetingKey && committeeKey) {
+                    meetingToCommittee.set(meetingKey, committeeKey);
+                }
             }
         }
         const agendaToCommittee = new Map<string, string>();
         if (batch.agendasResult.Success) {
-            for (const a of batch.agendasResult.Results as { ID: string; MeetingID: string }[]) {
-                const cid = meetingToCommittee.get(a.MeetingID);
-                if (cid) agendaToCommittee.set(a.ID, cid);
+            for (const a of batch.agendasResult.Results as Array<{ ID: string | null; MeetingID: string | null }>) {
+                if (typeof a.ID !== 'string' || typeof a.MeetingID !== 'string') continue;
+                const cid = meetingToCommittee.get(a.MeetingID.trim().toLowerCase());
+                if (cid) agendaToCommittee.set(a.ID.trim().toLowerCase(), cid);
             }
         }
         return { meetingToCommittee, agendaToCommittee, taskToCommittee: batch.taskCommittees };
@@ -339,21 +356,23 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
     private resolveFileCommittees(links: LinkRow[], entities: LinkableEntities, maps: CommitteeLinkMaps): Map<string, Set<string>> {
         const fileToCommittees = new Map<string, Set<string>>();
         for (const link of links) {
+            const recordKey = link.RecordID.trim().toLowerCase();
             let committeeID: string | undefined;
             if (UUIDsEqual(link.EntityID, entities.committee?.ID ?? null)) {
-                committeeID = link.RecordID;
+                committeeID = recordKey;
             } else if (UUIDsEqual(link.EntityID, entities.meeting?.ID ?? null)) {
-                committeeID = maps.meetingToCommittee.get(link.RecordID);
+                committeeID = maps.meetingToCommittee.get(recordKey);
             } else if (UUIDsEqual(link.EntityID, entities.agenda?.ID ?? null)) {
-                committeeID = maps.agendaToCommittee.get(link.RecordID);
+                committeeID = maps.agendaToCommittee.get(recordKey);
             } else if (UUIDsEqual(link.EntityID, entities.task?.ID ?? null)) {
-                committeeID = maps.taskToCommittee.get(link.RecordID);
+                committeeID = maps.taskToCommittee.get(recordKey);
             }
             if (committeeID) {
-                let set = fileToCommittees.get(link.FileID);
+                const fileKey = String(link.FileID).trim().toLowerCase();
+                let set = fileToCommittees.get(fileKey);
                 if (!set) {
                     set = new Set();
-                    fileToCommittees.set(link.FileID, set);
+                    fileToCommittees.set(fileKey, set);
                 }
                 set.add(committeeID);
             }
@@ -365,11 +384,12 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
     private scopeVisibleFiles(links: LinkRow[], fileToCommittees: Map<string, Set<string>>, memberCommitteeIDs: Set<string> | null): string[] {
         const allFileIDs = [...new Set(links.map(l => String(l.FileID)))];
         if (!memberCommitteeIDs) return allFileIDs;
+        const normalizedMembers = new Set([...memberCommitteeIDs].map(id => id.trim().toLowerCase()));
         return allFileIDs.filter(fid => {
-            const fileCommittees = fileToCommittees.get(fid);
+            const fileCommittees = fileToCommittees.get(fid.trim().toLowerCase());
             if (!fileCommittees) return false;
             for (const cid of fileCommittees) {
-                if (memberCommitteeIDs.has(cid)) return true;
+                if (normalizedMembers.has(cid.trim().toLowerCase())) return true;
             }
             return false;
         });
@@ -381,8 +401,11 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
     ): Promise<void> {
         const committeeNameByID = new Map<string, string>();
         for (const c of this.Committees) {
-            committeeNameByID.set(c.ID, c.Name);
+            committeeNameByID.set(c.ID.trim().toLowerCase(), c.Name);
         }
+        const normalizedMembers = memberCommitteeIDs
+            ? new Set([...memberCommitteeIDs].map(id => id.trim().toLowerCase()))
+            : null;
         const fileIDFilter = visibleFileIDs.map(id => `'${id}'`).join(', ');
         const filesResult = await rv.RunView<Record<string, unknown>>({
             EntityName: 'MJ: Files',
@@ -395,13 +418,13 @@ export class DocumentBrowserComponent extends BaseResourceComponent implements O
         if (!filesResult.Success) return;
         this.Files = filesResult.Results.map(f => {
             const fileID = f['ID'] as string;
-            const allCommitteeIDs = [...(fileToCommittees.get(fileID) ?? new Set<string>())];
+            const allCommitteeIDs = [...(fileToCommittees.get(fileID.trim().toLowerCase()) ?? new Set<string>())];
             // Non-staff: only surface committee names the user belongs to.
-            const visibleCommitteeIDs = memberCommitteeIDs
-                ? allCommitteeIDs.filter(id => memberCommitteeIDs.has(id))
+            const visibleCommitteeIDs = normalizedMembers
+                ? allCommitteeIDs.filter(id => normalizedMembers.has(id.trim().toLowerCase()))
                 : allCommitteeIDs;
             const committeeNames = visibleCommitteeIDs
-                .map(id => committeeNameByID.get(id))
+                .map(id => committeeNameByID.get(id.trim().toLowerCase()))
                 .filter((n): n is string => !!n);
             return { ...f, CommitteeIDs: visibleCommitteeIDs, CommitteeNames: committeeNames };
         });

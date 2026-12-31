@@ -14,7 +14,7 @@ Instead of re-inventing spaces, meetings, files, and ballots inside siloed table
 |---|---|---|
 | **Dual-Surface Experience** | `Committee Management` & `My Committees` | Portfolio-wide **Governance Command Center** for staff/admins (`At risk`, `Watch`, `Healthy`, `Pending`, `Dissolved` + Quorum Forecast) and focused **Member Home** (`Next Meeting` RSVP, open ballots, renewal intent) for volunteer committee members |
 | **Committee & Term Spaces** | `MJ_BizApps_Collaboration: Spaces` (**IsA**) | `Committees: Committees` and `Committees: Terms` are disjoint IsA subtypes of `Collaboration: Spaces` (`committee` / `committee-term`), supporting nested subcommittees (`ParentID`), automatic `SyncCommitteeSeats` roster-to-SpaceMember sync, and max-1-open-term enforcement |
-| **Parliamentary Meetings & Quorum** | `MJ_BizApps_Tasks: Meetings` + `MeetingGovernance` | 1:1 parliamentary extension (`QuorumRequired`, `QuorumMet`, gavel timestamps, `HasExecutiveSession`, materialized quorum risk scoring), 9 parliamentary agenda types, attendance tracking, and direct video `Join` links |
+| **Parliamentary Meetings & Quorum** | `MJ_BizApps_Tasks: Meetings` + `MeetingGovernance` | Seeded `COMMITTEE` `MeetingType` with parliamentary `AgendaTemplate`, 1:1 `Committees: Meeting Governances` extension (`QuorumRequired`, `QuorumMet`, gavel timestamps, `HasExecutiveSession`, materialized quorum risk scoring), `MeetingGovernanceCorrelationService`, 9 parliamentary agenda types, attendance tracking, and direct video `Join` links (see [`docs/MEETING_GOVERNANCE_CORRELATION.md`](docs/MEETING_GOVERNANCE_CORRELATION.md)) |
 | **Motions & Verifiable E-Voting** | `MJ_BizApps_Voting: Elections` | Formal motions (`CommitteeID`, `VotingElectionID`) launch verifiable `Open`, `Confidential`, or `Secret` elections (`CreateMotionVoteAction`, `SyncMotionResultsAction`), inline ballot casting, roll-call tallies, and open-election close/dissolve guards |
 | **Dual-Band `MJ Docs` & Minutes** | `MJ: Artifacts` + `SpaceItem` Delegation | Versioned governance documents and approved minutes (`MJArtifactID` + immutable `ApprovedArtifactVersionID` pinning) split cleanly between **Officer `Team` Band** drafts and **Committee `Shared` Band** publications — rendered inline with `<mj-artifact-viewer-panel>` |
 | **Zero-Leak RLS & AI Copilot** | `Collaboration: Data Reach` + `Chief of Staff` | 8 row-level security filters (`C0300001-*`) enforce strict Space & Band boundaries on every GraphQL query and power the **`Committees & Governance` Chief of Staff skill** for grounded executive briefings |
@@ -205,13 +205,14 @@ pnpm run screenshots:refresh -- --url http://localhost:4207 --out docs/images/re
 
 ## Seed Data & Metadata
 
-Managed via `metadata/` using `mj-sync` (18 folders in `directoryOrder`; `space-types` comes after the row filters and entity permissions that Collaboration checks a space type's subtype against):
+Managed via `metadata/` using `mj-sync` (22 folders in `directoryOrder`; `meeting-types` follows `meeting-agenda-item-types`, and `space-types` comes after the row filters and entity permissions that Collaboration checks a space type's subtype against):
 
 - **5 Committee Types**: Board of Directors, Standing Committee, Ad Hoc Committee, Workgroup, Standards Working Group
 - **7 Roles**: Chair, Vice Chair, Secretary, Member, Non-Voting Member, Liaison, Advisor
 - **9 Artifact Types**: Document, Spreadsheet, Presentation, Minutes, Agenda, Recording, Transcript, Image, Other
 - **2 Collaboration SpaceTypes**: `committee` (`CommitteeSpaceServerDriver` / `CommitteeSpaceUIDriver`) & `committee-term` (`TermSpaceServerDriver` / `TermSpaceUIDriver`)
 - **9 Parliamentary `MeetingAgendaItemTypes`**: `CALL_TO_ORDER`, `ROLL_CALL`, `APPROVAL_OF_MINUTES`, `MOTION`, `VOTE`, `ACTION_ITEM`, `EXECUTIVE_SESSION`, `OTHER`, `ADJOURNMENT`
+- **1 Canonical `MeetingType` (`COMMITTEE` / `Committee Meeting`)**: parliamentary 60-minute `AgendaTemplate` with `ExtensionEntity` omitted from the JSON seed (`NULL` on Wave 1+ schemas and excluded on pull) to satisfy MJ Core 6.3 `BaseEntity.validateSubtypeTypeRowFields()` while `Committees: Meeting Governances` remains a published 1:1 `MeetingID`-keyed extension table enforced server-side by `MeetingGovernanceEntityServer` & `MeetingGovernanceCorrelationService` — see **[`docs/MEETING_GOVERNANCE_CORRELATION.md`](docs/MEETING_GOVERNANCE_CORRELATION.md)**
 - **8 `Collaboration: Data Reach` RLS Filters (`C0300001-*`)** + **`Committees & Governance` Chief of Staff Skill** (with RLS-safe `Get Records` / `Get Record` action bindings)
 - **5 Built-In Data Explorer Views** (`metadata/user-views/.builtin-views.json` + `metadata/resource-permissions/.builtin-views-permissions.json`) — see **[`docs/BUILT_IN_VIEWS.md`](docs/BUILT_IN_VIEWS.md)** for the full catalog, modalities, stable View IDs, deep links, and admin governance controls
 

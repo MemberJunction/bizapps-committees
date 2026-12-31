@@ -303,4 +303,42 @@ describe('ComputePortfolio', () => {
         expect(portfolio.Attention[0]?.Kind).toBe('TermLapse');
         expect(portfolio.Attention.some(a => a.Kind === 'MinutesPending' && a.CommitteeID === 'c-beta')).toBe(true);
     });
+
+    it('matches canonical lowercase meeting-link CommitteeIDs against uppercase Committee.IDs in ComputePortfolio (M9-01)', () => {
+        const upperCommitteeId = '2222ABCD-2222-4222-8222-2222CDEF2222';
+        const lowerCommitteeId = upperCommitteeId.toLowerCase();
+        const meetingId = '1111ABCD-1111-4111-8111-1111EFAB1111';
+        const mixedData: PortfolioData = {
+            Committees: [{ ID: upperCommitteeId, Name: 'Audit Committee', Status: 'Active', IsPublic: false, Type: 'Standing', FormationDate: null, __mj_CreatedAt: '2025-01-01T00:00:00Z' }],
+            Terms: [{ ID: 'T-UPPER', CommitteeID: lowerCommitteeId, Status: 'Active', StartDate: '2026-01-01T00:00:00Z', EndDate: '2026-12-31T00:00:00Z' }],
+            Memberships: [{ ID: 'm1', TermID: 't-upper', PersonID: 'P-1', RoleID: 'R-CHAIR', Status: 'Active', Role: 'Chair', Person: 'Ada' }],
+            Roles: [{ ID: 'r-chair', Name: 'Chair', IsVotingRole: true, IsOfficer: true }],
+            Meetings: [{
+                ID: meetingId,
+                CommitteeID: lowerCommitteeId,
+                Committee: 'Audit Committee',
+                Name: 'Q3 Audit Sync',
+                StartDateTime: new Date(NOW.getTime() + 2 * 86400000).toISOString(),
+                EndDateTime: new Date(NOW.getTime() + 2 * 86400000 + 3600000).toISOString(),
+                Status: 'Scheduled',
+                LocationType: 'Virtual',
+                LocationText: null,
+                VideoProvider_Virtual: null,
+            }],
+            Attendance: [],
+            // M10-02: Draft minute with null MeetingID must NOT throw!
+            Minutes: [{ ID: 'min-draft', MeetingID: null, ApprovalStatus: 'Draft', __mj_CreatedAt: '2026-01-10T00:00:00Z' }],
+            Tasks: [],
+            AgendaItems: [{ ID: 'ag1', MeetingID: meetingId.toLowerCase() }],
+        };
+
+        const portfolio = CommitteeHealthService.ComputePortfolio(mixedData, NOW);
+        expect(portfolio.Rows).toHaveLength(1);
+        expect(portfolio.Rows[0].NextMeetingTitle).toBe('Q3 Audit Sync');
+        expect(portfolio.Rows[0].ChairName).toBe('Ada');
+        // M10-04: Summary.ServingMembers matches mixed-case TermID & PersonID!
+        expect(portfolio.Summary.ServingMembers).toBe(1);
+        expect(portfolio.ThisWeek).toHaveLength(1);
+        expect(portfolio.ThisWeek[0].AgendaItemCount).toBe(1);
+    });
 });

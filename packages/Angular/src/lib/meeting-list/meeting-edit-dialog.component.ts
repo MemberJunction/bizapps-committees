@@ -1,18 +1,20 @@
 import { UUIDsEqual } from '@memberjunction/global';
 import { Component, EventEmitter, Input, Output, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { Metadata, RunView, type RunViewParams } from '@memberjunction/core';
+import {
+    EnsureMeetingGovernanceOperation,
+    NormalizeUuid,
+    SanitizeCallerErrorMessage,
+} from '@mj-biz-apps/committees-core';
 import { mjBizAppsCommitteesMeetingGovernanceEntity } from '@mj-biz-apps/committees-entities';
 import {
     mjBizAppsTasksMeetingAgendaItemEntity,
     mjBizAppsTasksMeetingAttendeeEntity,
     mjBizAppsTasksMeetingEntity,
-    mjBizAppsTasksMeetingLinkEntity,
 } from '@mj-biz-apps/tasks-entities';
 import { AgendaItemDialogResult } from '../agenda/agenda-item-edit-dialog.component';
 import { MotionDialogResult } from '../motions/motion-edit-dialog.component';
 import { CommitteePermissionHelper } from '../shared/committee-permission-helper';
-
-const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
 
 export interface MeetingDialogResult {
     Saved: boolean;
@@ -26,6 +28,7 @@ interface AttendeeRow {
     Status: mjBizAppsTasksMeetingAttendeeEntity['AttendanceStatus'];
     IsNew: boolean;
     IsRemoved: boolean;
+    IsOrganizer?: boolean;
 }
 
 @Component({
@@ -42,6 +45,8 @@ export class MeetingEditDialogComponent implements OnInit {
     Meeting: mjBizAppsTasksMeetingEntity | null = null;
     Governance: mjBizAppsCommitteesMeetingGovernanceEntity | null = null;
     SelectedCommitteeID: string | null = null;
+    /** Tracks persisted committee ownership separately from the dropdown selection (M-05). */
+    PersistedCommitteeID: string | null = null;
     TranscriptURL = '';
 
     IsLoading = true;
@@ -86,8 +91,16 @@ export class MeetingEditDialogComponent implements OnInit {
     }
 
     get AvailablePeople(): { ID: string; DisplayName: string }[] {
-        const attendeePersonIDs = new Set(this.VisibleAttendees.map(a => a.PersonID));
-        return this.AllPeople.filter(p => !attendeePersonIDs.has(p.ID));
+        const organizerId = this.Meeting?.OrganizerPersonID ?? null;
+        return this.AllPeople.filter(p =>
+            !this.VisibleAttendees.some(a => UUIDsEqual(a.PersonID, p.ID)) &&
+            !(organizerId != null && UUIDsEqual(p.ID, organizerId))
+        );
+    }
+
+    IsOrganizerAttendee(attendee: AttendeeRow): boolean {
+        return Boolean(attendee.IsOrganizer) ||
+            (this.Meeting?.OrganizerPersonID != null && UUIDsEqual(attendee.PersonID, this.Meeting.OrganizerPersonID));
     }
 
     async ngOnInit(): Promise<void> {
@@ -110,27 +123,72 @@ export class MeetingEditDialogComponent implements OnInit {
         }
 
         this.Meeting.StartsAt = new Date(this.StartDateTimeLocal);
-        if (this.EndDateTimeLocal) {
-            this.Meeting.EndsAt = new Date(this.EndDateTimeLocal);
-        }
+        this.Meeting.EndsAt = new Date(this.EndDateTimeLocal);
 
         this.IsSaving = true;
         this.ErrorMessage = '';
         this.cdr.markForCheck();
 
-        const success = await this.Meeting.Save();
-        if (!success) {
+        let stage: 'meeting' | 'governance' | 'attendees' = 'meeting';
+        try {
+            if (!this.Meeting.OrganizerPersonID) {
+                const organizerId = await CommitteePermissionHelper.GetCurrentPersonID();
+                if (!organizerId) {
+                    this.ErrorMessage = 'Could not resolve an organizer person record for your account.';
+                    return;
+                }
+                this.Meeting.OrganizerPersonID = organizerId;
+            }
+            if (!this.Meeting.TimeZone?.trim()) {
+                this.Meeting.TimeZone = this.resolveDefaultTimeZone();
+            }
+
+            const success = await this.Meeting.Save();
+            if (!success) {
+                this.ErrorMessage = SanitizeCallerErrorMessage(
+                    this.Meeting.LatestResult?.CompleteMessage ?? this.Meeting.LatestResult?.Message,
+                    'Failed to save meeting. Please try again.'
+                );
+                return;
+            }
+
+            stage = 'governance';
+            const govResult = await this.ensureCommitteeLinkAndGovernance();
+            if (!govResult.Success) {
+                const detail = SanitizeCallerErrorMessage(
+                    govResult.ErrorMessage,
+                    'Failed to save committee meeting governance.'
+                );
+                this.ErrorMessage = `Meeting changes were saved, but committee governance could not be updated: ${detail}`;
+                return;
+            }
+
+            stage = 'attendees';
+            const attendeeResult = await this.saveAttendees();
+            if (!attendeeResult.Success) {
+                const detail = SanitizeCallerErrorMessage(
+                    attendeeResult.ErrorMessage,
+                    'Failed to save meeting attendees.'
+                );
+                this.ErrorMessage = `Meeting and committee governance were saved, but attendee updates failed: ${detail}`;
+                return;
+            }
+
+            this.DialogClosed.emit({ Saved: true, Meeting: this.Meeting });
+        } catch (error) {
+            const raw = error instanceof Error ? error.message : String(error);
+            const detail = SanitizeCallerErrorMessage(raw, 'An unexpected error occurred while saving the meeting.');
+            if (stage === 'meeting') {
+                this.ErrorMessage = detail;
+            } else if (stage === 'governance') {
+                this.ErrorMessage = `Meeting changes were saved, but committee governance could not be updated: ${detail}`;
+            } else {
+                this.ErrorMessage = `Meeting and committee governance were saved, but attendee updates failed: ${detail}`;
+            }
+        } finally {
             this.IsSaving = false;
-            this.ErrorMessage = this.Meeting.LatestResult?.CompleteMessage ?? 'Failed to save meeting. Please try again.';
             this.cdr.markForCheck();
-            return;
         }
-
-        await this.ensureCommitteeLinkAndGovernance();
-        await this.saveAttendees();
-
-        this.IsSaving = false;
-        this.DialogClosed.emit({ Saved: true, Meeting: this.Meeting });
     }
 
     async OnCancelMeeting(): Promise<void> {
@@ -157,9 +215,19 @@ export class MeetingEditDialogComponent implements OnInit {
     }
 
     OnAddAttendee(): void {
-        if (!this.SelectedPersonID) return;
+        if (this.IsSaving || !this.SelectedPersonID) return;
         const person = this.AllPeople.find(p => UUIDsEqual(p.ID, this.SelectedPersonID));
         if (!person) return;
+        if (this.Meeting?.OrganizerPersonID && UUIDsEqual(person.ID, this.Meeting.OrganizerPersonID)) {
+            this.SelectedPersonID = null;
+            this.cdr.markForCheck();
+            return;
+        }
+        if (this.VisibleAttendees.some(a => UUIDsEqual(a.PersonID, person.ID))) {
+            this.SelectedPersonID = null;
+            this.cdr.markForCheck();
+            return;
+        }
 
         this.Attendees.push({
             ID: null,
@@ -174,6 +242,7 @@ export class MeetingEditDialogComponent implements OnInit {
     }
 
     OnRemoveAttendee(attendee: AttendeeRow): void {
+        if (this.IsSaving || this.IsOrganizerAttendee(attendee)) return;
         if (attendee.IsNew) {
             this.Attendees = this.Attendees.filter(a => a !== attendee);
         } else {
@@ -312,7 +381,10 @@ export class MeetingEditDialogComponent implements OnInit {
         if (!this.StartDateTimeLocal) {
             return 'Start date/time is required.';
         }
-        if (this.EndDateTimeLocal && this.EndDateTimeLocal <= this.StartDateTimeLocal) {
+        if (!this.EndDateTimeLocal) {
+            return 'End date/time is required.';
+        }
+        if (this.EndDateTimeLocal <= this.StartDateTimeLocal) {
             return 'End time must be after start time.';
         }
         return null;
@@ -325,9 +397,25 @@ export class MeetingEditDialogComponent implements OnInit {
             this.Meeting.NewRecord();
             this.Meeting.Status = 'Scheduled';
             this.Meeting.LocationType = 'Virtual';
-            const now = new Date();
-            now.setHours(now.getHours() + 1, 0, 0, 0);
-            this.StartDateTimeLocal = this.toLocalDateTimeString(now);
+            const start = new Date();
+            start.setHours(start.getHours() + 1, 0, 0, 0);
+            const startLocal = this.toLocalDateTimeString(start);
+            let end = new Date(start.getTime() + 60 * 60 * 1000);
+            let endLocal = this.toLocalDateTimeString(end);
+            // Guard against DST fall-back hour where +60 elapsed minutes formats to the same local HH:MM (L10-02).
+            while (endLocal <= startLocal) {
+                end = new Date(end.getTime() + 60 * 60 * 1000);
+                endLocal = this.toLocalDateTimeString(end);
+            }
+            this.StartDateTimeLocal = startLocal;
+            this.EndDateTimeLocal = endLocal;
+            this.Meeting.StartsAt = start;
+            this.Meeting.EndsAt = end;
+            this.Meeting.TimeZone = this.resolveDefaultTimeZone();
+            const organizerPersonId = await CommitteePermissionHelper.GetCurrentPersonID();
+            if (organizerPersonId) {
+                this.Meeting.OrganizerPersonID = organizerPersonId;
+            }
         } else {
             await this.Meeting.Load(this.MeetingID!);
             this.StartDateTimeLocal = this.toLocalDateTimeString(this.Meeting.StartsAt);
@@ -366,7 +454,7 @@ export class MeetingEditDialogComponent implements OnInit {
                 },
                 {
                     EntityName: 'MJ_BizApps_Tasks: Meeting Attendees',
-                    Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus'],
+                    Fields: ['ID', 'PersonID', 'Person', 'AttendanceStatus', 'Role'],
                     ExtraFilter: `MeetingID = '${this.MeetingID}'`,
                     OrderBy: 'Person ASC',
                     ResultType: 'simple'
@@ -413,7 +501,8 @@ export class MeetingEditDialogComponent implements OnInit {
         }
         if (govResult?.Success && govResult.Results.length > 0) {
             const govRow = govResult.Results[0] as { ID: string; CommitteeID: string };
-            this.SelectedCommitteeID = govRow.CommitteeID;
+            this.SelectedCommitteeID = this.matchCommitteeOptionId(govRow.CommitteeID);
+            this.PersistedCommitteeID = govRow.CommitteeID;
         }
         if (attendeesResult?.Success) {
             this.Attendees = attendeesResult.Results.map((r: Record<string, unknown>) => ({
@@ -422,7 +511,8 @@ export class MeetingEditDialogComponent implements OnInit {
                 DisplayName: (r['Person'] as string) || '',
                 Status: (r['AttendanceStatus'] as AttendeeRow['Status']) || 'Unknown',
                 IsNew: false,
-                IsRemoved: false
+                IsRemoved: false,
+                IsOrganizer: r['Role'] === 'Organizer',
             }));
         }
         if (agendaResult?.Success) {
@@ -433,64 +523,134 @@ export class MeetingEditDialogComponent implements OnInit {
         }
     }
 
-    private async ensureCommitteeLinkAndGovernance(): Promise<void> {
-        if (!this.Meeting || !this.SelectedCommitteeID) return;
-        const md = new Metadata();
-        const rv = new RunView();
-        const committeeEntityId = md.EntityByName('Committees: Committees')?.ID ?? COMMITTEES_ENTITY_ID;
-
-        const [linksR, govsR] = await rv.RunViews([
-            {
-                EntityName: 'MJ_BizApps_Tasks: Meeting Links',
-                ExtraFilter: `MeetingID = '${this.Meeting.ID}' AND EntityID = '${committeeEntityId}' AND RecordID = '${this.SelectedCommitteeID}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple'
-            },
-            {
-                EntityName: 'Committees: Meeting Governances',
-                ExtraFilter: `MeetingID = '${this.Meeting.ID}'`,
-                ResultType: 'entity_object'
-            }
-        ]);
-
-        if (linksR.Success && (linksR.Results?.length ?? 0) === 0) {
-            const link = await md.GetEntityObject<mjBizAppsTasksMeetingLinkEntity>('MJ_BizApps_Tasks: Meeting Links');
-            link.NewRecord();
-            link.MeetingID = this.Meeting.ID;
-            link.EntityID = committeeEntityId;
-            link.RecordID = this.SelectedCommitteeID;
-            await link.Save();
+    private async ensureCommitteeLinkAndGovernance(): Promise<{ Success: boolean; ErrorMessage?: string }> {
+        if (!this.Meeting || !this.SelectedCommitteeID) return { Success: true };
+        const normalizedCommitteeId = NormalizeUuid(this.SelectedCommitteeID);
+        if (!normalizedCommitteeId) {
+            return { Success: false, ErrorMessage: 'Please select a valid committee.' };
         }
 
-        const existingGov = govsR.Success && govsR.Results?.length > 0
-            ? (govsR.Results[0] as mjBizAppsCommitteesMeetingGovernanceEntity)
-            : await md.GetEntityObject<mjBizAppsCommitteesMeetingGovernanceEntity>('Committees: Meeting Governances');
-        if (!existingGov.IsSaved) {
-            existingGov.NewRecord();
-            existingGov.MeetingID = this.Meeting.ID;
+        const result = await new EnsureMeetingGovernanceOperation().Execute({
+            MeetingID: this.Meeting.ID,
+            CommitteeID: normalizedCommitteeId,
+            EnsureCommitteeLink: true,
+            EnsureCommitteeMeetingType: false,
+        });
+        if (!result.Success || !result.Output) {
+            return {
+                Success: false,
+                ErrorMessage: SanitizeCallerErrorMessage(
+                    result.ErrorMessage,
+                    'Failed to save committee meeting governance.'
+                ),
+            };
         }
-        existingGov.CommitteeID = this.SelectedCommitteeID;
-        await existingGov.Save();
+
+        // Preserve exact-case committee option value so the disabled Angular <select> stays matched (L8-03, L9-01).
+        this.SelectedCommitteeID = this.matchCommitteeOptionId(result.Output.CommitteeID);
+        this.PersistedCommitteeID = result.Output.CommitteeID;
+        return { Success: true };
     }
 
-    private async saveAttendees(): Promise<void> {
+    private matchCommitteeOptionId(committeeId: string): string {
+        const matchedOption = this.Committees.find(c => UUIDsEqual(c.ID, committeeId));
+        return matchedOption ? matchedOption.ID : committeeId;
+    }
+
+    private resolveDefaultTimeZone(): string {
+        try {
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (typeof tz === 'string' && tz.trim().length > 0 && tz.trim().length <= 64) {
+                return tz.trim();
+            }
+        } catch {
+            // Fallback to UTC when Intl timezone resolution is unavailable.
+        }
+        return 'UTC';
+    }
+
+    private async saveAttendees(): Promise<{ Success: boolean; ErrorMessage?: string }> {
         const md = new Metadata();
 
         for (const attendee of this.Attendees.filter(a => a.IsRemoved && !a.IsNew)) {
+            if (this.IsOrganizerAttendee(attendee)) {
+                attendee.IsRemoved = false;
+                continue;
+            }
+            if (!attendee.ID) {
+                return {
+                    Success: false,
+                    ErrorMessage: `Cannot remove attendee ${attendee.DisplayName || attendee.PersonID}: missing attendee record ID.`,
+                };
+            }
             const entity = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
-            await entity.Load(attendee.ID!);
-            await entity.Delete();
+            if (!entity) {
+                return { Success: false, ErrorMessage: 'Could not initialize meeting attendee entity.' };
+            }
+            const loaded = await entity.Load(attendee.ID);
+            if (!loaded) {
+                return {
+                    Success: false,
+                    ErrorMessage: entity.LatestResult?.CompleteMessage ?? entity.LatestResult?.Message ?? `Failed to load attendee ${attendee.DisplayName || attendee.PersonID} for removal.`,
+                };
+            }
+            // Recheck freshly loaded attendee identity & role before deleting (catches concurrent organizer promotion — M10-05).
+            if (
+                !UUIDsEqual(entity.MeetingID, this.Meeting!.ID) ||
+                !UUIDsEqual(entity.PersonID, attendee.PersonID)
+            ) {
+                return {
+                    Success: false,
+                    ErrorMessage: `Attendee ${attendee.DisplayName || attendee.PersonID} changed concurrently; reload and try again.`,
+                };
+            }
+            if (
+                entity.Role === 'Organizer' ||
+                (this.Meeting?.OrganizerPersonID != null && UUIDsEqual(entity.PersonID, this.Meeting.OrganizerPersonID))
+            ) {
+                attendee.IsOrganizer = true;
+                attendee.IsRemoved = false;
+                return {
+                    Success: false,
+                    ErrorMessage: `Cannot remove ${attendee.DisplayName || attendee.PersonID} because they are the meeting organizer.`,
+                };
+            }
+            const deleted = await entity.Delete();
+            if (!deleted) {
+                return {
+                    Success: false,
+                    ErrorMessage: entity.LatestResult?.CompleteMessage ?? entity.LatestResult?.Message ?? `Failed to remove attendee ${attendee.DisplayName || attendee.PersonID}.`,
+                };
+            }
+            this.Attendees = this.Attendees.filter(a => a !== attendee);
         }
 
         for (const attendee of this.Attendees.filter(a => a.IsNew && !a.IsRemoved)) {
+            // Tasks' MeetingEntityServer.Save() automatically creates/maintains the Organizer attendee under UX_MeetingAttendee_Person (M9-02).
+            if (this.IsOrganizerAttendee(attendee)) {
+                attendee.IsNew = false;
+                continue;
+            }
             const entity = await md.GetEntityObject<mjBizAppsTasksMeetingAttendeeEntity>('MJ_BizApps_Tasks: Meeting Attendees');
+            if (!entity) {
+                return { Success: false, ErrorMessage: 'Could not initialize meeting attendee entity.' };
+            }
             entity.NewRecord();
             entity.MeetingID = this.Meeting!.ID;
             entity.PersonID = attendee.PersonID;
             entity.AttendanceStatus = attendee.Status;
-            await entity.Save();
+            const saved = await entity.Save();
+            if (!saved) {
+                return {
+                    Success: false,
+                    ErrorMessage: entity.LatestResult?.CompleteMessage ?? entity.LatestResult?.Message ?? `Failed to add attendee ${attendee.DisplayName || attendee.PersonID}.`,
+                };
+            }
+            attendee.ID = entity.ID;
+            attendee.IsNew = false;
         }
+
+        return { Success: true };
     }
 
     private toLocalDateTimeString(date: Date): string {

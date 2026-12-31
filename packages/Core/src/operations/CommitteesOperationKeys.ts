@@ -4,6 +4,8 @@ export const CommitteesOperation = {
     CreateCommittee: 'Committees.CreateCommittee',
     /** Adds a person to a committee's active term, or ends their active memberships. */
     SetCommitteeMember: 'Committees.SetCommitteeMember',
+    /** Atomically correlates a canonical meeting with its 1:1 committee governance record and link. */
+    EnsureMeetingGovernance: 'Committees.EnsureMeetingGovernance',
 } as const;
 
 /** One of {@link CommitteesOperation}'s keys. */

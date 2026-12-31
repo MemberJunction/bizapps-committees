@@ -130,7 +130,7 @@ interface MembershipRow { ID: string; TermID: string; PersonID: string; Status: 
 interface RoleRow { ID: string; Name: string; IsVotingRole: boolean; IsOfficer: boolean; }
 interface MeetingRow { ID: string; CommitteeID: string; Committee: string; Name: string; StartDateTime: string; EndDateTime: string | null; Status: string; LocationType: string | null; LocationText: string | null; VideoProvider_Virtual: string | null; }
 interface AttendanceRow { MeetingID: string; PersonID: string; AttendanceStatus: string; }
-interface MinuteRow { ID: string; MeetingID: string; ApprovalStatus: string; __mj_CreatedAt: string; }
+interface MinuteRow { ID: string; MeetingID: string | null; ApprovalStatus: string; __mj_CreatedAt: string; }
 /** A BizAppsTasks task flattened to one row per linked committee (field names kept date-string based for the pure compute functions). */
 interface TaskHealthRow { ID: string; CommitteeID: string; Name: string; DueDate: string | null; Status: string; AssignedToPerson: string | null; }
 interface AgendaItemRow { ID: string; MeetingID: string; }
@@ -139,7 +139,7 @@ interface MembershipRoleRow extends MembershipRow { RoleID: string; }
 interface RawCommitteeRow { ID: string; Name: string; Status: string; IsPublic: boolean; Type: string; StartedAt: string | null; __mj_CreatedAt: string; }
 interface RawTermRow { ID: string; ParentID: string; StartedAt: string | null; PlannedCloseAt: string | null; ClosedAt: string | null; }
 interface RawMeetingRow { ID: string; Name: string; StartsAt: string; EndsAt: string | null; Status: string; Location: string | null; JoinURL: string | null; }
-interface RawMeetingLinkRow { MeetingID: string; RecordID: string; }
+interface RawMeetingLinkRow { MeetingID: string | null; RecordID: string | null; }
 interface RawAttendeeRow { MeetingID: string; PersonID: string; AttendanceStatus: string | null; }
 
 const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
@@ -167,7 +167,7 @@ export class CommitteeHealthService {
             { EntityName: 'Committees: Terms', ExtraFilter: 'ParentID IS NOT NULL', Fields: ['ID', 'ParentID', 'StartedAt', 'PlannedCloseAt', 'ClosedAt'], ResultType: 'simple' },
             { EntityName: 'Committees: Memberships', ExtraFilter: "Status = 'Active'", Fields: ['ID', 'TermID', 'PersonID', 'RoleID', 'Status', 'Role', 'Person'], ResultType: 'simple' },
             { EntityName: 'MJ_BizApps_Tasks: Meetings', ExtraFilter: `StartsAt >= '${lookbackISO}'`, Fields: ['ID', 'Name', 'StartsAt', 'EndsAt', 'Status', 'Location', 'JoinURL'], OrderBy: 'StartsAt ASC', ResultType: 'simple' },
-            { EntityName: 'MJ_BizApps_Tasks: Meeting Links', ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}'`, Fields: ['MeetingID', 'RecordID'], ResultType: 'simple' },
+            { EntityName: 'MJ_BizApps_Tasks: Meeting Links', ExtraFilter: `EntityID = '${COMMITTEES_ENTITY_ID}' AND MeetingID IS NOT NULL`, Fields: ['MeetingID', 'RecordID'], ResultType: 'simple' },
             { EntityName: 'Committees: Minutes', ExtraFilter: "ApprovalStatus IN ('Draft', 'PendingApproval')", Fields: ['ID', 'MeetingID', 'ApprovalStatus', '__mj_CreatedAt'], ResultType: 'simple' },
             { EntityName: 'MJ_BizApps_Tasks: Meeting Agenda Items', Fields: ['ID', 'MeetingID'], ResultType: 'simple' },
         ], contextUser);
@@ -200,7 +200,16 @@ export class CommitteeHealthService {
         });
 
         const rawLinks: RawMeetingLinkRow[] = links.Success ? (links.Results as RawMeetingLinkRow[]) : [];
-        const committeeByMeeting = new Map(rawLinks.map(l => [l.MeetingID.toLowerCase(), l.RecordID]));
+        const committeeByMeeting = new Map<string, string>();
+        for (const l of rawLinks) {
+            if (typeof l.MeetingID !== 'string' || typeof l.RecordID !== 'string') continue;
+            const meetingKey = l.MeetingID.trim().toLowerCase();
+            const rawCid = l.RecordID.trim();
+            const normalizedCid = rawCid.toUpperCase().startsWith('ID|') ? rawCid.slice(3).trim() : rawCid;
+            if (meetingKey && normalizedCid) {
+                committeeByMeeting.set(meetingKey, normalizedCid);
+            }
+        }
         const rawMeetings: RawMeetingRow[] = meetings.Success ? (meetings.Results as RawMeetingRow[]) : [];
         const meetingRows: MeetingRow[] = rawMeetings
             .filter(m => committeeByMeeting.has(m.ID.toLowerCase()))
@@ -261,37 +270,41 @@ export class CommitteeHealthService {
     // ------------------------------------------------------------------
 
     public static ComputePortfolio(data: PortfolioData, now: Date): GovernancePortfolio {
-        const votingRoleIDs = new Set(data.Roles.filter(r => r.IsVotingRole).map(r => r.ID));
-        const officerRoleNames = new Map(data.Roles.map(r => [r.ID, r] as const));
-        const termsByCommittee = groupBy(data.Terms, t => t.CommitteeID);
-        const membershipsByTerm = groupBy(data.Memberships, m => m.TermID);
-        const meetingsByCommittee = groupBy(data.Meetings, m => m.CommitteeID);
-        const actionsByCommittee = groupBy(data.Tasks, a => a.CommitteeID);
-        const meetingCommittee = new Map(data.Meetings.map(m => [m.ID, m.CommitteeID] as const));
+        const normKey = (id: string): string => id.trim().toLowerCase();
+        const votingRoleIDs = new Set(data.Roles.filter(r => r.IsVotingRole).map(r => normKey(r.ID)));
+        const officerRoleNames = new Map(data.Roles.map(r => [normKey(r.ID), r] as const));
+        const termsByCommittee = groupBy(data.Terms, t => normKey(t.CommitteeID));
+        const membershipsByTerm = groupBy(data.Memberships, m => normKey(m.TermID));
+        const meetingsByCommittee = groupBy(data.Meetings, m => normKey(m.CommitteeID));
+        const actionsByCommittee = groupBy(data.Tasks, a => normKey(a.CommitteeID));
+        const meetingCommittee = new Map(data.Meetings.map(m => [normKey(m.ID), normKey(m.CommitteeID)] as const));
         const minutesByCommittee = groupBy(
-            data.Minutes.filter(mi => meetingCommittee.has(mi.MeetingID)),
-            mi => meetingCommittee.get(mi.MeetingID) as string
+            data.Minutes.filter(mi => typeof mi.MeetingID === 'string' && meetingCommittee.has(normKey(mi.MeetingID))),
+            mi => meetingCommittee.get(normKey(mi.MeetingID as string)) as string
         );
-        const agendaCountByMeeting = countBy(data.AgendaItems, a => a.MeetingID);
-        const attendanceByMeeting = groupBy(data.Attendance, a => a.MeetingID);
+        const agendaCountByMeeting = countBy(data.AgendaItems, a => normKey(a.MeetingID));
+        const attendanceByMeeting = groupBy(data.Attendance, a => normKey(a.MeetingID));
 
-        const rows = data.Committees.map(c => this.computeRow(
-            c,
-            termsByCommittee.get(c.ID) ?? [],
-            membershipsByTerm,
-            votingRoleIDs,
-            officerRoleNames,
-            meetingsByCommittee.get(c.ID) ?? [],
-            attendanceByMeeting,
-            minutesByCommittee.get(c.ID) ?? [],
-            actionsByCommittee.get(c.ID) ?? [],
-            now,
-        ));
+        const rows = data.Committees.map(c => {
+            const cidKey = normKey(c.ID);
+            return this.computeRow(
+                c,
+                termsByCommittee.get(cidKey) ?? [],
+                membershipsByTerm,
+                votingRoleIDs,
+                officerRoleNames,
+                meetingsByCommittee.get(cidKey) ?? [],
+                attendanceByMeeting,
+                minutesByCommittee.get(cidKey) ?? [],
+                actionsByCommittee.get(cidKey) ?? [],
+                now,
+            );
+        });
         sortNeedsAttentionFirst(rows);
 
         const thisWeek = this.computeThisWeek(data, rows, agendaCountByMeeting, now);
         const attention = this.computeAttention(rows, now);
-        const summary = this.computeSummary(data, rows, thisWeek, now);
+        const summary = this.computeSummary(data, rows, thisWeek, membershipsByTerm, now);
         return { Summary: summary, Rows: rows, ThisWeek: thisWeek, Attention: attention };
     }
 
@@ -366,9 +379,9 @@ export class CommitteeHealthService {
         const term = this.ComputeTermHygiene(terms, now);
         const members = terms
             .filter(t => t.Status === 'Active')
-            .flatMap(t => membershipsByTerm.get(t.ID) ?? []);
-        const votingMembers = members.filter(m => votingRoleIDs.has(m.RoleID));
-        const chair = members.find(m => roles.get(m.RoleID)?.Name === 'Chair');
+            .flatMap(t => membershipsByTerm.get(t.ID.trim().toLowerCase()) ?? []);
+        const votingMembers = members.filter(m => votingRoleIDs.has(m.RoleID.trim().toLowerCase()));
+        const chair = members.find(m => roles.get(m.RoleID.trim().toLowerCase())?.Name === 'Chair');
 
         const attendanceRate = this.attendanceRate(meetings, attendanceByMeeting, votingMembers.map(m => m.PersonID), now);
         const quorum = this.ComputeQuorumForecast(votingMembers.length, attendanceRate);
@@ -408,11 +421,11 @@ export class CommitteeHealthService {
             .filter(m => m.Status === 'Completed' && new Date(m.StartDateTime) < now)
             .slice(-ATTENDANCE_LOOKBACK_MEETINGS);
         if (completed.length === 0) return null;
-        const votingSet = new Set(votingPersonIDs);
+        const votingSet = new Set(votingPersonIDs.map(id => id.trim().toLowerCase()));
         let present = 0;
         for (const m of completed) {
-            const rows = attendanceByMeeting.get(m.ID) ?? [];
-            present += rows.filter(a => votingSet.has(a.PersonID) && a.AttendanceStatus !== 'Absent').length;
+            const rows = attendanceByMeeting.get(m.ID.trim().toLowerCase()) ?? [];
+            present += rows.filter(a => votingSet.has(a.PersonID.trim().toLowerCase()) && a.AttendanceStatus !== 'Absent').length;
         }
         return present / (completed.length * votingPersonIDs.length);
     }
@@ -424,7 +437,7 @@ export class CommitteeHealthService {
         now: Date,
     ): UpcomingMeetingForecast[] {
         const weekEnd = new Date(now.getTime() + 7 * 86400000);
-        const rowByCommittee = new Map(rows.map(r => [r.CommitteeID, r] as const));
+        const rowByCommittee = new Map(rows.map(r => [r.CommitteeID.trim().toLowerCase(), r] as const));
         return data.Meetings
             .filter(m => {
                 const start = new Date(m.StartDateTime);
@@ -440,9 +453,9 @@ export class CommitteeHealthService {
                 LocationType: m.LocationType,
                 LocationText: m.LocationText,
                 VideoProviderName: m.VideoProvider_Virtual,
-                Quorum: rowByCommittee.get(m.CommitteeID)?.Quorum
+                Quorum: rowByCommittee.get(m.CommitteeID.trim().toLowerCase())?.Quorum
                     ?? { Level: 'None' as QuorumRiskLevel, ExpectedAttendees: 0, Required: 0, VotingMemberCount: 0 },
-                AgendaItemCount: agendaCountByMeeting.get(m.ID) ?? 0,
+                AgendaItemCount: agendaCountByMeeting.get(m.ID.trim().toLowerCase()) ?? 0,
             }));
     }
 
@@ -488,12 +501,13 @@ export class CommitteeHealthService {
         data: PortfolioData,
         rows: CommitteeHealthRow[],
         thisWeek: UpcomingMeetingForecast[],
+        membershipsByTerm: Map<string, MembershipRoleRow[]>,
         now: Date,
     ): PortfolioSummary {
         const yearStart = new Date(now.getFullYear(), 0, 1);
         const servingPeople = new Set(
             data.Terms.filter(t => t.Status === 'Active')
-                .flatMap(t => (groupBy(data.Memberships, m => m.TermID).get(t.ID) ?? []).map(m => m.PersonID))
+                .flatMap(t => (membershipsByTerm.get(t.ID.trim().toLowerCase()) ?? []).map(m => m.PersonID.trim().toLowerCase()))
         );
         const expiring = rows.filter(r =>
             r.Term.DaysRemaining !== null && r.Term.DaysRemaining >= 0 && r.Term.DaysRemaining <= TERM_EXPIRY_WINDOW_DAYS

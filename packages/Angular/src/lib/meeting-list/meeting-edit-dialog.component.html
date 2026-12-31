@@ -39,7 +39,9 @@
                     <label class="form-label required">Committee</label>
                     <select class="form-input"
                         [ngModel]="SelectedCommitteeID"
-                        (ngModelChange)="SelectedCommitteeID = $event">
+                        (ngModelChange)="SelectedCommitteeID = $event"
+                        [disabled]="!!PersistedCommitteeID || IsSaving"
+                        [title]="PersistedCommitteeID ? 'Committee ownership cannot be changed after governance is established.' : ''">
                         <option [ngValue]="null" disabled>Select committee...</option>
                         @for (c of Committees; track c.ID) {
                             <option [ngValue]="c.ID">{{ c.Name }}</option>
@@ -68,7 +70,7 @@
                         (ngModelChange)="StartDateTimeLocal = $event" />
                 </div>
                 <div class="form-group">
-                    <label class="form-label">End Date/Time</label>
+                    <label class="form-label required">End Date/Time</label>
                     <input class="form-input"
                         type="datetime-local"
                         [ngModel]="EndDateTimeLocal"
@@ -250,13 +252,14 @@
                 <div class="attendee-add-row">
                     <select class="form-input"
                         [ngModel]="SelectedPersonID"
-                        (ngModelChange)="SelectedPersonID = $event">
+                        (ngModelChange)="SelectedPersonID = $event"
+                        [disabled]="IsSaving">
                         <option [ngValue]="null">Select person to invite...</option>
                         @for (person of AvailablePeople; track person.ID) {
                             <option [ngValue]="person.ID">{{ person.DisplayName }}</option>
                         }
                     </select>
-                    <button class="btn btn-secondary btn-sm" (click)="OnAddAttendee()" [disabled]="!SelectedPersonID">
+                    <button class="btn btn-secondary btn-sm" (click)="OnAddAttendee()" [disabled]="!SelectedPersonID || IsSaving">
                         <i class="fa-solid fa-plus"></i> Add
                     </button>
                 </div>
@@ -267,7 +270,10 @@
                                 <i class="fa-solid fa-user attendee-icon"></i>
                                 <span class="attendee-name">{{ attendee.DisplayName }}</span>
                                 <span [class]="'attendee-status status-' + attendee.Status.toLowerCase()">{{ attendee.Status }}</span>
-                                <button class="attendee-remove" (click)="OnRemoveAttendee(attendee)" title="Remove">
+                                <button class="attendee-remove"
+                                    (click)="OnRemoveAttendee(attendee)"
+                                    [disabled]="IsSaving || IsOrganizerAttendee(attendee)"
+                                    [title]="IsOrganizerAttendee(attendee) ? 'Meeting organizer cannot be removed' : 'Remove'">
                                     <i class="fa-solid fa-xmark"></i>
                                 </button>
                             </div>

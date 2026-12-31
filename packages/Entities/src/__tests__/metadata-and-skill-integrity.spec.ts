@@ -173,6 +173,10 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
         const syncConfig = readJson<{ directoryOrder: string[] }>('metadata/.mj-sync.json');
         expect(syncConfig.directoryOrder).toContain('space-types');
         expect(syncConfig.directoryOrder).toContain('meeting-agenda-item-types');
+        expect(syncConfig.directoryOrder).toContain('meeting-types');
+        expect(syncConfig.directoryOrder.indexOf('meeting-types')).toBeGreaterThan(
+            syncConfig.directoryOrder.indexOf('meeting-agenda-item-types')
+        );
         expect(syncConfig.directoryOrder).toContain('chief-of-staff-skills');
     });
 
@@ -249,6 +253,87 @@ describe('Slice 1: OpenApp Manifest, CodeGen Schema Info & Metadata Integrity', 
             ])
         );
         expect(items).toHaveLength(9);
+    });
+
+    it('seeds the COMMITTEE MeetingType with parliamentary AgendaTemplate and omitted ExtensionEntity for v7.x IS-A & Tasks 7.0+ safety', () => {
+        const syncMeta = readJson<{ entity: string; pull?: { filter?: string } }>(
+            'metadata/meeting-types/.mj-sync.json'
+        );
+        expect(syncMeta.entity).toBe('MJ_BizApps_Tasks: Meeting Types');
+        expect(syncMeta.pull?.filter).toContain('4E9C34B3-B69F-490B-B5B5-EB24E3BF9541');
+
+        const types = readJson<
+            Array<{
+                primaryKey: { ID: string };
+                fields: {
+                    Name: string;
+                    Code: string;
+                    IconClass: string;
+                    DefaultDurationMinutes: number;
+                    DefaultLocationType: string;
+                    DefaultVisibility: string;
+                    AgendaTemplate: string;
+                    ExtensionEntity?: string | null;
+                    IsActive: boolean;
+                    Sequence: number;
+                };
+            }>
+        >('metadata/meeting-types/.meeting-types.json');
+
+        const syncConfig = readJson<{
+            entity: string;
+            pull: { excludeFields: string[] };
+        }>('metadata/meeting-types/.mj-sync.json');
+        expect(syncConfig.entity).toBe('MJ_BizApps_Tasks: Meeting Types');
+        expect(syncConfig.pull.excludeFields).toContain('ExtensionEntity');
+
+        expect(types).toHaveLength(1);
+        const committeeType = types[0];
+        expect(committeeType.primaryKey.ID).toBe('4E9C34B3-B69F-490B-B5B5-EB24E3BF9541');
+        expect(committeeType.fields.Code).toBe('COMMITTEE');
+        expect(committeeType.fields.Name).toBe('Committee Meeting');
+        expect(committeeType.fields.IconClass).toBe('fa-solid fa-gavel');
+        expect(committeeType.fields.Sequence).toBe(600);
+        expect(committeeType.fields.IsActive).toBe(true);
+        expect(committeeType.fields.DefaultDurationMinutes).toBe(60);
+        expect(committeeType.fields.DefaultLocationType).toBe('Virtual');
+        expect(committeeType.fields.DefaultVisibility).toBe('Standard');
+
+        // MeetingGovernance is a published v7.x 1:1 FK table (own ID PK + MeetingID UNIQUE FK), not a
+        // shared-PK IS-A child of MJ_BizApps_Tasks: Meetings. Omitting ExtensionEntity leaves the column
+        // SQL NULL on Wave 1+ schemas (satisfying MJ Core 6.3 BaseEntity.validateSubtypeTypeRowFields())
+        // while staying compatible with Tasks >=7.0.0 schemas that do not yet carry ExtensionEntity.
+        const schemaInfo = readJson<CodeGenSchemaInfo>('codegen-schema-info.json');
+        const govIsISAChild = schemaInfo.ISARelationships.some(
+            (r) => r.ChildEntity === 'Committees: Meeting Governances' && r.ParentEntity === 'MJ_BizApps_Tasks: Meetings'
+        );
+        expect(govIsISAChild).toBe(false);
+        expect('ExtensionEntity' in committeeType.fields).toBe(false);
+        expect(committeeType.fields.ExtensionEntity).toBeUndefined();
+
+        const agendaItemTypes = readJson<MeetingAgendaItemTypeMetadataEntry[]>(
+            'metadata/meeting-agenda-item-types/.meeting-agenda-item-types.json'
+        );
+        const validCodes = new Set(agendaItemTypes.map((i) => i.fields.Code));
+        const parsedTemplate = JSON.parse(committeeType.fields.AgendaTemplate) as {
+            items: Array<{ title: string; typeCode: string; durationMinutes: number }>;
+        };
+        expect(parsedTemplate.items.map((i) => i.typeCode)).toEqual([
+            'CALL_TO_ORDER',
+            'ROLL_CALL',
+            'APPROVAL_OF_MINUTES',
+            'MOTION',
+            'ACTION_ITEM',
+            'ADJOURNMENT',
+        ]);
+        for (const item of parsedTemplate.items) {
+            expect(typeof item.title).toBe('string');
+            expect(item.title.trim().length, `blank title on ${item.typeCode}`).toBeGreaterThan(0);
+            expect(validCodes.has(item.typeCode), `unknown typeCode: ${item.typeCode}`).toBe(true);
+            expect(item.durationMinutes).toBeGreaterThan(0);
+        }
+        const totalMinutes = parsedTemplate.items.reduce((sum, i) => sum + i.durationMinutes, 0);
+        expect(totalMinutes).toBe(committeeType.fields.DefaultDurationMinutes);
     });
 
     it('replaces legacy Vote RLS filter with 8 Collaboration Data Reach RLS filters', () => {

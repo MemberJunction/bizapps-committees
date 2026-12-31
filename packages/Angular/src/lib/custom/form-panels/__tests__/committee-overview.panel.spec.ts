@@ -378,7 +378,7 @@ describe('CommitteeOverviewPanel (ui-primitives-core DOM & fail-closed RunView)'
         fixture.detectChanges();
 
         expect(H.logError).toHaveBeenCalledWith(
-            'CommitteeOverviewPanel.LoadUpcomingMeetings',
+            'CommitteeOverviewPanel.loadUpcomingMeetings',
             undefined,
             'Meeting Links query denied',
         );
@@ -403,7 +403,7 @@ describe('CommitteeOverviewPanel (ui-primitives-core DOM & fail-closed RunView)'
         fixture2.detectChanges();
 
         expect(H.logError).toHaveBeenCalledTimes(1);
-        expect(H.logError.mock.calls[0]?.[0]).toBe('CommitteeOverviewPanel.LoadUpcomingMeetings');
+        expect(H.logError.mock.calls[0]?.[0]).toBe('CommitteeOverviewPanel.loadUpcomingMeetings');
         expect(H.logError.mock.calls[0]?.[2]).toBeInstanceOf(Error);
         const errorRow2 = (fixture2.nativeElement as HTMLElement).querySelector('mj-row[data-state="error"]');
         expect(errorRow2?.textContent).toContain('Transport unavailable');

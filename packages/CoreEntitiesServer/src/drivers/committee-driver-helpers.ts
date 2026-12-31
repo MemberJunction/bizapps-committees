@@ -43,12 +43,12 @@ export interface OpenElectionSummary {
     Name: string;
 }
 
-export interface OpenElectionsCheckResult {
+export interface OpenElectionsCheckResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     error: string | null;
     openElections: OpenElectionSummary[];
 }
 
-export interface CommitteeReadOnlyState {
+export interface CommitteeReadOnlyState {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readOnly: boolean;
     reason: string | null;
 }
@@ -64,7 +64,7 @@ const activeSyncCounts = new Map<string, number>();
  * Runs a SyncCommitteeSeats callback inside an active per-committee sync scope so
  * ValidateMemberChange can distinguish authorized sync writes from manual SpaceMember edits.
  */
-export async function runWithCommitteeSyncScope<T>(
+export async function runWithCommitteeSyncScope<T>(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     committeeId: string,
     fn: () => Promise<T>
 ): Promise<T> {
@@ -89,7 +89,7 @@ export async function runWithCommitteeSyncScope<T>(
 /**
  * Returns true if SyncCommitteeSeats is currently executing for the given committee space.
  */
-export function isCommitteeSyncActive(spaceId: string): boolean {
+export function isCommitteeSyncActive(spaceId: string): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const key = spaceId.toLowerCase();
     const alsStore = syncScopeStorage.getStore();
     if (alsStore?.has(key)) {
@@ -98,7 +98,7 @@ export function isCommitteeSyncActive(spaceId: string): boolean {
     return (activeSyncCounts.get(key) ?? 0) > 0;
 }
 
-export function chunkArray<T>(items: readonly T[], chunkSize: number = IN_CLAUSE_CHUNK_SIZE): T[][] {
+export function chunkArray<T>(items: readonly T[], chunkSize: number = IN_CLAUSE_CHUNK_SIZE): T[][] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (items.length === 0) return [];
     const chunks: T[][] = [];
     for (let i = 0; i < items.length; i += chunkSize) {
@@ -107,7 +107,7 @@ export function chunkArray<T>(items: readonly T[], chunkSize: number = IN_CLAUSE
     return chunks;
 }
 
-export function extractValidGuids(ids: Iterable<string | null | undefined>): string[] {
+export function extractValidGuids(ids: Iterable<string | null | undefined>): string[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const seen = new Set<string>();
     const valid: string[] = [];
     for (const raw of ids) {
@@ -123,12 +123,12 @@ export function extractValidGuids(ids: Iterable<string | null | undefined>): str
     return valid;
 }
 
-export function hasSharedViewerBand(viewerBands?: Record<string, 'Team' | 'Shared'>): boolean {
+export function hasSharedViewerBand(viewerBands?: Record<string, 'Team' | 'Shared'>): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!viewerBands) return false;
     return Object.values(viewerBands).some((band) => band === 'Shared');
 }
 
-export function applyReadOnlyChatRules(rules: EffectiveSpaceRules): EffectiveSpaceRules {
+export function applyReadOnlyChatRules(rules: EffectiveSpaceRules): EffectiveSpaceRules {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return {
         ...rules,
         Chats: {

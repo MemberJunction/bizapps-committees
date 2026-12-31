@@ -444,7 +444,7 @@ export class CommitteeRosterTermsTabComponent extends BaseSpaceTab implements On
     private readonly renewalService = new TermRenewalService();
 
     public Bundle: CommitteeSpaceBundle | null = null;
-    public loading = false;
+    public loading = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     public SelectedTermId = '';
     public SavingMembershipId: string | null = null;
     public StagingTerm = false;
@@ -472,7 +472,7 @@ export class CommitteeRosterTermsTabComponent extends BaseSpaceTab implements On
         );
     }
 
-    public get syncedSeatCount(): number {
+    public get syncedSeatCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.syncSeatsPreview ?? []).filter((r) => r.SyncStatus === 'Synced').length;
     }
 
@@ -481,13 +481,13 @@ export class CommitteeRosterTermsTabComponent extends BaseSpaceTab implements On
         this.cdr.markForCheck();
     }
 
-    public formatDateRange(term: CommitteeTermSummary): string {
+    public formatDateRange(term: CommitteeTermSummary): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const start = term.StartedAt ? new Date(term.StartedAt).toLocaleDateString() : 'TBD';
         const end = term.ClosedAt ?? term.PlannedCloseAt;
         return `${start} – ${end ? new Date(end).toLocaleDateString() : 'Open'}`;
     }
 
-    public syncStatusClass(status: string): string {
+    public syncStatusClass(status: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (status === 'Synced') return 'cc-pill cc-pill-ok';
         if (status === 'NeedsSync') return 'cc-pill cc-pill-warn';
         return 'cc-pill';

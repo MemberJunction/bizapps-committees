@@ -209,7 +209,7 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
     }
 
     public ngOnInit(): void {
-        void this.LoadUpcomingMeetings();
+        void this.loadUpcomingMeetings();
     }
 
     public OnNavigate(event: FormNavigationEvent): void {
@@ -223,7 +223,7 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
         this.cdr.markForCheck();
     }
 
-    private async LoadUpcomingMeetings(): Promise<void> {
+    private async loadUpcomingMeetings(): Promise<void> {
         const committeeId = this.Record?.ID?.trim();
         if (!committeeId || !IsValidUUID(committeeId)) {
             this.resetFailClosed();
@@ -263,7 +263,7 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
 
             if (!linkRes?.Success) {
                 const msg = linkRes?.ErrorMessage || 'Failed to load committee meeting links.';
-                LogError('CommitteeOverviewPanel.LoadUpcomingMeetings', undefined, msg);
+                LogError('CommitteeOverviewPanel.loadUpcomingMeetings', undefined, msg);
                 this.Meetings = [];
                 this.ErrorMessage = msg;
                 this.cdr.markForCheck();
@@ -297,7 +297,7 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
 
             if (!meetingsRes?.Success) {
                 const msg = meetingsRes?.ErrorMessage || 'Failed to load committee meetings.';
-                LogError('CommitteeOverviewPanel.LoadUpcomingMeetings', undefined, msg);
+                LogError('CommitteeOverviewPanel.loadUpcomingMeetings', undefined, msg);
                 this.Meetings = [];
                 this.ErrorMessage = msg;
                 this.cdr.markForCheck();
@@ -308,7 +308,7 @@ export class CommitteeOverviewPanel extends BaseFormPanel<mjBizAppsCommitteesCom
             this.cdr.markForCheck();
         } catch (e) {
             const err = e instanceof Error ? e : new Error(String(e));
-            LogError('CommitteeOverviewPanel.LoadUpcomingMeetings', undefined, err);
+            LogError('CommitteeOverviewPanel.loadUpcomingMeetings', undefined, err);
             this.Meetings = [];
             this.ErrorMessage = err.message;
             this.cdr.markForCheck();

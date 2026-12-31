@@ -65,38 +65,38 @@ interface RoleRow {
     IsVotingRole?: boolean;
 }
 
-function Quote(value: string): string {
+function quote(value: string): string {
     return value.replace(/'/g, "''");
 }
 
-function InList(ids: string[]): string {
-    return ids.map((id) => `'${Quote(id)}'`).join(',');
+function inList(ids: string[]): string {
+    return ids.map((id) => `'${quote(id)}'`).join(',');
 }
 
-function AsDate(value: string | Date | null | undefined): Date | null {
+function asDate(value: string | Date | null | undefined): Date | null {
     if (!value) return null;
     const d = value instanceof Date ? value : new Date(value);
     return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function ViewOf(provider?: IMetadataProvider): RunView {
+function viewOf(provider?: IMetadataProvider): RunView {
     return provider ? RunView.FromMetadataProvider(provider) : new RunView();
 }
 
-function RoleLooksOfficer(name: string): boolean {
+function roleLooksOfficer(name: string): boolean {
     const n = name.toLowerCase();
     return n.includes('chair') || n.includes('president') || n.includes('secretary') || n.includes('treasurer');
 }
 
-async function LoadPersonPhotos(
+async function loadPersonPhotos(
     provider: IMetadataProvider | undefined,
     ids: string[],
 ): Promise<Map<string, string | null>> {
     const map = new Map<string, string | null>();
     if (ids.length === 0) return map;
-    const res = await ViewOf(provider).RunView<{ ID: string; PhotoURL?: string | null }>({
+    const res = await viewOf(provider).RunView<{ ID: string; PhotoURL?: string | null }>({
         EntityName: 'MJ_BizApps_Common: People',
-        ExtraFilter: `ID IN (${InList(ids)})`,
+        ExtraFilter: `ID IN (${inList(ids)})`,
         Fields: ['ID', 'PhotoURL'],
         ResultType: 'simple',
     });
@@ -107,7 +107,7 @@ async function LoadPersonPhotos(
     return map;
 }
 
-async function LoadRoles(provider: IMetadataProvider | undefined, ids: string[]): Promise<Map<string, RoleRow>> {
+async function loadRoles(provider: IMetadataProvider | undefined, ids: string[]): Promise<Map<string, RoleRow>> {
     const map = new Map<string, RoleRow>();
     if (ids.length === 0) return map;
     await CommitteesLookupEngine.Instance.Config(false, undefined, provider);
@@ -125,7 +125,7 @@ async function LoadRoles(provider: IMetadataProvider | undefined, ids: string[])
     return map;
 }
 
-function ToSeat(
+function toSeat(
     m: MembershipRow,
     term: TermRow | undefined,
     role: RoleRow | undefined,
@@ -138,16 +138,16 @@ function ToSeat(
         TermStatus: term?.Status || '',
         Role: roleName,
         RoleID: m.RoleID,
-        IsOfficer: role?.IsOfficer === true || RoleLooksOfficer(roleName),
+        IsOfficer: role?.IsOfficer === true || roleLooksOfficer(roleName),
         IsVoting: role?.IsVotingRole !== false,
         MembershipStatus: m.Status || 'Active',
-        Start: AsDate(m.StartDate) ?? AsDate(term?.StartedAt),
-        End: AsDate(m.EndDate) ?? AsDate(term?.ClosedAt ?? term?.PlannedCloseAt),
+        Start: asDate(m.StartDate) ?? asDate(term?.StartedAt),
+        End: asDate(m.EndDate) ?? asDate(term?.ClosedAt ?? term?.PlannedCloseAt),
         RenewalIntent: m.RenewalIntent ?? null,
     };
 }
 
-function SortSeats(a: SeatTerm, b: SeatTerm): number {
+function sortSeats(a: SeatTerm, b: SeatTerm): number {
     const aActive = a.MembershipStatus === 'Active' ? 0 : 1;
     const bActive = b.MembershipStatus === 'Active' ? 0 : 1;
     if (aActive !== bActive) return aActive - bActive;
@@ -160,9 +160,9 @@ export async function LoadCommitteesForPerson(
     personID: string,
     provider?: IMetadataProvider,
 ): Promise<PersonCommitteeCard[]> {
-    const memberships = await ViewOf(provider).RunView<MembershipRow>({
+    const memberships = await viewOf(provider).RunView<MembershipRow>({
         EntityName: 'Committees: Memberships',
-        ExtraFilter: `PersonID = '${Quote(personID)}'`,
+        ExtraFilter: `PersonID = '${quote(personID)}'`,
         Fields: ['ID', 'PersonID', 'RoleID', 'TermID', 'StartDate', 'EndDate', 'Status', 'RenewalIntent', 'Person', 'Role', 'Term'],
         ResultType: 'simple',
     });
@@ -172,13 +172,13 @@ export async function LoadCommitteesForPerson(
     const termIDs = [...new Set(rows.map((r) => r.TermID).filter(Boolean))];
     const roleIDs = [...new Set(rows.map((r) => r.RoleID).filter(Boolean))];
     const [termsRes, roles] = await Promise.all([
-        ViewOf(provider).RunView<TermRow>({
+        viewOf(provider).RunView<TermRow>({
             EntityName: 'Committees: Terms',
-            ExtraFilter: `ID IN (${InList(termIDs)})`,
+            ExtraFilter: `ID IN (${inList(termIDs)})`,
             Fields: ['ID', 'ParentID', 'Name', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status', 'Parent'],
             ResultType: 'simple',
         }),
-        LoadRoles(provider, roleIDs),
+        loadRoles(provider, roleIDs),
     ]);
     const terms = new Map((termsRes.Results ?? []).map((t) => [t.ID, t]));
 
@@ -187,7 +187,7 @@ export async function LoadCommitteesForPerson(
         const term = terms.get(m.TermID);
         const committeeID = term?.ParentID;
         if (!committeeID) continue;
-        const seat = ToSeat(m, term, roles.get(m.RoleID));
+        const seat = toSeat(m, term, roles.get(m.RoleID));
         const existing = byCommittee.get(committeeID);
         if (existing) {
             existing.Terms.push(seat);
@@ -200,7 +200,7 @@ export async function LoadCommitteesForPerson(
         }
     }
     const cards = [...byCommittee.values()];
-    for (const card of cards) card.Terms.sort(SortSeats);
+    for (const card of cards) card.Terms.sort(sortSeats);
     cards.sort((a, b) => {
         const aOn = a.Terms.some((t) => t.MembershipStatus === 'Active') ? 0 : 1;
         const bOn = b.Terms.some((t) => t.MembershipStatus === 'Active') ? 0 : 1;
@@ -214,9 +214,9 @@ export async function LoadMembersForCommittee(
     committeeID: string,
     provider?: IMetadataProvider,
 ): Promise<CommitteeMemberCard[]> {
-    const termsRes = await ViewOf(provider).RunView<TermRow>({
+    const termsRes = await viewOf(provider).RunView<TermRow>({
         EntityName: 'Committees: Terms',
-        ExtraFilter: `ParentID = '${Quote(committeeID)}'`,
+        ExtraFilter: `ParentID = '${quote(committeeID)}'`,
         Fields: ['ID', 'ParentID', 'Name', 'StartedAt', 'PlannedCloseAt', 'ClosedAt', 'Status', 'Parent'],
         ResultType: 'simple',
     });
@@ -224,9 +224,9 @@ export async function LoadMembersForCommittee(
     if (terms.length === 0) return [];
     const termMap = new Map(terms.map((t) => [t.ID, t]));
 
-    const memberships = await ViewOf(provider).RunView<MembershipRow>({
+    const memberships = await viewOf(provider).RunView<MembershipRow>({
         EntityName: 'Committees: Memberships',
-        ExtraFilter: `TermID IN (${InList(terms.map((t) => t.ID))})`,
+        ExtraFilter: `TermID IN (${inList(terms.map((t) => t.ID))})`,
         Fields: ['ID', 'PersonID', 'RoleID', 'TermID', 'StartDate', 'EndDate', 'Status', 'RenewalIntent', 'Person', 'Role', 'Term'],
         ResultType: 'simple',
     });
@@ -235,12 +235,12 @@ export async function LoadMembersForCommittee(
 
     const personIDs = [...new Set(rows.map((r) => r.PersonID).filter(Boolean))];
     const [roles, photos] = await Promise.all([
-        LoadRoles(provider, [...new Set(rows.map((r) => r.RoleID).filter(Boolean))]),
-        LoadPersonPhotos(provider, personIDs),
+        loadRoles(provider, [...new Set(rows.map((r) => r.RoleID).filter(Boolean))]),
+        loadPersonPhotos(provider, personIDs),
     ]);
     const byPerson = new Map<string, CommitteeMemberCard>();
     for (const m of rows) {
-        const seat = ToSeat(m, termMap.get(m.TermID), roles.get(m.RoleID));
+        const seat = toSeat(m, termMap.get(m.TermID), roles.get(m.RoleID));
         const existing = byPerson.get(m.PersonID);
         if (existing) {
             existing.Terms.push(seat);
@@ -254,7 +254,7 @@ export async function LoadMembersForCommittee(
         }
     }
     const cards = [...byPerson.values()];
-    for (const card of cards) card.Terms.sort(SortSeats);
+    for (const card of cards) card.Terms.sort(sortSeats);
     cards.sort((a, b) => {
         const aOff = a.Terms.some((t) => t.IsOfficer && t.MembershipStatus === 'Active') ? 0 : 1;
         const bOff = b.Terms.some((t) => t.IsOfficer && t.MembershipStatus === 'Active') ? 0 : 1;

@@ -73,7 +73,7 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         }
     }
 
-    public async loadRosterData(): Promise<void> {
+    public async loadRosterData(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (!this.CommitteeID) return;
 
         this.Loading = true;
@@ -260,12 +260,12 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         }
     }
 
-    public setFilter(filter: 'all' | 'officers' | 'active' | 'expiring' | 'expired'): void {
+    public setFilter(filter: 'all' | 'officers' | 'active' | 'expiring' | 'expired'): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this.ActiveFilter = filter;
         this.applyFilters();
     }
 
-    public onSearchChange(): void {
+    public onSearchChange(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this.applyFilters();
     }
 
@@ -306,7 +306,7 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         this.cdr.detectChanges();
     }
 
-    public navigateToPerson(member: RosterMemberItem, event: Event): void {
+    public navigateToPerson(member: RosterMemberItem, event: Event): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         event.stopPropagation();
         if (!member.PersonID) return;
 
@@ -324,7 +324,7 @@ export class CommitteeRosterComponent implements OnInit, OnChanges {
         this.Navigate.emit(navEvent);
     }
 
-    public navigateToMembership(member: RosterMemberItem, event: Event): void {
+    public navigateToMembership(member: RosterMemberItem, event: Event): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         event.stopPropagation();
         const openInNewTab =
             event instanceof MouseEvent || event instanceof KeyboardEvent

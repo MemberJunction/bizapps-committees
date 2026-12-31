@@ -165,15 +165,15 @@ export class CommitteeOfficerOpsCardComponent extends BaseSpaceOverviewCard impl
         }
     }
 
-    public get openingsCount(): number {
+    public get openingsCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.renewalPipeline ?? []).filter((s) => s.Status === 'Opening').length;
     }
 
-    public get atRiskSeatsCount(): number {
+    public get atRiskSeatsCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.renewalPipeline ?? []).filter((s) => s.Status === 'AtRisk').length;
     }
 
-    public get awaitingCount(): number {
+    public get awaitingCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.renewalPipeline ?? []).filter((s) => s.Status === 'AwaitingAnswer').length;
     }
 

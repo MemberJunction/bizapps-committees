@@ -52,7 +52,7 @@ import { mjBizAppsCommitteesCommitteeEntity } from '@mj-biz-apps/committees-enti
     `]
 })
 export class CommitteeGovernanceTreePanel extends BaseFormPanel<mjBizAppsCommitteesCommitteeEntity> {
-    public get treeConfig(): HierarchyTreeConfig {
+    public get treeConfig(): HierarchyTreeConfig {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return {
             EntityName: 'Committees: Committees',
             ParentField: 'ParentID',

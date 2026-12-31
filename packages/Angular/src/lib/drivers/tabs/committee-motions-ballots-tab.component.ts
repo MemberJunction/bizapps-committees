@@ -774,7 +774,7 @@ export class CommitteeMotionsBallotsTabComponent extends BaseSpaceTab implements
     @Input() public ViewerBand: SpaceBand = 'Shared';
     @Input() public CanSeeTeamSide = false;
 
-    public readonly cdr = inject(ChangeDetectorRef);
+    public readonly cdr = inject(ChangeDetectorRef);  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     private readonly spaceData = inject(CommitteeSpaceDataService);
     private readonly motionService = new MotionService();
 
@@ -837,11 +837,11 @@ export class CommitteeMotionsBallotsTabComponent extends BaseSpaceTab implements
         return normalized === 'passed' || normalized === 'adopted';
     }
 
-    public get adoptedCount(): number {
+    public get adoptedCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.motions ?? []).filter((m) => this.isAdoptedResult(m.Result)).length;
     }
 
-    public get failedOrPendingCount(): number {
+    public get failedOrPendingCount(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (this.Bundle?.motions ?? []).filter((m) => !this.isAdoptedResult(m.Result)).length;
     }
 
@@ -1045,18 +1045,18 @@ export class CommitteeMotionsBallotsTabComponent extends BaseSpaceTab implements
         }
     }
 
-    public hasTally(motion: CommitteeMotionSummary): boolean {
+    public hasTally(motion: CommitteeMotionSummary): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (motion.YesCount ?? 0) + (motion.NoCount ?? 0) + (motion.AbstainCount ?? 0) > 0 || Boolean(motion.ResultSummary);
     }
 
-    public resultPillClass(result: string): string {
+    public resultPillClass(result: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (result === 'Adopted') return 'cc-pill cc-pill-ok';
         if (result === 'Failed' || result === 'Withdrawn') return 'cc-pill cc-pill-error';
         if (result === 'Tabled') return 'cc-pill cc-pill-warn';
         return 'cc-pill';
     }
 
-    public plainText(value: string | null | undefined): string {
+    public plainText(value: string | null | undefined): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return StripMarkdownToPlainText(value, 220);
     }
 

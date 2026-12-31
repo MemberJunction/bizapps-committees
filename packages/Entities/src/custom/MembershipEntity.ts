@@ -55,8 +55,8 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     public override Validate(): ValidationResult {
         const result = super.Validate();
 
-        this.ValidateEndDateAfterStartDate(result);
-        this.ValidateRoleRequiredForActive(result);
+        this.validateEndDateAfterStartDate(result);
+        this.validateRoleRequiredForActive(result);
 
         result.Success = result.Success && (result.Errors.length === 0);
         return result;
@@ -65,7 +65,7 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     public override async ValidateAsync(): Promise<ValidationResult> {
         const result = await super.ValidateAsync();
 
-        await this.ValidateNoDuplicateActiveMembership(result);
+        await this.validateNoDuplicateActiveMembership(result);
 
         result.Success = result.Success && (result.Errors.length === 0);
         return result;
@@ -74,7 +74,7 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     /**
      * Validates that EndDate, if provided, is after StartDate.
      */
-    private ValidateEndDateAfterStartDate(result: ValidationResult): void {
+    private validateEndDateAfterStartDate(result: ValidationResult): void {
         if (this.EndDate && this.StartDate && this.EndDate < this.StartDate) {
             result.Errors.push(new ValidationErrorInfo(
                 'EndDate',
@@ -88,7 +88,7 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     /**
      * Validates that Active memberships always have a Role assigned.
      */
-    private ValidateRoleRequiredForActive(result: ValidationResult): void {
+    private validateRoleRequiredForActive(result: ValidationResult): void {
         if (this.Status === 'Active' && !this.RoleID) {
             result.Errors.push(new ValidationErrorInfo(
                 'RoleID',
@@ -102,12 +102,12 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
     /**
      * Validates that no other Active membership exists for the same person + term.
      */
-    private async ValidateNoDuplicateActiveMembership(result: ValidationResult): Promise<void> {
+    private async validateNoDuplicateActiveMembership(result: ValidationResult): Promise<void> {
         if (this.Status !== 'Active' || !this.PersonID || !this.TermID) {
             return;
         }
 
-        if (!this.ValidateDuplicateCheckIDs(result)) {
+        if (!this.validateDuplicateCheckIDs(result)) {
             return;
         }
 
@@ -144,7 +144,7 @@ export class MembershipEntityCustom extends mjBizAppsCommitteesMembershipEntity 
      * TermID must be well-formed UUIDs, and ID must be one when present. Pushes a
      * validation error per invalid value and returns false if any failed.
      */
-    private ValidateDuplicateCheckIDs(result: ValidationResult): boolean {
+    private validateDuplicateCheckIDs(result: ValidationResult): boolean {
         const invalid: Array<{ field: string; value: string }> = [];
         if (!UUID_RE.test(this.PersonID)) invalid.push({ field: 'PersonID', value: this.PersonID });
         if (!UUID_RE.test(this.TermID)) invalid.push({ field: 'TermID', value: this.TermID });

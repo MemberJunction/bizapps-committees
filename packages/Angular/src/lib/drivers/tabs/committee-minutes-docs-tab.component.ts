@@ -238,7 +238,7 @@ export class CommitteeMinutesDocsTabComponent extends BaseSpaceTab implements On
     private readonly openArtifact = inject(COLLAB_OPEN_ARTIFACT, { optional: true });
 
     public Bundle: CommitteeSpaceBundle | null = null;
-    public loading = false;
+    public loading = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     public ActiveFolderId = 'all';
     public ActiveBandFilter: 'All' | 'Shared' | 'Team' = 'All';
     public SelectedRowId = '';

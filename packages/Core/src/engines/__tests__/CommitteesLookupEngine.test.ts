@@ -29,23 +29,23 @@ class TestableCommitteesLookupEngine extends CommitteesLookupEngine {
     ): Promise<void> {
         this.LoadCalls.push({ configs, provider, forceRefresh, contextUser });
         const state = this as {
-            _Roles?: mjBizAppsCommitteesRoleEntity[];
-            _CommitteeTypes?: mjBizAppsCommitteesTypeEntity[];
-            _ArtifactTypes?: mjBizAppsCommitteesArtifactTypeEntity[];
+            _roles?: mjBizAppsCommitteesRoleEntity[];
+            _committeeTypes?: mjBizAppsCommitteesTypeEntity[];
+            _artifactTypes?: mjBizAppsCommitteesArtifactTypeEntity[];
         };
         for (const cfg of configs) {
-            if (cfg.PropertyName === '_Roles') {
-                state._Roles = [
+            if (cfg.PropertyName === '_roles') {
+                state._roles = [
                     { ID: 'role-chair', Name: 'Chair', IsOfficer: true, IsVotingRole: true } as mjBizAppsCommitteesRoleEntity,
                     { ID: 'role-member', Name: 'Member', IsOfficer: false, IsVotingRole: true } as mjBizAppsCommitteesRoleEntity,
                     { ID: 'role-liaison', Name: 'Liaison', IsOfficer: false, IsVotingRole: false } as mjBizAppsCommitteesRoleEntity,
                 ];
-            } else if (cfg.PropertyName === '_CommitteeTypes') {
-                state._CommitteeTypes = [
+            } else if (cfg.PropertyName === '_committeeTypes') {
+                state._committeeTypes = [
                     { ID: 'type-standing', Name: 'Standing' } as mjBizAppsCommitteesTypeEntity,
                 ];
-            } else if (cfg.PropertyName === '_ArtifactTypes') {
-                state._ArtifactTypes = [
+            } else if (cfg.PropertyName === '_artifactTypes') {
+                state._artifactTypes = [
                     { ID: 'art-charter', Name: 'Charter' } as mjBizAppsCommitteesArtifactTypeEntity,
                 ];
             }

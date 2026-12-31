@@ -19,21 +19,21 @@ import { mjBizAppsCommonPersonEntity } from '@mj-biz-apps/common-entities';
 // Public types — also used by the resolver to shape GraphQL inputs/outputs.
 // =============================================================================
 
-export interface ImportProblem {
+export interface ImportProblem {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     field: string;
     severity: 'error' | 'warning';
     message: string;
     suggestedValue?: string | number | null;
 }
 
-export interface ImportCommitteeRow {
+export interface ImportCommitteeRow {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     Name: string;
     Description?: string | null;
     CommitteeType: string;
     _problems?: ImportProblem[];
 }
 
-export interface ImportTermRow {
+export interface ImportTermRow {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     CommitteeRef: string;
     Year: number | null;
     StartDate: string | null;
@@ -41,14 +41,14 @@ export interface ImportTermRow {
     _problems?: ImportProblem[];
 }
 
-export interface ImportPersonRow {
+export interface ImportPersonRow {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     FirstName: string;
     LastName: string;
     Email: string;
     _problems?: ImportProblem[];
 }
 
-export interface ImportMembershipRow {
+export interface ImportMembershipRow {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     CommitteeRef: string;
     PersonRef: string;
     Role: string;
@@ -56,7 +56,7 @@ export interface ImportMembershipRow {
     _problems?: ImportProblem[];
 }
 
-export interface ImportPlan {
+export interface ImportPlan {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     committees: ImportCommitteeRow[];
     terms: ImportTermRow[];
     people: ImportPersonRow[];

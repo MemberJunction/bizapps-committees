@@ -205,8 +205,9 @@ pnpm run screenshots:refresh -- --url http://localhost:4207 --out docs/images/re
 
 ## Seed Data & Metadata
 
-Managed via `metadata/` using `mj-sync` (22 folders in `directoryOrder`; `meeting-types` follows `meeting-agenda-item-types`, and `space-types` comes after the row filters and entity permissions that Collaboration checks a space type's subtype against):
+Managed via `metadata/` using `mj-sync` (23 folders in `directoryOrder`; `meeting-types` follows `meeting-agenda-item-types`, and `space-types` comes after the row filters and entity permissions that Collaboration checks a space type's subtype against):
 
+- **3 Unified Inbox Notification Types** (`metadata/notification-types/.committees-notification-types.json`): `Committees: Meeting Scheduled`, `Committees: Comment & Mention`, and `Committees: Motion Tally Certified` routed exclusively via `@memberjunction/notifications` (`NotificationEngine`) — see **[`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)**
 - **5 Committee Types**: Board of Directors, Standing Committee, Ad Hoc Committee, Workgroup, Standards Working Group
 - **7 Roles**: Chair, Vice Chair, Secretary, Member, Non-Voting Member, Liaison, Advisor
 - **9 Artifact Types**: Document, Spreadsheet, Presentation, Minutes, Agenda, Recording, Transcript, Image, Other

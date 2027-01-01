@@ -44,7 +44,12 @@ export type { MinutesDraftResult, MinutesSaveResult } from './services/MinutesSe
 export { UploadProxyMiddleware } from './middleware/UploadProxyMiddleware.js';
 
 // Entity event handlers (committee notifications, seat sync, voting election tally sync)
-export { InitCommitteeNotificationHandler } from './event-handlers/CommitteeNotificationHandler.js';
+export {
+    InitCommitteeNotificationHandler,
+    COMMITTEE_NOTIFICATION_TYPES,
+    COMMITTEE_NOTIFICATION_TYPE_IDS,
+} from './event-handlers/CommitteeNotificationHandler.js';
+export type { Edge10SendNotificationParams } from './event-handlers/CommitteeNotificationHandler.js';
 
 import { CommitteeSpaceServerDriver } from './drivers/CommitteeSpaceServerDriver.js';
 import { TermSpaceServerDriver } from './drivers/TermSpaceServerDriver.js';

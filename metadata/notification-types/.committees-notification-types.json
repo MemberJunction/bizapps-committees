@@ -1,0 +1,62 @@
+[
+  {
+    "fields": {
+      "Name": "Committees: Meeting Scheduled",
+      "Description": "Sent to active committee members when a scheduled meeting is linked to their committee (deduplicated against recipients already invited directly as meeting attendees).",
+      "DefaultInApp": true,
+      "DefaultEmail": true,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "Icon": "fa-users-rectangle",
+      "Color": "#1F5F99",
+      "AutoExpireDays": 30,
+      "Priority": 10,
+      "DefaultPriority": "Normal",
+      "DefaultNeedsAction": false,
+      "WrapInBrandKit": true
+    },
+    "primaryKey": {
+      "ID": "B6B143FE-3111-49A0-97E6-BE4809339A42"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Committees: Comment & Mention",
+      "Description": "Sent to the parent comment author and @mentioned people when a new comment is posted in a committee discussion.",
+      "DefaultInApp": true,
+      "DefaultEmail": false,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "Icon": "fa-comments",
+      "Color": "#264FAF",
+      "AutoExpireDays": 30,
+      "Priority": 10,
+      "DefaultPriority": "Normal",
+      "DefaultNeedsAction": false,
+      "WrapInBrandKit": true
+    },
+    "primaryKey": {
+      "ID": "09C466B3-040A-4BB5-8B50-70365F236480"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Committees: Motion Tally Certified",
+      "Description": "Sent to active committee members when a linked voting election closes, is tallied, or is certified and the motion tally is synced.",
+      "DefaultInApp": true,
+      "DefaultEmail": false,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "Icon": "fa-gavel",
+      "Color": "#2E7D32",
+      "AutoExpireDays": 30,
+      "Priority": 10,
+      "DefaultPriority": "Normal",
+      "DefaultNeedsAction": false,
+      "WrapInBrandKit": true
+    },
+    "primaryKey": {
+      "ID": "8D1B07A3-E0D0-494B-8CC6-3814C9D0802D"
+    }
+  }
+]

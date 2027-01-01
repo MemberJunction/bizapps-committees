@@ -1,5 +1,4 @@
 import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { RegisterClass, UUIDsEqual } from '@memberjunction/global';
 import { BaseResourceComponent, NavigationService } from '@memberjunction/ng-shared';
 import { ResourceData } from '@memberjunction/core-entities';
@@ -78,8 +77,9 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
     TodayString = new Date().toISOString().split('T')[0];
 
     private readonly cdr = inject(ChangeDetectorRef);
-    private readonly router = inject(Router);
     private readonly navigation = inject(NavigationService);
+
+    private static readonly COMMITTEES_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A01';
 
     async ngOnInit(): Promise<void> {
         queueMicrotask(() => this.NotifyLoadStarted());
@@ -98,7 +98,13 @@ export class CommitteeDashboardComponent extends BaseResourceComponent implement
     }
 
     NavigateToTab(tabName: string): void {
-        this.router.navigate(['/app/mjcommittees', tabName]);
+        if (typeof this.navigation?.SwitchToApp === 'function') {
+            void this.navigation.SwitchToApp(CommitteeDashboardComponent.COMMITTEES_APP_ID, tabName);
+            return;
+        }
+        if (typeof this.navigation?.OpenNavItemByName === 'function') {
+            void this.navigation.OpenNavItemByName(tabName, undefined, CommitteeDashboardComponent.COMMITTEES_APP_ID);
+        }
     }
 
     OpenMeetingRecord(meetingID: string): void {

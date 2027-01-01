@@ -22,6 +22,8 @@
     "artifact-types",
     "file-storage-providers",
     "meeting-agenda-item-types",
+    "meeting-types",
+    "notification-types",
     "prompts",
     "agents",
     "entities",
@@ -32,7 +34,9 @@
     "entity-permissions",
     "space-types",
     "chief-of-staff-skills",
-    "components"
+    "components",
+    "user-views",
+    "resource-permissions"
   ],
   "emitSyncNotes": false
 }

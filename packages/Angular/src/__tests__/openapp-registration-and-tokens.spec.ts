@@ -314,6 +314,24 @@ describe('Design Token, Print Hygiene & Strict TypeScript Enforcement', () => {
         }
     });
 
+    it('enforces zero @angular/router imports or peerDependencies in @mj-biz-apps/committees-ng (L3 NavigationService & Desktop/Electron compat)', () => {
+        const pkg = JSON.parse(readFileSync(join(ANGULAR_ROOT, 'package.json'), 'utf8')) as {
+            dependencies?: Record<string, string>;
+            peerDependencies?: Record<string, string>;
+        };
+        expect(pkg.dependencies?.['@angular/router']).toBeUndefined();
+        expect(pkg.peerDependencies?.['@angular/router']).toBeUndefined();
+
+        const allTsFiles = walkFiles(join(ANGULAR_ROOT, 'src'), new Set(['.ts']));
+        for (const file of allTsFiles) {
+            const content = readFileSync(file, 'utf8');
+            expect(
+                content,
+                `Forbidden @angular/router import in ${relative(ANGULAR_ROOT, file)} — use NavigationService / BaseResourceComponent`
+            ).not.toMatch(/['"]@angular\/router['"]/);
+        }
+    });
+
     it('enforces zero localStorage/sessionStorage and zero any/unknown casts in C4 & Slice 3 Angular files', () => {
         for (const relPath of STRICT_TS_FILES) {
             const content = readFileSync(join(ANGULAR_ROOT, relPath), 'utf8');

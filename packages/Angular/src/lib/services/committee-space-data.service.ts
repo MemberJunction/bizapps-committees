@@ -1,5 +1,4 @@
 import { Injectable, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { CompositeKey, Metadata, RunView, type RunViewParams } from '@memberjunction/core';
 import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
 import { NavigationService } from '@memberjunction/ng-shared';
@@ -28,6 +27,7 @@ import { CommitteePermissionHelper } from '../shared/committee-permission-helper
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMMITTEES_ENTITY_ID = 'A5DA88A1-AA21-4A3F-B1C4-42652FB440CE';
+const COMMITTEE_MGMT_APP_ID = 'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02';
 const MAX_CACHE_ENTRIES = 24;
 
 export interface CommitteeSpaceHeaderSummary {
@@ -271,7 +271,6 @@ export function getActiveCommitteeSpaceDataService(): CommitteeSpaceDataService 
 @Injectable({ providedIn: 'root' })
 export class CommitteeSpaceDataService {
     private readonly navigation = inject(NavigationService, { optional: true });
-    private readonly router = inject(Router, { optional: true });
     private readonly bridgeService = new MinuteArtifactBridgeService();
 
     private readonly cache = new Map<string, CommitteeSpaceBundle>();
@@ -432,7 +431,13 @@ export class CommitteeSpaceDataService {
     }
 
     public NavigateToCommandCenter(): void {
-        void this.router?.navigate(['/app/mjcommitteemgmt']);
+        if (typeof this.navigation?.SwitchToApp === 'function') {
+            void this.navigation.SwitchToApp(COMMITTEE_MGMT_APP_ID, 'Command Center');
+            return;
+        }
+        if (typeof this.navigation?.OpenNavItemByName === 'function') {
+            void this.navigation.OpenNavItemByName('Command Center', undefined, COMMITTEE_MGMT_APP_ID);
+        }
     }
 
     private async fetchSpaceBundle(

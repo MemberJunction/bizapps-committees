@@ -44,7 +44,11 @@ export type { MinutesDraftResult, MinutesSaveResult } from './services/MinutesSe
 export { UploadProxyMiddleware } from './middleware/UploadProxyMiddleware.js';
 
 // Entity event handlers (committee notifications, seat sync, voting election tally sync)
-export { InitCommitteeNotificationHandler } from './event-handlers/CommitteeNotificationHandler.js';
+export {
+    InitCommitteeNotificationHandler,
+    COMMITTEE_NOTIFICATION_TYPES,
+    COMMITTEE_NOTIFICATION_TYPE_IDS,
+} from './event-handlers/CommitteeNotificationHandler.js';
 
 import { CommitteeSpaceServerDriver } from './drivers/CommitteeSpaceServerDriver.js';
 import { TermSpaceServerDriver } from './drivers/TermSpaceServerDriver.js';
@@ -68,8 +72,24 @@ export function LoadCommitteeSpaceDrivers(): readonly [
 // registers both classes above the browser-safe ones in `@mj-biz-apps/committees-entities`.
 export { CommitteeEntityServer, LoadCommitteeEntityServer } from './CommitteeEntityServer.js';
 export { MembershipEntityServer, LoadMembershipEntityServer } from './MembershipEntityServer.js';
+export { MeetingGovernanceEntityServer, LoadMeetingGovernanceEntityServer } from './MeetingGovernanceEntityServer.js';
+export { MeetingGovernanceCorrelationService } from './services/MeetingGovernanceCorrelationService.js';
+export type {
+    EnsureMeetingGovernanceOptions,
+    EnsureMeetingGovernanceResult,
+} from './services/MeetingGovernanceCorrelationService.js';
+export {
+    AcquireMeetingTransactionLock,
+    BuildMeetingLockResource,
+    CollectStructuredErrorCodes,
+    CollectStructuredErrorDiagnostics,
+    IsPostgresLockTimeout,
+    MEETING_LOCK_TIMEOUT_MS,
+} from './services/MeetingLockSupport.js';
+export type { MeetingLockAcquisitionResult } from './services/MeetingLockSupport.js';
 export { ScopedManagerWrites } from './ScopedManagerWrites.js';
 export { CreateCommitteeServerOperation } from './operations/CreateCommitteeServerOperation.js';
+export { EnsureMeetingGovernanceServerOperation } from './operations/EnsureMeetingGovernanceServerOperation.js';
 export { SetCommitteeMemberServerOperation } from './operations/SetCommitteeMemberServerOperation.js';
 export { CommitteeOrganizationAccess, COMMITTEE_ORGANIZATION_ACCESS_KEY } from './operations/CommitteeOrganizationAccess.js';
 export type { CommitteeAccessTarget } from './operations/CommitteeOrganizationAccess.js';

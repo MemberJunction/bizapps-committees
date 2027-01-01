@@ -6,7 +6,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MJGlobal } from '@memberjunction/global';
 import { Metadata, RunView } from '@memberjunction/core';
 import { NavigationService } from '@memberjunction/ng-shared';
-import { ActivatedRoute, Router } from '@angular/router';
 
 vi.mock('@mj-biz-apps/common-ng', () => ({
     AddressEditorComponent: class AddressEditorComponentStub {},
@@ -250,8 +249,7 @@ describe('Slice 3: Dual-Surface Landing Role Gate & CommandCenter Access Control
     });
 
     it('CommandCenterComponent denies external Space Participants and redirects cleanly to My Committees', async () => {
-        const switchToApp = vi.fn().mockResolvedValue(undefined);
-        const routerNavigate = vi.fn().mockResolvedValue(true);
+        const switchToApp = vi.fn().mockResolvedValue(true);
         const detectChanges = vi.fn();
         const markForCheck = vi.fn();
 
@@ -261,8 +259,6 @@ describe('Slice 3: Dual-Surface Landing Role Gate & CommandCenter Access Control
             providers: [
                 { provide: ChangeDetectorRef, useValue: { detectChanges, markForCheck } },
                 { provide: NavigationService, useValue: { SwitchToApp: switchToApp } },
-                { provide: Router, useValue: { navigate: routerNavigate } },
-                { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: new Map() } } },
             ],
         });
 
@@ -289,14 +285,19 @@ describe('Slice 3: CommitteesLookupEngine User-Switch Cache Safety & Band Isolat
         expect('VideoProviders' in (engine as unknown as Record<string, unknown>)).toBe(false);
         expect('DefaultVideoProvider' in (engine as unknown as Record<string, unknown>)).toBe(false);
 
+        const switchToApp = vi.fn().mockResolvedValue(true);
         const injector = Injector.create({
             providers: [
-                { provide: NavigationService, useValue: {} },
-                { provide: Router, useValue: {} },
+                { provide: NavigationService, useValue: { SwitchToApp: switchToApp } },
             ],
         });
         const spaceData = runInInjectionContext(injector, () => new CommitteeSpaceDataService());
         expect(spaceData.PeekBundleSync('22222222-2222-2222-2222-222222222222')).toBeNull();
+        spaceData.NavigateToCommandCenter();
+        expect(switchToApp).toHaveBeenCalledWith(
+            'B5D2C7A4-3E61-4E8B-9F2A-6C815D9E4A02',
+            'Command Center',
+        );
         spaceData.InvalidateCache();
     });
 

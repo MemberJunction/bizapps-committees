@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/committees-ng",
   "license": "BUSL-1.1",
-  "version": "7.3.0",
+  "version": "7.4.0",
   "description": "Angular components for the Committees OpenApp",
   "main": "./dist/public-api.js",
   "typings": "./dist/public-api.d.ts",
@@ -20,7 +20,6 @@
     "@angular/core": "^21.2.22",
     "@angular/forms": "^21.2.22",
     "@angular/platform-browser": "^21.2.22",
-    "@angular/router": "^21.2.22",
     "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/core-entities": ">=6.3.0-edge.4 <6.4.0",
     "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
@@ -54,8 +53,8 @@
   },
   "dependencies": {
     "marked": "^17.0.4",
-    "@mj-biz-apps/committees-core": "7.3.0",
-    "@mj-biz-apps/committees-entities": "7.3.0",
+    "@mj-biz-apps/committees-core": "7.4.0",
+    "@mj-biz-apps/committees-entities": "7.4.0",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {

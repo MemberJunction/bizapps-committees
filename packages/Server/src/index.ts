@@ -18,8 +18,10 @@ import '@mj-biz-apps/committees-core';
 import {
     CommitteeSpaceServerDriver,
     COMMITTEE_MEMBERSHIP_SYNC_SOURCE,
+    EnsureMeetingGovernanceServerOperation,
     InitCommitteeNotificationHandler,
     LoadCommitteeSpaceDrivers,
+    LoadMeetingGovernanceEntityServer,
     TermSpaceServerDriver,
     UploadProxyMiddleware,
 } from '@mj-biz-apps/committees-core-entities-server';
@@ -57,6 +59,8 @@ export const RESOLVER_PATHS: string[] = [
  */
 export function LoadCommitteesServer(): void {
     LoadCommitteeSpaceDrivers();
+    LoadMeetingGovernanceEntityServer();
+    void EnsureMeetingGovernanceServerOperation;
     LoadCommitteesActions();
 
     // Wire up entity event handlers for notifications, seat sync, and voting tally sync

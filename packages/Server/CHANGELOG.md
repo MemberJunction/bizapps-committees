@@ -1,5 +1,30 @@
 # @mj-biz-apps/committees-server
 
+## 7.4.0
+
+### Minor Changes
+
+- 0d8b98e: Register the canonical `COMMITTEE` (`Committee Meeting`) meeting type metadata seed and add browser-safe metadata validation plus server-side transactional governance correlation and direct-write ownership enforcement for `Committees: Meeting Governances`:
+
+  - Added declarative metadata under `metadata/meeting-types/` (and `directoryOrder` entry in `metadata/.mj-sync.json`) seeding `COMMITTEE` (`4E9C34B3-B69F-490B-B5B5-EB24E3BF9541`) with a 60-minute parliamentary `AgendaTemplate` and `ExtensionEntity` omitted from the JSON seed (`pull.excludeFields: ["ExtensionEntity"]`) so `ExtensionEntity` stays SQL `NULL` on Wave 1+ schemas (satisfying MJ Core 6.3 `BaseEntity.validateSubtypeTypeRowFields()` without altering the published v7.x `MeetingGovernance` PK under `PUBLISH_NO_BREAK_POLICY.md`; release `Metadata_Sync` SQL generation notes are documented in `docs/MEETING_GOVERNANCE_CORRELATION.md`).
+  - Exported browser-safe `MeetingGovernanceMetadataService`, `EnsureMeetingGovernanceOperation` (`Committees.EnsureMeetingGovernance`), canonical constants, `InspectCommitteeMeetingLinks`, `StripDiagnosticSql`, and `SanitizeCallerErrorMessage` (composing MJ Core's `StripExecutedSQL` + `RedactConstraintValues`) from `@mj-biz-apps/committees-core`.
+  - Added browser-safe `MeetingGovernanceEntityCustom` in `@mj-biz-apps/committees-entities` to track and revert silent `null <-> false` `QuorumMet` transitions and route browser `QuorumMet` updates through `Committees.EnsureMeetingGovernance` with `ExpectedGovernanceID` and `ExpectedBaseline` (preserving exact `null`/`false`/`true` concurrency baselines past GraphQL coercion and refusing deleted or replaced rows).
+  - Exported server-only `MeetingGovernanceCorrelationService`, `EnsureMeetingGovernanceServerOperation` (with strict runtime wire validation and standalone `@mj-biz-apps/committees-core-entities-server/operations` entity registration), and `MeetingGovernanceEntityServer` (`@RegisterClass(BaseEntity, 'Committees: Meeting Governances')`, registered by `LoadCommitteesServer()` in `@mj-biz-apps/committees-server`) from `@mj-biz-apps/committees-core-entities-server`, using dedicated `CreateIndependentInstance()` / `ReleaseIndependentInstance()` transactions, revocable `AsyncLocalStorage` scope tokens bound to `(provider, MeetingID, CommitteeID, UserID)`, shared per-meeting transaction advisory locks (`sp_getapplock` / `pg_advisory_xact_lock`), mandatory direct-write enforcement (including `SkipAsyncValidation`, `TransactionGroup` refusal, and queued single-pass pre-save entity rollback on postcondition/commit failure), authoritative `SystemUser()` ownership & IS-A subtype checks pre-write and pre-commit without leaking hidden UUIDs, nullable `QuorumMet` (`null <-> false`) persistence with complete full-row baseline drift and field-permission guards, and identity-verified canonical lowercase raw-UUID link normalization.
+  - Hardened `CommitteeAuthorization.GetMeetingCommitteeID` in `@mj-biz-apps/committees-server` to inspect bounded committee links via `InspectCommitteeMeetingLinks` and fail closed on truncated, malformed, conflicting, or duplicate links.
+  - Updated `meeting-edit-dialog.component.ts` / `.html` in `@mj-biz-apps/committees-ng` to route committee governance and link correlation through `Committees.EnsureMeetingGovernance`, disable committee edits during `IsSaving` and once established, and verify every attendee load/delete/save call cleanly on failure or retry.
+  - Added unit and stateful transactional tests in `@mj-biz-apps/committees-core`, `@mj-biz-apps/committees-core-entities-server`, `@mj-biz-apps/committees-entities`, `@mj-biz-apps/committees-server`, and `@mj-biz-apps/committees-ng`, plus documentation in `docs/MEETING_GOVERNANCE_CORRELATION.md`.
+
+### Patch Changes
+
+- Updated dependencies [6fd5cdc]
+- Updated dependencies [0d8b98e]
+- Updated dependencies [911508c]
+- Updated dependencies [f753082]
+  - @mj-biz-apps/committees-entities@7.4.0
+  - @mj-biz-apps/committees-core@7.4.0
+  - @mj-biz-apps/committees-core-entities-server@7.4.0
+  - @mj-biz-apps/committees-actions@7.4.0
+
 ## 7.3.0
 
 ### Minor Changes

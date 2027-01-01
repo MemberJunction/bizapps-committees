@@ -632,6 +632,80 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             expect(sentUserIds).toEqual([USER_B, USER_D].sort());
         });
 
+        it('inherits Private meeting restriction from ParentComment.MeetingID when reply omits MeetingID', async () => {
+            const mockMeeting = {
+                Load: vi.fn().mockResolvedValue(true),
+                ID: MEETING_ID,
+                Visibility: 'Private',
+                OrganizerPersonID: PERSON_A,
+            };
+            const md = createMockProvider(async (name) => {
+                if (name === 'MJ_BizApps_Tasks: Meetings') return mockMeeting;
+                throw new Error(`Unexpected entity ${name}`);
+            });
+
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    if (params.EntityName === 'MJ_BizApps_Tasks: Meeting Attendees') {
+                        // Only PERSON_B is an attendee; PERSON_C is mentioned on the reply but not invited
+                        return { Success: true, Results: [{ PersonID: PERSON_B, UserID: USER_B }] };
+                    }
+                    return { Success: true, Results: [] };
+                }),
+                RunViews: vi
+                    .fn()
+                    .mockResolvedValueOnce([
+                        { Success: true, Results: [{ ID: TERM_ID }] },
+                        {
+                            Success: true,
+                            Results: [
+                                {
+                                    ID: PARENT_COMMENT_ID,
+                                    PersonID: PERSON_B,
+                                    CommitteeID: COMMITTEE_ID,
+                                    MeetingID: MEETING_ID,
+                                },
+                            ],
+                        },
+                    ])
+                    .mockResolvedValueOnce([
+                        {
+                            Success: true,
+                            Results: [{ PersonID: PERSON_A }, { PersonID: PERSON_B }, { PersonID: PERSON_C }],
+                        },
+                    ]),
+            } as unknown as RunView);
+
+            resolveUserIDsForPeopleMock.mockResolvedValue(
+                new Map([
+                    [PERSON_A.toLowerCase(), USER_A],
+                    [PERSON_B.toLowerCase(), USER_B],
+                    [PERSON_C.toLowerCase(), USER_C],
+                ])
+            );
+
+            await handleCommentSave({
+                type: 'save',
+                saveSubType: 'create',
+                baseEntity: {
+                    ID: COMMENT_ID,
+                    CommitteeID: COMMITTEE_ID,
+                    Committee: 'Executive Committee',
+                    MeetingID: null, // Reply did not copy MeetingID from parent!
+                    PersonID: PERSON_A,
+                    Person: 'Alice Chair',
+                    ParentCommentID: PARENT_COMMENT_ID,
+                    MentionedPersonIDs: JSON.stringify([PERSON_C]),
+                    CommentText: 'Reply on private meeting thread',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).toHaveBeenCalledTimes(1);
+            expect((sendSpy.mock.calls[0][0] as { userId: string }).userId).toBe(USER_B);
+        });
+
         it('fails closed when a comment references a meeting whose Load fails', async () => {
             const mockMeeting = {
                 Load: vi.fn().mockResolvedValue(false),
@@ -1444,6 +1518,106 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                 } as unknown as BaseEntity,
             } as BaseEntityEvent);
 
+            expect(sendSpy).not.toHaveBeenCalled();
+        });
+
+        it('fails closed on partial membership roster failure and when System user is unavailable', async () => {
+            const md = createMockProvider();
+            vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting').mockResolvedValue(mockSyncResult());
+
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    if (params.EntityName === 'Committees: Motions') {
+                        return {
+                            Success: true,
+                            Results: [
+                                {
+                                    ID: MOTION_ID,
+                                    Name: 'Partial Roster Motion',
+                                    CommitteeID: COMMITTEE_ID,
+                                    MeetingID: null,
+                                    Result: 'Pending',
+                                    ResultSummary: null,
+                                },
+                            ],
+                        };
+                    }
+                    return { Success: true, Results: [] };
+                }),
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    // Membership batch fails -> MUST fail closed and not notify!
+                    return [{ Success: false, ErrorMessage: 'DB timeout', Results: [] }];
+                }),
+            } as unknown as RunView);
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Budget Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).not.toHaveBeenCalled();
+
+            // Missing System user also skips send without latching NotificationEngine to acting user
+            vi.spyOn(UserCache.Instance, 'GetSystemUser').mockReturnValue(undefined as unknown as UserInfo);
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockResolvedValue({
+                    Success: true,
+                    Results: [
+                        {
+                            ID: MOTION_ID,
+                            Name: 'Pending Motion',
+                            CommitteeID: COMMITTEE_ID,
+                            MeetingID: null,
+                            Result: 'Pending',
+                            ResultSummary: null,
+                        },
+                    ],
+                }),
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [{ Success: true, Results: [{ TermID: TERM_ID, PersonID: PERSON_A }] }];
+                }),
+            } as unknown as RunView);
+            resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_A.toLowerCase(), USER_A]]));
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Budget Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(configSpy).not.toHaveBeenCalled();
             expect(sendSpy).not.toHaveBeenCalled();
         });
     });

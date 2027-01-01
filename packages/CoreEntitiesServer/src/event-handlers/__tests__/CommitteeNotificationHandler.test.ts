@@ -783,20 +783,20 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                             ],
                         };
                     }
-                    if (params.EntityName === 'MJ: User Notifications') {
-                        return { Success: true, Results: [] };
-                    }
                     return { Success: true, Results: [] };
                 }),
-                RunViews: vi
-                    .fn()
-                    // Call 1: batched Committees + Terms
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },
-                        { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
-                    ])
-                    // Call 2: Active memberships
-                    .mockResolvedValueOnce([
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string; MaxRows?: number }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        expect(queries[0].MaxRows).toBe(1);
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [
                         {
                             Success: true,
                             Results: [
@@ -804,7 +804,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                                 { TermID: TERM_ID, PersonID: PERSON_B },
                             ],
                         },
-                    ]),
+                    ];
+                }),
             } as unknown as RunView);
 
             resolveUserIDsForPeopleMock.mockResolvedValue(
@@ -874,18 +875,19 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                         // Only PERSON_A is an eligible voter; PERSON_B is non-voting
                         return { Success: true, Results: [{ ID: ELIGIBLE_VOTER_A, PersonID: PERSON_A }] };
                     }
-                    if (params.EntityName === 'MJ: User Notifications') {
-                        return { Success: true, Results: [] };
-                    }
                     return { Success: true, Results: [] };
                 }),
-                RunViews: vi
-                    .fn()
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Audit Committee' }] },
-                        { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
-                    ])
-                    .mockResolvedValueOnce([
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Audit Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [
                         {
                             Success: true,
                             Results: [
@@ -893,7 +895,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                                 { TermID: TERM_ID, PersonID: PERSON_B },
                             ],
                         },
-                    ]),
+                    ];
+                }),
             } as unknown as RunView);
 
             resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_A.toLowerCase(), USER_A]]));
@@ -937,34 +940,34 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                             ],
                         };
                     }
-                    if (params.EntityName === 'MJ: User Notifications') {
-                        return { Success: true, Results: [] };
-                    }
                     return { Success: true, Results: [] };
                 }),
-                RunViews: vi
-                    .fn()
-                    // Call 1: Eligible Voters + Participations (only PERSON_B voted!)
-                    .mockResolvedValueOnce([
-                        {
-                            Success: true,
-                            Results: [
-                                { ID: ELIGIBLE_VOTER_A, PersonID: PERSON_A },
-                                { ID: ELIGIBLE_VOTER_B, PersonID: PERSON_B },
-                            ],
-                        },
-                        {
-                            Success: true,
-                            Results: [{ EligibleVoterID: ELIGIBLE_VOTER_B }],
-                        },
-                    ])
-                    // Call 2: Committees + Terms
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Audit Committee' }] },
-                        { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
-                    ])
-                    // Call 3: Active committee memberships
-                    .mockResolvedValueOnce([
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'MJ_BizApps_Voting: Eligible Voters') {
+                        return [
+                            {
+                                Success: true,
+                                Results: [
+                                    { ID: ELIGIBLE_VOTER_A, PersonID: PERSON_A },
+                                    { ID: ELIGIBLE_VOTER_B, PersonID: PERSON_B },
+                                ],
+                            },
+                            {
+                                Success: true,
+                                Results: [{ EligibleVoterID: ELIGIBLE_VOTER_B }],
+                            },
+                        ];
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Audit Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [
                         {
                             Success: true,
                             Results: [
@@ -973,7 +976,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                                 { TermID: TERM_ID, PersonID: PERSON_C },
                             ],
                         },
-                    ]),
+                    ];
+                }),
             } as unknown as RunView);
 
             resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_B.toLowerCase(), USER_B]]));
@@ -1038,9 +1042,55 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             }
 
             expect(sendSpy).not.toHaveBeenCalled();
+
+            // AfterCertification IS allowed once Status === 'Certified'
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockResolvedValue({
+                    Success: true,
+                    Results: [
+                        {
+                            ID: MOTION_ID,
+                            Name: 'Certified Motion',
+                            CommitteeID: COMMITTEE_ID,
+                            MeetingID: null,
+                            Result: 'Pending',
+                            ResultSummary: null,
+                        },
+                    ],
+                }),
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Audit Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [{ Success: true, Results: [{ TermID: TERM_ID, PersonID: PERSON_A }] }];
+                }),
+            } as unknown as RunView);
+            resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_A.toLowerCase(), USER_A]]));
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Certified Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterCertification',
+                    ResultsAudience: 'HostMembers',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).toHaveBeenCalledTimes(1);
         });
 
-        it('resolves CommitteeID via Meeting Governance fallback when Motion.CommitteeID is null', async () => {
+        it('resolves CommitteeID via authoritative Meeting Governance when Motion.CommitteeID is null (never untrusted Meeting Links)', async () => {
             const md = createMockProvider();
             vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting').mockResolvedValue(mockSyncResult());
 
@@ -1061,27 +1111,23 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                             ],
                         };
                     }
-                    if (params.EntityName === 'MJ: User Notifications') {
-                        return { Success: true, Results: [] };
+                    if (params.EntityName === 'Committees: Meeting Governances') {
+                        return { Success: true, Results: [{ MeetingID: MEETING_ID, CommitteeID: COMMITTEE_ID }] };
                     }
                     return { Success: true, Results: [] };
                 }),
-                RunViews: vi
-                    .fn()
-                    // Call 1: MeetingGovernance + MeetingLinks fallback
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ MeetingID: MEETING_ID, CommitteeID: COMMITTEE_ID }] },
-                        { Success: true, Results: [] },
-                    ])
-                    // Call 2: Committees + Terms
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Standards Committee' }] },
-                        { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
-                    ])
-                    // Call 3: Active memberships
-                    .mockResolvedValueOnce([
-                        { Success: true, Results: [{ TermID: TERM_ID, PersonID: PERSON_C }] },
-                    ]),
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
+                    if (queries[0]?.EntityName === 'Committees: Committees') {
+                        return [
+                            { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Standards Committee' }] },
+                            { Success: true, Results: [{ ID: TERM_ID, ParentID: COMMITTEE_ID }] },
+                        ];
+                    }
+                    return [{ Success: true, Results: [{ TermID: TERM_ID, PersonID: PERSON_C }] }];
+                }),
             } as unknown as RunView);
 
             resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_C.toLowerCase(), USER_C]]));
@@ -1194,16 +1240,17 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                             ],
                         };
                     }
-                    if (params.EntityName === 'MJ: User Notifications') {
-                        if (dedupQueryFails) return { Success: false, ErrorMessage: 'Timeout', Results: [] };
-                        return {
-                            Success: true,
-                            Results: notificationExists ? [{ ResourceRecordID: MOTION_ID }] : [],
-                        };
-                    }
                     return { Success: true, Results: [] };
                 }),
-                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string; MaxRows?: number }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        expect(queries[0].MaxRows).toBe(1);
+                        if (dedupQueryFails) return queries.map(() => ({ Success: false, ErrorMessage: 'Timeout', Results: [] }));
+                        return queries.map(() => ({
+                            Success: true,
+                            Results: notificationExists ? [{ ID: 'existing-notif-1' }] : [],
+                        }));
+                    }
                     if (queries[0]?.EntityName === 'Committees: Committees') {
                         return [
                             { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },
@@ -1250,7 +1297,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             await handleVotingElectionSave(makeElectionEvent());
             expect(sendSpy).toHaveBeenCalledTimes(1);
 
-            // 4. Recount changes Result from Passed -> Failed -> MUST notify!
+            // 4. Recount changes Result from Passed -> Failed -> MUST notify (and clears old cache key)!
             __resetCommitteeNotificationCachesForTest();
             dedupQueryFails = false;
             syncSpy.mockResolvedValueOnce(
@@ -1259,6 +1306,12 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             await handleVotingElectionSave(makeElectionEvent());
             expect(sendSpy).toHaveBeenCalledTimes(2);
             expect(String((sendSpy.mock.calls[1][0] as { message: string }).message)).toContain('Failed');
+
+            // 5. System user unavailable on already-finalized motion -> fails closed (suppressed)
+            __resetCommitteeNotificationCachesForTest();
+            vi.spyOn(UserCache.Instance, 'GetSystemUser').mockReturnValue(undefined as unknown as UserInfo);
+            await handleVotingElectionSave(makeElectionEvent());
+            expect(sendSpy).toHaveBeenCalledTimes(2);
         });
 
         it('snapshots election state at enqueue time and serializes concurrent saves for the same election', async () => {
@@ -1301,6 +1354,9 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     return { Success: true, Results: [] };
                 }),
                 RunViews: vi.fn().mockImplementation(async (queries: Array<{ EntityName: string }>) => {
+                    if (queries[0]?.EntityName === 'MJ: User Notifications') {
+                        return queries.map(() => ({ Success: true, Results: [] }));
+                    }
                     if (queries[0]?.EntityName === 'Committees: Committees') {
                         return [
                             { Success: true, Results: [{ ID: COMMITTEE_ID, Name: 'Finance Committee' }] },

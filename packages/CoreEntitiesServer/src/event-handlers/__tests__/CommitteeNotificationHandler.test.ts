@@ -9,9 +9,11 @@ import {
     RunView,
     type UserInfo,
 } from '@memberjunction/core';
+import { MJGlobal } from '@memberjunction/global';
 import { NotificationEngine, type NotificationResult } from '@memberjunction/notifications';
 import { MotionService, type SyncMotionResultsResult } from '@mj-biz-apps/committees-core';
 import {
+    __resetCommitteeNotificationCachesForTest,
     COMMITTEE_NOTIFICATION_TYPE_IDS,
     COMMITTEE_NOTIFICATION_TYPES,
     handleCommentSave,
@@ -43,16 +45,20 @@ const ELECTION_ID = '44444444-4444-4444-8444-444444444444';
 const MOTION_ID = '55555555-5555-4555-8555-555555555555';
 const COMMENT_ID = '66666666-6666-4666-8666-666666666601';
 const PARENT_COMMENT_ID = '66666666-6666-4666-8666-666666666602';
+const ELIGIBLE_VOTER_A = '77777777-7777-4777-8777-777777777701';
+const ELIGIBLE_VOTER_B = '77777777-7777-4777-8777-777777777702';
 
 const PERSON_A = 'aaaa0000-0000-4000-8000-000000000001';
 const PERSON_B = 'aaaa0000-0000-4000-8000-000000000002';
 const PERSON_C = 'aaaa0000-0000-4000-8000-000000000003';
 const PERSON_D = 'aaaa0000-0000-4000-8000-000000000004';
+const PERSON_OUTSIDER = 'aaaa0000-0000-4000-8000-000000000099';
 
 const USER_A = 'bbbb0000-0000-4000-8000-000000000001';
 const USER_B = 'bbbb0000-0000-4000-8000-000000000002';
 const USER_C = 'bbbb0000-0000-4000-8000-000000000003';
 const USER_D = 'bbbb0000-0000-4000-8000-000000000004';
+const USER_OUTSIDER = 'bbbb0000-0000-4000-8000-000000000099';
 
 const ACTING_USER = { ID: USER_A, Email: 'chair@example.org', Name: 'Committee Chair' } as UserInfo;
 
@@ -106,6 +112,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
 
     beforeEach(() => {
         vi.restoreAllMocks();
+        __resetCommitteeNotificationCachesForTest();
         resolveUserIDsForPeopleMock.mockReset();
         resolveUserIDsForPeopleMock.mockResolvedValue(new Map());
         configSpy = vi.spyOn(NotificationEngine.Instance, 'Config').mockResolvedValue();
@@ -197,21 +204,26 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             }
             expect(files.length).toBeGreaterThan(0);
 
-            const directWritePattern = /(GetEntityObject|NewEntity)[\s\S]{0,120}['"`]MJ:\s*User Notifications['"`]/;
+            const directWritePattern = /(GetEntityObject|NewEntity)[\s\S]{0,160}['"`]MJ:\s*User Notifications['"`]/;
+            const entityImportPattern = /\bMJUserNotificationEntity\b/;
             const violations: string[] = [];
             for (const file of files) {
                 const text = readFileSync(file, 'utf8');
-                if (directWritePattern.test(text)) {
+                if (directWritePattern.test(text) || entityImportPattern.test(text)) {
                     violations.push(file);
                 }
             }
             expect(violations).toEqual([]);
         });
 
-        it('registers global subscription idempotently', () => {
+        it('registers global subscription idempotently without replacing the existing subscription', () => {
+            const store = MJGlobal.Instance.GetGlobalObjectStore();
             InitCommitteeNotificationHandler();
+            const first = store['___Committees___NotificationHandler___Subscription'];
+            expect(first).toBeDefined();
             InitCommitteeNotificationHandler();
-            expect(true).toBe(true);
+            const second = store['___Committees___NotificationHandler___Subscription'];
+            expect(second).toBe(first);
         });
     });
 
@@ -220,7 +232,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
     // -----------------------------------------------------------------------
 
     describe('handleMeetingLinkSave (Committees: Meeting Scheduled)', () => {
-        it('sends via NotificationEngine and dedupes members already invited via Meeting Attendees or Organizer', async () => {
+        it('sends via NotificationEngine and dedupes members already invited via Meeting Attendees, Organizer, or acting user', async () => {
             const mockMeeting = {
                 Load: vi.fn().mockResolvedValue(true),
                 ID: MEETING_ID,
@@ -235,61 +247,56 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                 throw new Error(`Unexpected entity ${name}`);
             });
 
-            const runViewMock = vi.fn().mockImplementation(async (params: { EntityName: string }) => {
-                switch (params.EntityName) {
-                    case 'Committees: Committees':
-                        return { Success: true, Results: [{ Name: 'Audit Committee' }] };
-                    case 'Committees: Terms':
-                        return { Success: true, Results: [{ ID: TERM_ID }] };
-                    case 'MJ_BizApps_Tasks: Meeting Attendees':
-                        // PERSON_B matched by PersonID, PERSON_C matched by UserID only (PersonID null)
-                        return {
-                            Success: true,
-                            Results: [
-                                { PersonID: PERSON_B.toUpperCase(), UserID: null },
-                                { PersonID: null, UserID: USER_C.toUpperCase() },
-                            ],
-                        };
-                    default:
-                        return { Success: true, Results: [] };
-                }
-            });
-            const runViewsMock = vi.fn().mockResolvedValue([
-                {
-                    Success: true,
-                    Results: [
-                        { PersonID: PERSON_A }, // Organizer -> excluded
-                        { PersonID: PERSON_B }, // Already attendee by PersonID -> excluded
-                        { PersonID: PERSON_C }, // Already attendee by UserID -> excluded
-                        { PersonID: PERSON_D }, // Uninvited active member -> SHOULD BE NOTIFIED
-                    ],
-                },
-            ]);
+            const runViewsMock = vi
+                .fn()
+                // Call 1: batched Committee Name + Open Terms + Meeting Attendees
+                .mockResolvedValueOnce([
+                    { Success: true, Results: [{ Name: 'Audit Committee' }] },
+                    { Success: true, Results: [{ ID: TERM_ID }] },
+                    {
+                        Success: true,
+                        Results: [
+                            { PersonID: PERSON_B.toUpperCase(), UserID: null },
+                            { PersonID: null, UserID: USER_C.toUpperCase() },
+                        ],
+                    },
+                ])
+                // Call 2: Active Memberships for open Terms
+                .mockResolvedValueOnce([
+                    {
+                        Success: true,
+                        Results: [
+                            { PersonID: PERSON_A }, // Organizer -> excluded
+                            { PersonID: PERSON_B }, // Attendee by PersonID -> excluded
+                            { PersonID: PERSON_C }, // Attendee by UserID -> excluded
+                            { PersonID: PERSON_D }, // Uninvited active member -> SHOULD BE NOTIFIED
+                        ],
+                    },
+                ]);
             vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-                RunView: runViewMock,
+                RunView: vi.fn(),
                 RunViews: runViewsMock,
             } as unknown as RunView);
 
+            // Return UPPER-CASE keys to verify SQL Server GUID casing normalization
             resolveUserIDsForPeopleMock.mockResolvedValue(
                 new Map<string, string>([
-                    [PERSON_C.toLowerCase(), USER_C],
-                    [PERSON_D.toLowerCase(), USER_D],
+                    [PERSON_C.toUpperCase(), USER_C],
+                    [PERSON_D.toUpperCase(), USER_D],
                 ])
             );
-
-            const linkEntity = {
-                EntityID: COMMITTEES_ENTITY_ID,
-                RecordID: COMMITTEE_ID,
-                MeetingID: MEETING_ID,
-                ContextCurrentUser: ACTING_USER,
-                ProviderToUse: md,
-                EntityInfo: { Name: 'MJ_BizApps_Tasks: Meeting Links' },
-            } as unknown as BaseEntity;
 
             await handleMeetingLinkSave({
                 type: 'save',
                 saveSubType: 'create',
-                baseEntity: linkEntity,
+                baseEntity: {
+                    EntityID: COMMITTEES_ENTITY_ID,
+                    RecordID: COMMITTEE_ID,
+                    MeetingID: MEETING_ID,
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                    EntityInfo: { Name: 'MJ_BizApps_Tasks: Meeting Links' },
+                } as unknown as BaseEntity,
             } as BaseEntityEvent);
 
             expect(configSpy).toHaveBeenCalledWith(false, ACTING_USER, md);
@@ -297,7 +304,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             const sentParams = sendSpy.mock.calls[0][0] as Record<string, unknown>;
             expect(sentParams).toMatchObject({
                 userId: USER_D,
-                typeNameOrId: COMMITTEE_NOTIFICATION_TYPES.MEETING_SCHEDULED,
+                typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MEETING_SCHEDULED,
                 title: 'Meeting Scheduled: Q4 Audit Review',
                 resourceRecordId: MEETING_ID,
                 resourceEntityName: 'MJ_BizApps_Tasks: Meetings',
@@ -306,21 +313,57 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             });
             expect(sentParams.message).toContain('Audit Committee');
             expect(sendSpy.mock.calls[0][1]).toBe(ACTING_USER);
-            // Zero direct writes
             expect(md.GetEntityObject).not.toHaveBeenCalledWith('MJ: User Notifications', expect.anything());
         });
 
-        it('skips Private meetings to avoid leaking private meeting details to uninvited members', async () => {
+        it('skips non-Standard visibility meetings (allow-list: Private or restricted visibility never broadcasts)', async () => {
+            for (const visibility of ['Private', 'Confidential', undefined]) {
+                const mockMeeting = {
+                    Load: vi.fn().mockResolvedValue(true),
+                    ID: MEETING_ID,
+                    Name: 'Executive Session',
+                    Status: 'Scheduled',
+                    Visibility: visibility,
+                    StartsAt: new Date('2026-12-15T16:00:00Z'),
+                    OrganizerPersonID: PERSON_A,
+                };
+                const md = createMockProvider(async () => mockMeeting);
+
+                await handleMeetingLinkSave({
+                    type: 'save',
+                    saveSubType: 'create',
+                    baseEntity: {
+                        EntityID: COMMITTEES_ENTITY_ID,
+                        RecordID: COMMITTEE_ID,
+                        MeetingID: MEETING_ID,
+                        ContextCurrentUser: ACTING_USER,
+                        ProviderToUse: md,
+                    } as unknown as BaseEntity,
+                } as BaseEntityEvent);
+            }
+
+            expect(sendSpy).not.toHaveBeenCalled();
+        });
+
+        it('fails closed (skips broadcast) when Meeting Attendees query fails for dedup', async () => {
             const mockMeeting = {
                 Load: vi.fn().mockResolvedValue(true),
                 ID: MEETING_ID,
-                Name: 'Executive Personnel Session',
+                Name: 'Q4 Audit Review',
                 Status: 'Scheduled',
-                Visibility: 'Private',
+                Visibility: 'Standard',
                 StartsAt: new Date('2026-12-15T16:00:00Z'),
                 OrganizerPersonID: PERSON_A,
             };
             const md = createMockProvider(async () => mockMeeting);
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn(),
+                RunViews: vi.fn().mockResolvedValueOnce([
+                    { Success: true, Results: [{ Name: 'Audit Committee' }] },
+                    { Success: true, Results: [{ ID: TERM_ID }] },
+                    { Success: false, ErrorMessage: 'Transient DB timeout', Results: [] },
+                ]),
+            } as unknown as RunView);
 
             await handleMeetingLinkSave({
                 type: 'save',
@@ -387,18 +430,17 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             };
             const md = createMockProvider(async () => mockMeeting);
             vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
-                    if (params.EntityName === 'Committees: Committees') {
-                        return { Success: true, Results: [{ Name: 'Finance Committee' }] };
-                    }
-                    if (params.EntityName === 'Committees: Terms') {
-                        return { Success: true, Results: [{ ID: TERM_ID }] };
-                    }
-                    return { Success: true, Results: [] };
-                }),
-                RunViews: vi.fn().mockResolvedValue([
-                    { Success: true, Results: [{ PersonID: PERSON_B }, { PersonID: PERSON_C }] },
-                ]),
+                RunView: vi.fn(),
+                RunViews: vi
+                    .fn()
+                    .mockResolvedValueOnce([
+                        { Success: true, Results: [{ Name: 'Finance Committee' }] },
+                        { Success: true, Results: [{ ID: TERM_ID }] },
+                        { Success: true, Results: [] },
+                    ])
+                    .mockResolvedValueOnce([
+                        { Success: true, Results: [{ PersonID: PERSON_B }, { PersonID: PERSON_C }] },
+                    ]),
             } as unknown as RunView);
             resolveUserIDsForPeopleMock.mockResolvedValue(
                 new Map([
@@ -427,17 +469,121 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
     });
 
     // -----------------------------------------------------------------------
-    // 2. Committees: Comment & Mention (with dedup)
+    // 2. Committees: Comment & Mention (with dedup + committee/meeting authz)
     // -----------------------------------------------------------------------
 
     describe('handleCommentSave (Committees: Comment & Mention)', () => {
-        it('sends via NotificationEngine, dedupes parent author + @mentions, and excludes comment author', async () => {
-            const md = createMockProvider();
+        it('sends via NotificationEngine, dedupes parent author + @mentions, filters outsiders, and handles uppercase map keys', async () => {
+            const mockMeeting = {
+                Load: vi.fn().mockResolvedValue(true),
+                ID: MEETING_ID,
+                Visibility: 'Standard',
+            };
+            const md = createMockProvider(async (name) => {
+                if (name === 'MJ_BizApps_Tasks: Meetings') return mockMeeting;
+                throw new Error(`Unexpected entity ${name}`);
+            });
+
             vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-                RunView: vi.fn().mockResolvedValue({
-                    Success: true,
-                    Results: [{ ID: PARENT_COMMENT_ID, PersonID: PERSON_B, CommitteeID: COMMITTEE_ID }],
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    if (params.EntityName === 'Committees: Comments') {
+                        return {
+                            Success: true,
+                            Results: [{ ID: PARENT_COMMENT_ID, PersonID: PERSON_B, CommitteeID: COMMITTEE_ID }],
+                        };
+                    }
+                    if (params.EntityName === 'Committees: Terms') {
+                        return { Success: true, Results: [{ ID: TERM_ID }] };
+                    }
+                    return { Success: true, Results: [] };
                 }),
+                RunViews: vi.fn().mockResolvedValue([
+                    {
+                        Success: true,
+                        // Only PERSON_A, PERSON_B, PERSON_C are active committee members (PERSON_OUTSIDER is not)
+                        Results: [{ PersonID: PERSON_A }, { PersonID: PERSON_B }, { PersonID: PERSON_C }],
+                    },
+                ]),
+            } as unknown as RunView);
+
+            // Return UPPER-CASE keys (SQL Server style) to verify case normalization
+            resolveUserIDsForPeopleMock.mockResolvedValue(
+                new Map([
+                    [PERSON_A.toUpperCase(), USER_A],
+                    [PERSON_B.toUpperCase(), USER_B],
+                    [PERSON_C.toUpperCase(), USER_C],
+                    [PERSON_OUTSIDER.toUpperCase(), USER_OUTSIDER],
+                ])
+            );
+
+            await handleCommentSave({
+                type: 'save',
+                saveSubType: 'create',
+                baseEntity: {
+                    ID: COMMENT_ID,
+                    CommitteeID: COMMITTEE_ID,
+                    Committee: 'Standards Committee',
+                    MeetingID: MEETING_ID,
+                    PersonID: PERSON_A,
+                    Person: 'Alice Chair',
+                    ParentCommentID: PARENT_COMMENT_ID,
+                    MentionedPersonIDs: JSON.stringify([
+                        PERSON_A, // author -> excluded
+                        PERSON_B.toUpperCase(), // duplicate of parent author -> deduped
+                        PERSON_C, // valid active member -> notified
+                        PERSON_OUTSIDER, // outsider -> blocked!
+                        'not-a-guid',
+                    ]),
+                    CommentText: 'A'.repeat(100),
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).toHaveBeenCalledTimes(2);
+            const sentUserIds = sendSpy.mock.calls.map((c: unknown[]) => (c[0] as { userId: string }).userId).sort();
+            expect(sentUserIds).toEqual([USER_B, USER_C].sort());
+            expect(sentUserIds).not.toContain(USER_OUTSIDER);
+
+            const firstPayload = sendSpy.mock.calls[0][0] as Record<string, unknown>;
+            expect(firstPayload).toMatchObject({
+                typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.COMMENT_AND_MENTION,
+                title: 'New comment in Standards Committee',
+                resourceRecordId: COMMENT_ID,
+                resourceEntityName: 'Committees: Comments',
+                priority: 'Normal',
+                needsAction: false,
+            });
+            expect(String(firstPayload.message)).toContain('Alice Chair commented:');
+            expect(String(firstPayload.message)).toContain('...');
+        });
+
+        it('restricts comments on Private meetings to invited meeting attendees only', async () => {
+            const mockMeeting = {
+                Load: vi.fn().mockResolvedValue(true),
+                ID: MEETING_ID,
+                Visibility: 'Private',
+                OrganizerPersonID: PERSON_A,
+            };
+            const md = createMockProvider(async (name) => {
+                if (name === 'MJ_BizApps_Tasks: Meetings') return mockMeeting;
+                throw new Error(`Unexpected entity ${name}`);
+            });
+
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    if (params.EntityName === 'Committees: Terms') {
+                        return { Success: true, Results: [{ ID: TERM_ID }] };
+                    }
+                    if (params.EntityName === 'MJ_BizApps_Tasks: Meeting Attendees') {
+                        // Only PERSON_B is invited to the Private meeting; PERSON_C is not!
+                        return { Success: true, Results: [{ PersonID: PERSON_B, UserID: USER_B }] };
+                    }
+                    return { Success: true, Results: [] };
+                }),
+                RunViews: vi.fn().mockResolvedValue([
+                    { Success: true, Results: [{ PersonID: PERSON_A }, { PersonID: PERSON_B }, { PersonID: PERSON_C }] },
+                ]),
             } as unknown as RunView);
 
             resolveUserIDsForPeopleMock.mockResolvedValue(
@@ -448,43 +594,26 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                 ])
             );
 
-            // Author is PERSON_A. Parent author is PERSON_B.
-            // Mentions contain PERSON_A (self -> excluded), PERSON_B (uppercase duplicate of parent -> deduped), and PERSON_C.
-            const commentEntity = {
-                ID: COMMENT_ID,
-                CommitteeID: COMMITTEE_ID,
-                Committee: 'Standards Committee',
-                MeetingID: MEETING_ID,
-                PersonID: PERSON_A,
-                Person: 'Alice Chair',
-                ParentCommentID: PARENT_COMMENT_ID,
-                MentionedPersonIDs: JSON.stringify([PERSON_A, PERSON_B.toUpperCase(), PERSON_C, 'not-a-guid']),
-                CommentText: 'A'.repeat(100),
-                ContextCurrentUser: ACTING_USER,
-                ProviderToUse: md,
-            } as unknown as BaseEntity;
-
             await handleCommentSave({
                 type: 'save',
                 saveSubType: 'create',
-                baseEntity: commentEntity,
+                baseEntity: {
+                    ID: COMMENT_ID,
+                    CommitteeID: COMMITTEE_ID,
+                    Committee: 'Executive Committee',
+                    MeetingID: MEETING_ID,
+                    PersonID: PERSON_A,
+                    Person: 'Alice Chair',
+                    ParentCommentID: null,
+                    MentionedPersonIDs: JSON.stringify([PERSON_B, PERSON_C]),
+                    CommentText: 'Private session notes',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
             } as BaseEntityEvent);
 
-            expect(sendSpy).toHaveBeenCalledTimes(2);
-            const sentUserIds = sendSpy.mock.calls.map((c: unknown[]) => (c[0] as { userId: string }).userId).sort();
-            expect(sentUserIds).toEqual([USER_B, USER_C].sort());
-
-            const firstPayload = sendSpy.mock.calls[0][0] as Record<string, unknown>;
-            expect(firstPayload).toMatchObject({
-                typeNameOrId: COMMITTEE_NOTIFICATION_TYPES.COMMENT_AND_MENTION,
-                title: 'New comment in Standards Committee',
-                resourceRecordId: COMMENT_ID,
-                resourceEntityName: 'Committees: Comments',
-                priority: 'Normal',
-                needsAction: false,
-            });
-            expect(String(firstPayload.message)).toContain('Alice Chair commented:');
-            expect(String(firstPayload.message)).toContain('...');
+            expect(sendSpy).toHaveBeenCalledTimes(1);
+            expect((sendSpy.mock.calls[0][0] as { userId: string }).userId).toBe(USER_B);
         });
 
         it('ignores parent comment author when parent comment belongs to a different committee', async () => {
@@ -577,7 +706,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             };
         }
 
-        it('syncs motion tally and sends Committees: Motion Tally Certified to active committee members', async () => {
+        it('syncs motion tally and sends Committees: Motion Tally Certified to all active members for HostMembers audience', async () => {
             const md = createMockProvider();
             const syncSpy = vi
                 .spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting')
@@ -600,6 +729,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                                     },
                                 ],
                             };
+                        case 'MJ: User Notifications':
+                            return { Success: true, Results: [] };
                         case 'Committees: Terms':
                             return { Success: true, Results: [{ ID: TERM_ID }] };
                         case 'Committees: Committees':
@@ -627,6 +758,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     ID: ELECTION_ID,
                     Name: 'Budget Election',
                     Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
                     ContextCurrentUser: ACTING_USER,
                     ProviderToUse: md,
                 } as unknown as BaseEntity,
@@ -640,7 +773,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
 
             const payload = sendSpy.mock.calls[0][0] as Record<string, unknown>;
             expect(payload).toMatchObject({
-                typeNameOrId: COMMITTEE_NOTIFICATION_TYPES.MOTION_TALLY_CERTIFIED,
+                typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MOTION_TALLY_CERTIFIED,
                 title: 'Motion Tally Certified: Approve FY2027 Budget',
                 resourceRecordId: MOTION_ID,
                 resourceEntityName: 'Committees: Motions',
@@ -648,8 +781,135 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                 needsAction: false,
             });
             expect(String(payload.message)).toContain('Finance Committee');
+            expect(String(payload.message)).toContain('certified');
             expect(String(payload.message)).toContain('Passed');
             expect(String(payload.message)).toContain('6 Yes, 1 No, 1 Abstain');
+        });
+
+        it('enforces ResultsAudience=Voters by notifying only active committee members who participated', async () => {
+            const md = createMockProvider();
+            vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting').mockResolvedValue(mockSyncResult());
+
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    switch (params.EntityName) {
+                        case 'Committees: Motions':
+                            return {
+                                Success: true,
+                                Results: [
+                                    {
+                                        ID: MOTION_ID,
+                                        Name: 'Motion Alpha',
+                                        CommitteeID: COMMITTEE_ID,
+                                        MeetingID: null,
+                                        Result: 'Pending',
+                                        ResultSummary: null,
+                                    },
+                                ],
+                            };
+                        case 'MJ: User Notifications':
+                            return { Success: true, Results: [] };
+                        case 'Committees: Terms':
+                            return { Success: true, Results: [{ ID: TERM_ID }] };
+                        case 'Committees: Committees':
+                            return { Success: true, Results: [{ Name: 'Audit Committee' }] };
+                        default:
+                            return { Success: true, Results: [] };
+                    }
+                }),
+                RunViews: vi
+                    .fn()
+                    // Call 1: Active committee memberships (PERSON_A, PERSON_B, PERSON_C)
+                    .mockResolvedValueOnce([
+                        {
+                            Success: true,
+                            Results: [{ PersonID: PERSON_A }, { PersonID: PERSON_B }, { PersonID: PERSON_C }],
+                        },
+                    ])
+                    // Call 2: Eligible Voters + Participations (only PERSON_B voted!)
+                    .mockResolvedValueOnce([
+                        {
+                            Success: true,
+                            Results: [
+                                { ID: ELIGIBLE_VOTER_A, PersonID: PERSON_A },
+                                { ID: ELIGIBLE_VOTER_B, PersonID: PERSON_B },
+                            ],
+                        },
+                        {
+                            Success: true,
+                            Results: [{ EligibleVoterID: ELIGIBLE_VOTER_B }],
+                        },
+                    ]),
+            } as unknown as RunView);
+
+            resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_B.toLowerCase(), USER_B]]));
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Alpha Vote',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'Voters',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).toHaveBeenCalledTimes(1);
+            expect((sendSpy.mock.calls[0][0] as { userId: string }).userId).toBe(USER_B);
+        });
+
+        it('enforces ResultsAudience=Administrators and ResultsTiming=AdministratorsOnly by skipping member broadcast', async () => {
+            const md = createMockProvider();
+            vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting').mockResolvedValue(mockSyncResult());
+            vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
+                RunView: vi.fn().mockResolvedValue({
+                    Success: true,
+                    Results: [
+                        {
+                            ID: MOTION_ID,
+                            Name: 'Restricted Motion',
+                            CommitteeID: COMMITTEE_ID,
+                            MeetingID: null,
+                            Result: 'Pending',
+                            ResultSummary: null,
+                        },
+                    ],
+                }),
+            } as unknown as RunView);
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Admin-Only Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'Administrators',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Admin-Timing Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AdministratorsOnly',
+                    ResultsAudience: 'HostMembers',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).not.toHaveBeenCalled();
         });
 
         it('resolves CommitteeID via Meeting Governance fallback when Motion.CommitteeID is null', async () => {
@@ -673,8 +933,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                                     },
                                 ],
                             };
-                        case 'Committees: Meeting Governances':
-                            return { Success: true, Results: [{ CommitteeID: COMMITTEE_ID }] };
+                        case 'MJ: User Notifications':
+                            return { Success: true, Results: [] };
                         case 'Committees: Terms':
                             return { Success: true, Results: [{ ID: TERM_ID }] };
                         case 'Committees: Committees':
@@ -683,14 +943,20 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                             return { Success: true, Results: [] };
                     }
                 }),
-                RunViews: vi.fn().mockResolvedValue([
-                    { Success: true, Results: [{ PersonID: PERSON_C }] },
-                ]),
+                RunViews: vi
+                    .fn()
+                    // Call 1: batched MeetingGovernance + MeetingLinks fallback
+                    .mockResolvedValueOnce([
+                        { Success: true, Results: [{ CommitteeID: COMMITTEE_ID }] },
+                        { Success: true, Results: [] },
+                    ])
+                    // Call 2: Active memberships
+                    .mockResolvedValueOnce([
+                        { Success: true, Results: [{ PersonID: PERSON_C }] },
+                    ]),
             } as unknown as RunView);
 
-            resolveUserIDsForPeopleMock.mockResolvedValue(
-                new Map([[PERSON_C.toLowerCase(), USER_C]])
-            );
+            resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_C.toLowerCase(), USER_C]]));
 
             await handleVotingElectionSave({
                 type: 'save',
@@ -699,13 +965,17 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     ID: ELECTION_ID,
                     Name: 'Charter Election',
                     Status: 'Tallied',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'Public',
                     ContextCurrentUser: ACTING_USER,
                     ProviderToUse: md,
                 } as unknown as BaseEntity,
             } as BaseEntityEvent);
 
             expect(sendSpy).toHaveBeenCalledTimes(1);
-            expect((sendSpy.mock.calls[0][0] as { userId: string }).userId).toBe(USER_C);
+            const payload = sendSpy.mock.calls[0][0] as Record<string, unknown>;
+            expect(payload.userId).toBe(USER_C);
+            expect(payload.title).toBe('Motion Tally Finalized: Adopt Standards Charter');
         });
 
         it('does NOT notify when election is Open (ballot notices delegated to bizapps-voting)', async () => {
@@ -719,6 +989,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     ID: ELECTION_ID,
                     Name: 'Open Vote',
                     Status: 'Open',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
                     ContextCurrentUser: ACTING_USER,
                     ProviderToUse: md,
                 } as unknown as BaseEntity,
@@ -728,7 +1000,7 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             expect(sendSpy).not.toHaveBeenCalled();
         });
 
-        it('does NOT notify when Voting results are hidden (Visible=false) or not final (IsFinal=false)', async () => {
+        it('tests Synced=true+Visible=false and Synced=true+IsFinal=false gates in isolation', async () => {
             const md = createMockProvider();
             vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
                 RunView: vi.fn().mockResolvedValue({
@@ -747,10 +1019,11 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             } as unknown as RunView);
 
             vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting')
-                .mockResolvedValueOnce(mockSyncResult({ Synced: false, Visible: false, IsFinal: false }))
-                .mockResolvedValueOnce(mockSyncResult({ Synced: false, Visible: true, IsFinal: false }));
+                .mockResolvedValueOnce(mockSyncResult({ Synced: true, Visible: false, IsFinal: true }))
+                .mockResolvedValueOnce(mockSyncResult({ Synced: true, Visible: true, IsFinal: false }))
+                .mockResolvedValueOnce(mockSyncResult({ Synced: false, Visible: true, IsFinal: true }));
 
-            for (const status of ['Closed', 'Tallied']) {
+            for (const status of ['Closed', 'Tallied', 'Certified']) {
                 await handleVotingElectionSave({
                     type: 'save',
                     saveSubType: 'update',
@@ -758,6 +1031,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                         ID: ELECTION_ID,
                         Name: 'Confidential Election',
                         Status: status,
+                        ResultsTiming: 'AfterClose',
+                        ResultsAudience: 'HostMembers',
                         ContextCurrentUser: ACTING_USER,
                         ProviderToUse: md,
                     } as unknown as BaseEntity,
@@ -767,28 +1042,72 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
             expect(sendSpy).not.toHaveBeenCalled();
         });
 
-        it('does NOT double-notify on repeat saves when Motion.Result and ResultSummary are unchanged', async () => {
+        it('still notifies once even if Motion.Result was pre-written while running, and suppresses repeat saves once notified', async () => {
             const md = createMockProvider();
             const existingSummary = 'Tallied via BizApps Voting (Passed): 6 Yes, 1 No, 1 Abstain (8 cast).';
             vi.spyOn(MotionService.prototype, 'SyncMotionResultsFromVoting').mockResolvedValue(
                 mockSyncResult({ Result: 'Passed', ResultSummary: existingSummary })
             );
 
+            let notificationExists = false;
             vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue({
-                RunView: vi.fn().mockResolvedValue({
-                    Success: true,
-                    Results: [
-                        {
-                            ID: MOTION_ID,
-                            Name: 'Approve FY2027 Budget',
-                            CommitteeID: COMMITTEE_ID,
-                            MeetingID: null,
-                            Result: 'Passed',
-                            ResultSummary: existingSummary,
-                        },
-                    ],
+                RunView: vi.fn().mockImplementation(async (params: { EntityName: string }) => {
+                    switch (params.EntityName) {
+                        case 'Committees: Motions':
+                            return {
+                                Success: true,
+                                Results: [
+                                    {
+                                        ID: MOTION_ID,
+                                        Name: 'Approve FY2027 Budget',
+                                        CommitteeID: COMMITTEE_ID,
+                                        MeetingID: null,
+                                        // Already written earlier via syncWhileRunning!
+                                        Result: 'Passed',
+                                        ResultSummary: existingSummary,
+                                    },
+                                ],
+                            };
+                        case 'MJ: User Notifications':
+                            return {
+                                Success: true,
+                                Results: notificationExists ? [{ ID: 'existing-notif-1' }] : [],
+                            };
+                        case 'Committees: Terms':
+                            return { Success: true, Results: [{ ID: TERM_ID }] };
+                        case 'Committees: Committees':
+                            return { Success: true, Results: [{ Name: 'Finance Committee' }] };
+                        default:
+                            return { Success: true, Results: [] };
+                    }
                 }),
+                RunViews: vi.fn().mockResolvedValue([
+                    { Success: true, Results: [{ PersonID: PERSON_A }] },
+                ]),
             } as unknown as RunView);
+
+            resolveUserIDsForPeopleMock.mockResolvedValue(new Map([[PERSON_A.toLowerCase(), USER_A]]));
+
+            // First final save: 0 existing notifications -> MUST notify once even though Motion.Result was pre-populated
+            await handleVotingElectionSave({
+                type: 'save',
+                saveSubType: 'update',
+                baseEntity: {
+                    ID: ELECTION_ID,
+                    Name: 'Budget Election',
+                    Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
+                    ContextCurrentUser: ACTING_USER,
+                    ProviderToUse: md,
+                } as unknown as BaseEntity,
+            } as BaseEntityEvent);
+
+            expect(sendSpy).toHaveBeenCalledTimes(1);
+
+            // Simulate another MJAPI instance (clear in-process cache) with durable DB notification present
+            __resetCommitteeNotificationCachesForTest();
+            notificationExists = true;
 
             await handleVotingElectionSave({
                 type: 'save',
@@ -797,12 +1116,15 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     ID: ELECTION_ID,
                     Name: 'Budget Election',
                     Status: 'Certified',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
                     ContextCurrentUser: ACTING_USER,
                     ProviderToUse: md,
                 } as unknown as BaseEntity,
             } as BaseEntityEvent);
 
-            expect(sendSpy).not.toHaveBeenCalled();
+            // Still only 1 total call across both saves!
+            expect(sendSpy).toHaveBeenCalledTimes(1);
         });
 
         it('does NOT notify when SyncMotionResultsFromVoting fails', async () => {
@@ -840,6 +1162,8 @@ describe('CommitteeNotificationHandler (Wave 4B Unified Inbox)', () => {
                     ID: ELECTION_ID,
                     Name: 'Budget Election',
                     Status: 'Closed',
+                    ResultsTiming: 'AfterClose',
+                    ResultsAudience: 'HostMembers',
                     ContextCurrentUser: ACTING_USER,
                     ProviderToUse: md,
                 } as unknown as BaseEntity,

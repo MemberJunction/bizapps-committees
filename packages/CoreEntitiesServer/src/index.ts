@@ -49,7 +49,6 @@ export {
     COMMITTEE_NOTIFICATION_TYPES,
     COMMITTEE_NOTIFICATION_TYPE_IDS,
 } from './event-handlers/CommitteeNotificationHandler.js';
-export type { Edge10SendNotificationParams } from './event-handlers/CommitteeNotificationHandler.js';
 
 import { CommitteeSpaceServerDriver } from './drivers/CommitteeSpaceServerDriver.js';
 import { TermSpaceServerDriver } from './drivers/TermSpaceServerDriver.js';

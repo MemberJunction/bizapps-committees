@@ -23,6 +23,7 @@
     "file-storage-providers",
     "meeting-agenda-item-types",
     "meeting-types",
+    "notification-types",
     "prompts",
     "agents",
     "entities",

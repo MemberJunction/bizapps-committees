@@ -357,6 +357,9 @@ importers:
       '@memberjunction/global':
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4
+      '@memberjunction/notifications':
+        specifier: 6.3.0-edge.4
+        version: 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/server':
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(d6660b3c4f4f2fcd365dd0e8b6d204ea)
@@ -365,7 +368,7 @@ importers:
         version: 7.2.0
       '@mj-biz-apps/collaboration-core-entities-server':
         specifier: 7.2.0
-        version: 7.2.0(a69e431d381783918db15bd20d1eeb05)
+        version: 7.2.0(8f1243b411528fbf785fdd12c3f1aff9)
       '@mj-biz-apps/collaboration-entities':
         specifier: 7.2.0
         version: 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
@@ -12537,7 +12540,7 @@ snapshots:
       - canvas
     optional: true
 
-  '@hyperframes/engine@0.8.134':
+  '@hyperframes/engine@0.8.134(@types/node@20.14.2)':
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
@@ -12547,6 +12550,7 @@ snapshots:
       puppeteer: 25.18.1
       puppeteer-core: 25.18.1
     transitivePeerDependencies:
+      - '@types/node'
       - bufferutil
       - canvas
       - proxy-agent
@@ -12583,7 +12587,7 @@ snapshots:
     dependencies:
       '@hono/node-server': 2.1.0(hono@4.13.1)
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@20.14.2)
@@ -22268,7 +22272,7 @@ snapshots:
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@20.14.2)':
     dependencies:
       '@hyperframes/core': 0.8.134(@types/node@20.14.2)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@20.14.2)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@20.14.2)
@@ -22550,6 +22554,29 @@ snapshots:
     optionalDependencies:
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
 
+  '@mj-biz-apps/collaboration-core-entities-server@7.2.0(8f1243b411528fbf785fdd12c3f1aff9)':
+    dependencies:
+      '@memberjunction/actions': 6.3.0-edge.5
+      '@memberjunction/actions-base': 6.3.0-edge.5
+      '@memberjunction/ai-agents': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/ai-core-plus': 6.3.0-edge.4
+      '@memberjunction/ai-engine-base': 6.3.0-edge.5
+      '@memberjunction/content-pipeline': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(playwright@1.65.1)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/conversations-runtime': 6.3.0-edge.5(ws@8.23.0)
+      '@memberjunction/core': 6.3.0-edge.4
+      '@memberjunction/core-entities': 6.3.0-edge.4
+      '@memberjunction/global': 6.3.0-edge.4
+      '@memberjunction/notifications': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
+      '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
+      '@mj-biz-apps/collaboration-core': 7.2.0
+      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
+      '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
+      '@mj-biz-apps/tasks-entities-server': 7.0.0(ee7dce5a4ff227ad99818300a88adbe7)
+    optionalDependencies:
+      '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
+
   '@mj-biz-apps/collaboration-core-entities-server@7.2.0(9ab67078b5a79adad8dfa7ac9455ddbd)':
     dependencies:
       '@memberjunction/actions': 6.3.0-edge.5
@@ -22570,29 +22597,6 @@ snapshots:
       '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
       '@mj-biz-apps/tasks-entities-server': 7.0.0(e5c9abaab339469ccd8d2f8b66405b7b)
-    optionalDependencies:
-      '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
-
-  '@mj-biz-apps/collaboration-core-entities-server@7.2.0(a69e431d381783918db15bd20d1eeb05)':
-    dependencies:
-      '@memberjunction/actions': 6.3.0-edge.5
-      '@memberjunction/actions-base': 6.3.0-edge.5
-      '@memberjunction/ai-agents': 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
-      '@memberjunction/ai-core-plus': 6.3.0-edge.4
-      '@memberjunction/ai-engine-base': 6.3.0-edge.5
-      '@memberjunction/content-pipeline': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(playwright@1.65.1)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
-      '@memberjunction/conversations-runtime': 6.3.0-edge.5(ws@8.23.0)
-      '@memberjunction/core': 6.3.0-edge.4
-      '@memberjunction/core-entities': 6.3.0-edge.4
-      '@memberjunction/global': 6.3.0-edge.4
-      '@memberjunction/notifications': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
-      '@memberjunction/storage': 6.3.0-edge.5(encoding@0.1.13)(typescript@5.9.3)
-      '@mj-biz-apps/collaboration-core': 7.2.0
-      '@mj-biz-apps/collaboration-engine-base': 7.2.0(@memberjunction/core-entities@6.3.0-edge.4)(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/collaboration-entities': 7.2.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/common-entities': 7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
-      '@mj-biz-apps/tasks-entities': 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)(@mj-biz-apps/common-entities@7.0.2(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4))
-      '@mj-biz-apps/tasks-entities-server': 7.0.0(ee7dce5a4ff227ad99818300a88adbe7)
     optionalDependencies:
       '@memberjunction/core-entities-server': 6.3.0-edge.5(@aws-sdk/credential-provider-node@3.973.0)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@20.14.2)(axios@1.19.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)
 

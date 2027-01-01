@@ -57,6 +57,9 @@ const MAX_ATTENDEE_ROWS = 2000;
 const NOTIFICATION_CONCURRENCY = 10;
 const MAX_NOTIFIED_TALLY_CACHE = 500;
 
+const ALLOWED_BROADCAST_TIMINGS = new Set<string>(['AfterClose', 'AfterVoting', 'Live']);
+const ALLOWED_BROADCAST_AUDIENCES = new Set<string>(['HostMembers', 'Public', 'Eligible', 'Voters']);
+
 /**
  * Canonical `MJ: User Notification Types` names owned by `bizapps-committees`.
  * Seeded via `metadata/notification-types/.committees-notification-types.json`.
@@ -77,9 +80,8 @@ export const COMMITTEE_NOTIFICATION_TYPE_IDS = {
 } as const;
 
 /**
- * Internal Edge-10-compatible extension of `SendNotificationParams` allowing Unified Inbox fields
- * (`priority`, `needsAction`, `resourceEntityName`, `sourceApplicationId`, `allowFallbackEmail`)
- * to compile cleanly against `@memberjunction/notifications@6.3.0-edge.4..8` and flow natively on Edge 10+.
+ * TODO(edge-10): Remove this internal shim and the `as SendNotificationParams` cast once
+ * `@memberjunction/notifications@6.3.0-edge.10` is published and the repo line bumps to Edge 10.
  */
 interface Edge10SendNotificationParams extends SendNotificationParams {
     priority?: 'Low' | 'Normal' | 'High';
@@ -87,6 +89,14 @@ interface Edge10SendNotificationParams extends SendNotificationParams {
     resourceEntityName?: string;
     sourceApplicationId?: string;
     allowFallbackEmail?: boolean;
+}
+
+interface ElectionSnapshot {
+    readonly id: string;
+    readonly name: string;
+    readonly status: string;
+    readonly resultsTiming: string | null | undefined;
+    readonly resultsAudience: string | null | undefined;
 }
 
 interface TermParentRow {
@@ -104,6 +114,7 @@ interface MotionSyncRow {
 }
 
 interface CommitteeNameRow {
+    ID?: string;
     Name: string;
 }
 
@@ -119,10 +130,12 @@ interface ParentCommentRow {
 }
 
 interface MeetingGovernanceCommitteeRow {
+    MeetingID?: string | null;
     CommitteeID: string | null;
 }
 
 interface MeetingLinkCommitteeRow {
+    MeetingID?: string | null;
     RecordID: string | null;
 }
 
@@ -136,13 +149,24 @@ interface ParticipationRow {
 }
 
 interface ExistingNotificationRow {
-    ID: string;
+    ResourceRecordID: string | null;
 }
 
 interface InvitedParticipantsResult {
     ok: boolean;
     personIDs: Set<string>;
     userIDs: Set<string>;
+}
+
+interface ElectionAudienceScope {
+    ok: boolean;
+    /** Null means all active committee members (`HostMembers` / `Public`); Set restricts to allowed PersonIDs (lowercase). */
+    allowedPersonIDs: Set<string> | null;
+}
+
+interface SyncedMotionItem {
+    row: MotionSyncRow;
+    sync: SyncMotionResultsResult;
 }
 
 /**
@@ -285,10 +309,7 @@ function resolveMetadataProvider(entity: BaseEntity): IMetadataProvider {
 }
 
 function resolveSystemOrContextUser(contextUser: UserInfo): UserInfo {
-    const systemUser =
-        typeof UserCache.Instance?.GetSystemUser === 'function'
-            ? UserCache.Instance.GetSystemUser()
-            : undefined;
+    const systemUser = UserCache.Instance?.GetSystemUser?.();
     return systemUser ?? contextUser;
 }
 
@@ -299,39 +320,79 @@ function resolveSystemOrContextUser(contextUser: UserInfo): UserInfo {
 /**
  * Sends `Committees: Meeting Scheduled` to active committee members who are not already
  * listed as attendees on the linked `Scheduled` meeting (avoiding duplicate notices alongside
- * core Tasks `Meeting Invitation`). Only `Standard` visibility meetings broadcast to the roster;
- * any restricted visibility (`Private`, etc.) is skipped so attendee-only meetings never leak.
+ * core Tasks `Meeting Invitation`). Only `Standard` visibility meetings broadcast to the roster.
+ *
+ * Ordering contract: callers that create both `Meeting Attendees` and `Meeting Links` for a
+ * scheduled meeting should persist `Meeting Attendees` before creating `Meeting Links` so
+ * attendee deduplication sees the complete invitee list.
  */
 export async function handleMeetingLinkSave(event: BaseEntityEvent): Promise<void> {
     if (event.saveSubType !== 'create') {
         return;
     }
     const link = event.baseEntity as mjBizAppsTasksMeetingLinkEntity;
-    if (!UUIDsEqual(link.EntityID, COMMITTEES_ENTITY_ID) || !GUID_PATTERN.test(link.RecordID)) {
-        return;
-    }
     const contextUser = link.ContextCurrentUser;
-    if (!contextUser || !GUID_PATTERN.test(link.MeetingID)) {
+    if (
+        !contextUser ||
+        !UUIDsEqual(link.EntityID, COMMITTEES_ENTITY_ID) ||
+        !GUID_PATTERN.test(link.RecordID) ||
+        !GUID_PATTERN.test(link.MeetingID)
+    ) {
         return;
     }
 
     const md = resolveMetadataProvider(link);
+    const meeting = await loadStandardScheduledMeeting(link.MeetingID, contextUser, md);
+    if (!meeting) {
+        return;
+    }
+
+    const context = await loadMeetingLinkNotificationContext(link.RecordID, link.MeetingID, contextUser, md);
+    if (!context) {
+        return;
+    }
+
+    const userIDs = await resolveUninvitedMemberUserIDs(
+        context.memberPersonIDs,
+        context.attendeeRows,
+        meeting.OrganizerPersonID,
+        contextUser,
+        md
+    );
+    if (userIDs.length === 0) {
+        return;
+    }
+
+    const payload = buildMeetingScheduledPayload(link.MeetingID, link.RecordID, context.committeeName, meeting);
+    const deliveredCount = await sendCommitteeNotifications(userIDs, payload, contextUser, md);
+    LogStatus(
+        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.MEETING_SCHEDULED}" to ${deliveredCount}/${userIDs.length} member(s) for "${meeting.Name}"`
+    );
+}
+
+async function loadStandardScheduledMeeting(
+    meetingID: string,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<mjBizAppsTasksMeetingEntity | null> {
     const meeting = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings', contextUser);
-    if (!(await meeting.Load(link.MeetingID)) || meeting.Status !== 'Scheduled') {
-        return;
+    if (!(await meeting.Load(meetingID)) || meeting.Status !== 'Scheduled') {
+        return null;
     }
-
-    // Allow-list Standard visibility only; never broadcast Private or future restricted meetings
-    // to the broader committee roster (explicit attendees already receive Tasks' Meeting Invitation).
+    // Allow-list Standard visibility only so Private or future restricted meetings never broadcast.
     if (meeting.Visibility !== 'Standard') {
-        return;
+        return null;
     }
+    return meeting;
+}
 
-    const committeeID = link.RecordID;
-    const meetingID = link.MeetingID;
+async function loadMeetingLinkNotificationContext(
+    committeeID: string,
+    meetingID: string,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<{ committeeName: string; memberPersonIDs: string[]; attendeeRows: MeetingAttendeeRow[] } | null> {
     const rv = RunView.FromMetadataProvider(md);
-
-    // Batch independent lookups in a single RunViews call (Committee Name, Open Terms, Meeting Attendees).
     const [commRes, termsRes, attendeesRes] = await rv.RunViews(
         [
             {
@@ -359,42 +420,53 @@ export async function handleMeetingLinkSave(event: BaseEntityEvent): Promise<voi
         contextUser
     );
 
-    // Fail closed if attendees cannot be loaded so we never double-notify already invited attendees.
     if (!attendeesRes?.Success) {
         LogError(
             `[Committees] Failed to load meeting attendees for dedup on meeting ${meetingID}; skipping broadcast: ${
                 attendeesRes?.ErrorMessage ?? 'unknown error'
             }`
         );
-        return;
+        return null;
+    }
+    const attendeeRows = (attendeesRes.Results ?? []) as MeetingAttendeeRow[];
+    if (attendeeRows.length >= MAX_ATTENDEE_ROWS) {
+        LogError(`[Committees] Meeting attendee query hit cap (${MAX_ATTENDEE_ROWS}) on meeting ${meetingID}; dedup may be incomplete.`);
     }
 
     if (!termsRes?.Success) {
         LogError(
             `[Committees] Failed to load open terms for committee ${committeeID}: ${termsRes?.ErrorMessage ?? 'unknown error'}`
         );
-        return;
+        return null;
     }
-
     const termIDs = extractValidGuids(((termsRes.Results ?? []) as Array<{ ID: string }>).map((t) => t.ID));
-    if (termIDs.length === 0) {
-        return;
-    }
-
     const memberPersonIDs = await getActiveMemberPersonIDsForTerms(committeeID, termIDs, contextUser, rv);
     if (memberPersonIDs.length === 0) {
-        return;
+        return null;
     }
 
+    const committeeName = commRes?.Success
+        ? (((commRes.Results ?? []) as CommitteeNameRow[])[0]?.Name ?? 'Committee')
+        : 'Committee';
+    return { committeeName, memberPersonIDs, attendeeRows };
+}
+
+async function resolveUninvitedMemberUserIDs(
+    memberPersonIDs: string[],
+    attendeeRows: MeetingAttendeeRow[],
+    organizerPersonID: string | null | undefined,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<string[]> {
     const invitedPersonIDs = new Set<string>();
     const invitedUserIDs = new Set<string>();
-    if (meeting.OrganizerPersonID && GUID_PATTERN.test(meeting.OrganizerPersonID)) {
-        invitedPersonIDs.add(meeting.OrganizerPersonID.toLowerCase());
+    if (organizerPersonID && GUID_PATTERN.test(organizerPersonID)) {
+        invitedPersonIDs.add(organizerPersonID.toLowerCase());
     }
     if (contextUser.ID && GUID_PATTERN.test(contextUser.ID)) {
         invitedUserIDs.add(contextUser.ID.toLowerCase());
     }
-    for (const row of (attendeesRes.Results ?? []) as MeetingAttendeeRow[]) {
+    for (const row of attendeeRows) {
         if (row.PersonID && GUID_PATTERN.test(row.PersonID)) {
             invitedPersonIDs.add(row.PersonID.toLowerCase());
         }
@@ -405,52 +477,43 @@ export async function handleMeetingLinkSave(event: BaseEntityEvent): Promise<voi
 
     const uninvitedPersonIDs = memberPersonIDs.filter((id) => !invitedPersonIDs.has(id.toLowerCase()));
     if (uninvitedPersonIDs.length === 0) {
-        return;
+        return [];
     }
 
     const resolvedUserIDs = await getLinkedUserIDsForPeople(uninvitedPersonIDs, contextUser, md);
-    const userIDs = resolvedUserIDs.filter((id) => !invitedUserIDs.has(id.toLowerCase()));
-    if (userIDs.length === 0) {
-        return;
-    }
+    return resolvedUserIDs.filter((id) => !invitedUserIDs.has(id.toLowerCase()));
+}
 
-    const committeeName = commRes?.Success
-        ? (((commRes.Results ?? []) as CommitteeNameRow[])[0]?.Name ?? 'Committee')
-        : 'Committee';
+function buildMeetingScheduledPayload(
+    meetingID: string,
+    committeeID: string,
+    committeeName: string,
+    meeting: mjBizAppsTasksMeetingEntity
+): Omit<Edge10SendNotificationParams, 'userId'> {
     const dateStr = formatDate(meeting.StartsAt);
-    const notifTitle = `Meeting Scheduled: ${meeting.Name}`;
-    const notifMessage = `A meeting "${meeting.Name}" has been scheduled for ${dateStr} in ${committeeName}.`;
-
-    const deliveredCount = await sendCommitteeNotifications(
-        userIDs,
-        {
-            typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MEETING_SCHEDULED,
-            title: notifTitle,
-            message: notifMessage,
-            resourceRecordId: meetingID,
-            resourceEntityName: 'MJ_BizApps_Tasks: Meetings',
-            resourceConfiguration: {
-                entity: 'MJ_BizApps_Tasks: Meetings',
-                recordId: meetingID,
-                committeeId: committeeID,
-                committeeName,
-            },
-            priority: 'Normal',
-            needsAction: false,
-            templateData: {
-                meetingId: meetingID,
-                meetingName: meeting.Name,
-                startsAt: dateStr,
-                committeeId: committeeID,
-                committeeName,
-            },
+    return {
+        typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MEETING_SCHEDULED,
+        title: `Meeting Scheduled: ${meeting.Name}`,
+        message: `A meeting "${meeting.Name}" has been scheduled for ${dateStr} in ${committeeName}.`,
+        resourceRecordId: meetingID,
+        resourceEntityName: 'MJ_BizApps_Tasks: Meetings',
+        resourceConfiguration: {
+            entity: 'MJ_BizApps_Tasks: Meetings',
+            recordId: meetingID,
+            committeeId: committeeID,
+            committeeName,
         },
-        contextUser,
-        md
-    );
-    LogStatus(
-        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.MEETING_SCHEDULED}" to ${deliveredCount}/${userIDs.length} member(s) for "${meeting.Name}"`
-    );
+        priority: 'Normal',
+        needsAction: false,
+        allowFallbackEmail: true,
+        templateData: {
+            meetingId: meetingID,
+            meetingName: meeting.Name,
+            startsAt: dateStr,
+            committeeId: committeeID,
+            committeeName,
+        },
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -543,16 +606,24 @@ export async function handleVotingElectionSave(event: BaseEntityEvent): Promise<
         return;
     }
 
+    // Snapshot immutable election state at enqueue time so queued tasks never read later mutations.
+    const snapshot: ElectionSnapshot = {
+        id: election.ID,
+        name: election.Name,
+        status: election.Status,
+        resultsTiming: election.ResultsTiming,
+        resultsAudience: election.ResultsAudience,
+    };
     const md = resolveMetadataProvider(election);
-    await enqueueVotingElectionSync(election.ID, () => processVotingElectionSave(election, contextUser, md));
+    await enqueueVotingElectionSync(snapshot.id, () => processVotingElectionSave(snapshot, contextUser, md));
 }
 
 async function processVotingElectionSave(
-    election: mjBizAppsVotingElectionEntity,
+    election: ElectionSnapshot,
     contextUser: UserInfo,
     md: IMetadataProvider
 ): Promise<void> {
-    if (!GUID_PATTERN.test(election.ID)) {
+    if (!GUID_PATTERN.test(election.id)) {
         return;
     }
 
@@ -560,7 +631,7 @@ async function processVotingElectionSave(
     const motionRes = await rv.RunView<MotionSyncRow>(
         {
             EntityName: 'Committees: Motions',
-            ExtraFilter: `VotingElectionID = '${election.ID}'`,
+            ExtraFilter: `VotingElectionID = '${election.id}'`,
             Fields: ['ID', 'Name', 'CommitteeID', 'MeetingID', 'Result', 'ResultSummary'],
             MaxRows: 20,
             ResultType: 'simple',
@@ -571,26 +642,87 @@ async function processVotingElectionSave(
         return;
     }
 
+    const syncedItems = await syncMotionsForElection(motionRes.Results, contextUser, md);
+    if (syncedItems.length === 0 || !isElectionAudienceBroadcastAllowed(election)) {
+        return;
+    }
+
+    await notifySyncedMotionsForElection(syncedItems, election, contextUser, md);
+}
+
+async function syncMotionsForElection(
+    motions: MotionSyncRow[],
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<SyncedMotionItem[]> {
     const motionService = new MotionService();
-    for (const row of motionRes.Results) {
+    const eligible: SyncedMotionItem[] = [];
+    for (const row of motions) {
         if (!GUID_PATTERN.test(row.ID)) continue;
         const sync = await motionService.SyncMotionResultsFromVoting(row.ID, contextUser, md);
         if (!sync.Success) {
             LogError(`[Committees] Voting tally sync failed for motion ${row.ID}: ${sync.ErrorMessage ?? 'unknown error'}`);
             continue;
         }
-
-        if (!sync.Synced || !sync.Visible || !sync.IsFinal) {
-            continue;
+        if (sync.Synced && sync.Visible && sync.IsFinal) {
+            eligible.push({ row, sync });
         }
+    }
+    return eligible;
+}
 
-        // Enforce Voting's ResultsTiming and ResultsAudience before notifying non-admin members.
-        if (!isElectionAudienceBroadcastAllowed(election)) {
-            continue;
-        }
+/**
+ * Explicit allow-list for Voting's `ResultsTiming` and `ResultsAudience` against `Election.Status`.
+ * Fails closed on `AdministratorsOnly`, `Administrators`, or any unrecognized/future value.
+ */
+function isElectionAudienceBroadcastAllowed(election: ElectionSnapshot): boolean {
+    if (!election.resultsTiming || !ALLOWED_BROADCAST_TIMINGS.has(election.resultsTiming)) {
+        return false;
+    }
+    if (!election.resultsAudience || !ALLOWED_BROADCAST_AUDIENCES.has(election.resultsAudience)) {
+        return false;
+    }
+    return election.status === 'Closed' || election.status === 'Tallied' || election.status === 'Certified';
+}
 
+async function notifySyncedMotionsForElection(
+    items: SyncedMotionItem[],
+    election: ElectionSnapshot,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<void> {
+    // Load election-level audience and cross-instance dedup state ONCE before notifying motions.
+    const [audienceScope, existingNotifiedMotionIDs, meetingCommitteeMap] = await Promise.all([
+        loadElectionAudienceScope(election, contextUser, md),
+        loadExistingNotifiedMotionIDs(items.map((i) => i.row.ID), contextUser, md),
+        loadMeetingCommitteeMap(items.map((i) => i.row), contextUser, md),
+    ]);
+    if (!audienceScope.ok) {
+        return;
+    }
+
+    const committeeIDs = extractValidGuids(
+        items.map((i) => resolveCommitteeIDFromMap(i.row, meetingCommitteeMap))
+    );
+    if (committeeIDs.length === 0) {
+        return;
+    }
+
+    const committeeContexts = await loadCommitteeRosterContexts(committeeIDs, contextUser, md);
+
+    for (const { row, sync } of items) {
         try {
-            await notifyMotionTallyCertified(row, election, sync, contextUser, md);
+            await notifySingleMotionTally(
+                row,
+                election,
+                sync,
+                existingNotifiedMotionIDs,
+                audienceScope,
+                meetingCommitteeMap,
+                committeeContexts,
+                contextUser,
+                md
+            );
         } catch (err) {
             LogError(
                 `[Committees] Failed to send "${COMMITTEE_NOTIFICATION_TYPES.MOTION_TALLY_CERTIFIED}" for motion ${row.ID}: ${
@@ -601,207 +733,38 @@ async function processVotingElectionSave(
     }
 }
 
-/**
- * Returns true only when Voting's `ResultsTiming` and `ResultsAudience` permit non-admin
- * result visibility (fails closed on `AdministratorsOnly`, `Administrators`, or unknown values).
- */
-function isElectionAudienceBroadcastAllowed(election: mjBizAppsVotingElectionEntity): boolean {
-    if (election.ResultsTiming === 'AdministratorsOnly') {
-        return false;
-    }
-    const audience = election.ResultsAudience;
-    return (
-        audience === 'HostMembers' ||
-        audience === 'Public' ||
-        audience === 'Eligible' ||
-        audience === 'Voters'
-    );
-}
-
-/**
- * Resolves the authorized recipient PersonIDs for a motion tally notification by intersecting
- * active committee members with `Election.ResultsAudience`:
- * - `HostMembers` / `Public` -> all active committee members
- * - `Eligible`               -> active committee members on `MJ_BizApps_Voting: Eligible Voters`
- * - `Voters`                 -> active committee members who recorded a `MJ_BizApps_Voting: Participations` entry
- * Fails closed (returns empty array) on any query error or unsupported audience.
- */
-async function resolveAuthorizedTallyRecipientPersonIDs(
-    committeeID: string,
-    election: mjBizAppsVotingElectionEntity,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<string[]> {
-    const memberPersonIDs = await getCommitteeMemberPersonIDs(committeeID, contextUser, md);
-    if (memberPersonIDs.length === 0) {
-        return [];
-    }
-
-    const audience = election.ResultsAudience;
-    if (audience === 'HostMembers' || audience === 'Public') {
-        return memberPersonIDs;
-    }
-
-    if (!GUID_PATTERN.test(election.ID)) {
-        return [];
-    }
-
-    const rv = RunView.FromMetadataProvider(md);
-    if (audience === 'Eligible') {
-        const eligibleRes = await rv.RunView<EligibleVoterRow>(
-            {
-                EntityName: 'MJ_BizApps_Voting: Eligible Voters',
-                ExtraFilter: `ElectionID = '${election.ID}'`,
-                Fields: ['ID', 'PersonID'],
-                MaxRows: MAX_ATTENDEE_ROWS,
-                ResultType: 'simple',
-            },
-            contextUser
-        );
-        if (!eligibleRes.Success) {
-            LogError(
-                `[Committees] Failed to load eligible voters for election ${election.ID}; skipping tally broadcast: ${
-                    eligibleRes.ErrorMessage ?? 'unknown error'
-                }`
-            );
-            return [];
-        }
-        const allowed = new Set<string>(
-            extractValidGuids((eligibleRes.Results ?? []).map((r) => r.PersonID)).map((id) => id.toLowerCase())
-        );
-        return memberPersonIDs.filter((id) => allowed.has(id.toLowerCase()));
-    }
-
-    if (audience === 'Voters') {
-        const [eligibleRes, participationRes] = await rv.RunViews(
-            [
-                {
-                    EntityName: 'MJ_BizApps_Voting: Eligible Voters',
-                    ExtraFilter: `ElectionID = '${election.ID}'`,
-                    Fields: ['ID', 'PersonID'],
-                    MaxRows: MAX_ATTENDEE_ROWS,
-                    ResultType: 'simple',
-                },
-                {
-                    EntityName: 'MJ_BizApps_Voting: Participations',
-                    ExtraFilter: `ElectionID = '${election.ID}'`,
-                    Fields: ['EligibleVoterID'],
-                    MaxRows: MAX_ATTENDEE_ROWS,
-                    ResultType: 'simple',
-                },
-            ],
-            contextUser
-        );
-        if (!eligibleRes?.Success || !participationRes?.Success) {
-            LogError(
-                `[Committees] Failed to load voter participation for election ${election.ID}; skipping tally broadcast.`
-            );
-            return [];
-        }
-        const voterIdToPerson = new Map<string, string>();
-        for (const row of (eligibleRes.Results ?? []) as EligibleVoterRow[]) {
-            if (row.ID && GUID_PATTERN.test(row.ID) && row.PersonID && GUID_PATTERN.test(row.PersonID)) {
-                voterIdToPerson.set(row.ID.toLowerCase(), row.PersonID.toLowerCase());
-            }
-        }
-        const participatedPersonIDs = new Set<string>();
-        for (const row of (participationRes.Results ?? []) as ParticipationRow[]) {
-            if (row.EligibleVoterID && GUID_PATTERN.test(row.EligibleVoterID)) {
-                const personID = voterIdToPerson.get(row.EligibleVoterID.toLowerCase());
-                if (personID) {
-                    participatedPersonIDs.add(personID);
-                }
-            }
-        }
-        return memberPersonIDs.filter((id) => participatedPersonIDs.has(id.toLowerCase()));
-    }
-
-    return [];
-}
-
-/**
- * Checks whether a `Committees: Motion Tally Certified` notification already exists for `motionID`
- * across all MJAPI instances (read-only RunView). Returns `null` if the check failed so callers
- * can fall back to the motion-state transition check.
- */
-async function hasExistingMotionTallyNotification(
-    motionID: string,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<boolean | null> {
-    if (!GUID_PATTERN.test(motionID)) {
-        return null;
-    }
-    try {
-        const rv = RunView.FromMetadataProvider(md);
-        const queryUser = resolveSystemOrContextUser(contextUser);
-        const existingRes = await rv.RunView<ExistingNotificationRow>(
-            {
-                EntityName: 'MJ: User Notifications',
-                ExtraFilter: `ResourceRecordID = '${motionID}' AND NotificationTypeID = '${COMMITTEE_NOTIFICATION_TYPE_IDS.MOTION_TALLY_CERTIFIED}'`,
-                Fields: ['ID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-            queryUser
-        );
-        if (!existingRes.Success) {
-            return null;
-        }
-        return (existingRes.Results?.length ?? 0) > 0;
-    } catch {
-        return null;
-    }
-}
-
-async function notifyMotionTallyCertified(
+async function notifySingleMotionTally(
     motionRow: MotionSyncRow,
-    election: mjBizAppsVotingElectionEntity,
+    election: ElectionSnapshot,
     sync: SyncMotionResultsResult,
+    existingNotifiedMotionIDs: Set<string> | null,
+    audienceScope: ElectionAudienceScope,
+    meetingCommitteeMap: Map<string, string>,
+    committeeContexts: Map<string, { name: string; memberPersonIDs: string[] }>,
     contextUser: UserInfo,
     md: IMetadataProvider
 ): Promise<void> {
-    const previousResult = motionRow.Result ?? 'Pending';
-    const previousSummary = motionRow.ResultSummary ?? null;
     const outcomeLabel = sync.Result ?? 'Finalized';
-    const yesCount = sync.YesCount ?? 0;
-    const noCount = sync.NoCount ?? 0;
-    const abstainCount = sync.AbstainCount ?? 0;
-    // Aggregate tally only — never include individual voter identities or roll-call attribution
-    // so Confidential and Secret election anonymity invariants are preserved.
-    const tallyDetail = sync.ResultSummary || `${yesCount} Yes, ${noCount} No, ${abstainCount} Abstain.`;
-
-    const tallyRecountChanged =
-        previousResult !== 'Pending' &&
-        ((sync.Result != null && sync.Result !== previousResult) ||
-            (sync.ResultSummary != null && sync.ResultSummary !== previousSummary));
-
+    const tallyDetail = buildAggregateTallySummary(sync);
     const dedupKey = `${motionRow.ID.toLowerCase()}:${outcomeLabel}:${tallyDetail}`;
-    if (notifiedMotionTallies.has(dedupKey)) {
+
+    if (shouldSkipDuplicateMotionNotification(motionRow, sync, existingNotifiedMotionIDs, dedupKey)) {
         return;
     }
 
-    // Durable cross-instance dedup: if a notification for this motion already exists and
-    // this sync is not a recount change, skip to avoid duplicate notices across Closed -> Tallied -> Certified
-    // or multi-instance MJAPI deployments. Even if a UI caller previously synced Motion.Result via
-    // syncWhileRunning, 0 existing notification rows ensures the first final tally still notifies once.
-    if (!tallyRecountChanged) {
-        const alreadyNotified = await hasExistingMotionTallyNotification(motionRow.ID, contextUser, md);
-        if (alreadyNotified === true) {
-            recordNotifiedMotionTally(dedupKey);
-            return;
-        }
-        if (alreadyNotified === null && previousResult !== 'Pending') {
-            return;
-        }
-    }
-
-    const committeeID = await resolveCommitteeIDForMotionRow(motionRow, contextUser, md);
+    const committeeID = resolveCommitteeIDFromMap(motionRow, meetingCommitteeMap);
     if (!committeeID) {
         return;
     }
+    const ctx = committeeContexts.get(committeeID.toLowerCase());
+    if (!ctx || ctx.memberPersonIDs.length === 0) {
+        return;
+    }
 
-    const recipientPersonIDs = await resolveAuthorizedTallyRecipientPersonIDs(committeeID, election, contextUser, md);
+    const recipientPersonIDs =
+        audienceScope.allowedPersonIDs === null
+            ? ctx.memberPersonIDs
+            : ctx.memberPersonIDs.filter((id) => audienceScope.allowedPersonIDs!.has(id.toLowerCase()));
     if (recipientPersonIDs.length === 0) {
         return;
     }
@@ -811,58 +774,397 @@ async function notifyMotionTallyCertified(
         return;
     }
 
-    const committeeName = await getCommitteeName(committeeID, contextUser, md);
-    const motionName = motionRow.Name || election.Name || 'Motion';
-    const isCertified = election.Status === 'Certified';
-    const notifTitle = isCertified
-        ? `Motion Tally Certified: ${motionName}`
-        : `Motion Tally Finalized: ${motionName}`;
-    const stateVerb = isCertified ? 'certified' : 'finalized';
-    const notifMessage = `The vote on "${motionName}" in ${committeeName} is ${stateVerb} (${outcomeLabel}): ${tallyDetail}`;
-
-    const deliveredCount = await sendCommitteeNotifications(
-        userIDs,
-        {
-            typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MOTION_TALLY_CERTIFIED,
-            title: notifTitle,
-            message: notifMessage,
-            resourceRecordId: motionRow.ID,
-            resourceEntityName: 'Committees: Motions',
-            resourceConfiguration: {
-                entity: 'Committees: Motions',
-                recordId: motionRow.ID,
-                committeeId: committeeID,
-                electionId: election.ID,
-                committeeName,
-                result: outcomeLabel,
-                electionStatus: election.Status,
-            },
-            priority: 'Normal',
-            needsAction: false,
-            templateData: {
-                motionId: motionRow.ID,
-                motionName,
-                committeeId: committeeID,
-                committeeName,
-                electionId: election.ID,
-                electionStatus: election.Status,
-                result: outcomeLabel,
-                yesCount,
-                noCount,
-                abstainCount,
-                resultSummary: tallyDetail,
-            },
-        },
-        contextUser,
-        md
-    );
-
+    const payload = buildMotionTallyPayload(motionRow, election, sync, committeeID, ctx.name, outcomeLabel, tallyDetail);
+    const deliveredCount = await sendCommitteeNotifications(userIDs, payload, contextUser, md);
     if (deliveredCount > 0) {
         recordNotifiedMotionTally(dedupKey);
     }
     LogStatus(
-        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.MOTION_TALLY_CERTIFIED}" to ${deliveredCount}/${userIDs.length} member(s) for motion "${motionName}"`
+        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.MOTION_TALLY_CERTIFIED}" to ${deliveredCount}/${userIDs.length} member(s) for motion "${motionRow.Name || election.name || 'Motion'}"`
     );
+}
+
+function shouldSkipDuplicateMotionNotification(
+    motionRow: MotionSyncRow,
+    sync: SyncMotionResultsResult,
+    existingNotifiedMotionIDs: Set<string> | null,
+    dedupKey: string
+): boolean {
+    if (notifiedMotionTallies.has(dedupKey)) {
+        return true;
+    }
+    const previousResult = motionRow.Result ?? 'Pending';
+    const previousSummary = motionRow.ResultSummary ?? null;
+    const tallyRecountChanged =
+        previousResult !== 'Pending' &&
+        ((sync.Result != null && sync.Result !== previousResult) ||
+            (sync.ResultSummary != null && sync.ResultSummary !== previousSummary));
+    if (tallyRecountChanged) {
+        return false;
+    }
+
+    if (existingNotifiedMotionIDs !== null) {
+        if (existingNotifiedMotionIDs.has(motionRow.ID.toLowerCase())) {
+            recordNotifiedMotionTally(dedupKey);
+            return true;
+        }
+        return false;
+    }
+
+    if (previousResult !== 'Pending') {
+        LogStatus(
+            `[Committees] Durable dedup query unavailable and motion ${motionRow.ID} already had Result='${previousResult}'; skipping tally notification (fail-closed).`
+        );
+        return true;
+    }
+    return false;
+}
+
+function buildAggregateTallySummary(sync: SyncMotionResultsResult): string {
+    const yesCount = sync.YesCount ?? 0;
+    const noCount = sync.NoCount ?? 0;
+    const abstainCount = sync.AbstainCount ?? 0;
+    // Aggregate counts only — never include individual voter identities or roll-call attribution.
+    return sync.ResultSummary || `${yesCount} Yes, ${noCount} No, ${abstainCount} Abstain.`;
+}
+
+function buildMotionTallyPayload(
+    motionRow: MotionSyncRow,
+    election: ElectionSnapshot,
+    sync: SyncMotionResultsResult,
+    committeeID: string,
+    committeeName: string,
+    outcomeLabel: string,
+    tallyDetail: string
+): Omit<Edge10SendNotificationParams, 'userId'> {
+    const motionName = motionRow.Name || election.name || 'Motion';
+    const isCertified = election.status === 'Certified';
+    const notifTitle = isCertified
+        ? `Motion Tally Certified: ${motionName}`
+        : `Motion Tally Finalized: ${motionName}`;
+    const stateVerb = isCertified ? 'certified' : 'finalized';
+
+    return {
+        typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.MOTION_TALLY_CERTIFIED,
+        title: notifTitle,
+        message: `The vote on "${motionName}" in ${committeeName} is ${stateVerb} (${outcomeLabel}): ${tallyDetail}`,
+        resourceRecordId: motionRow.ID,
+        resourceEntityName: 'Committees: Motions',
+        resourceConfiguration: {
+            entity: 'Committees: Motions',
+            recordId: motionRow.ID,
+            committeeId: committeeID,
+            electionId: election.id,
+            committeeName,
+            result: outcomeLabel,
+            electionStatus: election.status,
+        },
+        priority: 'Normal',
+        needsAction: false,
+        templateData: {
+            motionId: motionRow.ID,
+            motionName,
+            committeeId: committeeID,
+            committeeName,
+            electionId: election.id,
+            electionStatus: election.status,
+            result: outcomeLabel,
+            yesCount: sync.YesCount ?? 0,
+            noCount: sync.NoCount ?? 0,
+            abstainCount: sync.AbstainCount ?? 0,
+            resultSummary: tallyDetail,
+        },
+    };
+}
+
+/**
+ * Loads the per-election `ResultsAudience` filter once per election save.
+ * Fails closed (`ok: false`) on any query failure or unsupported audience.
+ */
+async function loadElectionAudienceScope(
+    election: ElectionSnapshot,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<ElectionAudienceScope> {
+    if (election.resultsAudience === 'HostMembers' || election.resultsAudience === 'Public') {
+        return { ok: true, allowedPersonIDs: null };
+    }
+    if (!GUID_PATTERN.test(election.id)) {
+        return { ok: false, allowedPersonIDs: null };
+    }
+
+    const rv = RunView.FromMetadataProvider(md);
+    if (election.resultsAudience === 'Eligible') {
+        return loadEligibleAudiencePersonIDs(election.id, contextUser, rv);
+    }
+    if (election.resultsAudience === 'Voters') {
+        return loadParticipatingVoterPersonIDs(election.id, contextUser, rv);
+    }
+    return { ok: false, allowedPersonIDs: null };
+}
+
+async function loadEligibleAudiencePersonIDs(
+    electionID: string,
+    contextUser: UserInfo,
+    rv: RunView
+): Promise<ElectionAudienceScope> {
+    const eligibleRes = await rv.RunView<EligibleVoterRow>(
+        {
+            EntityName: 'MJ_BizApps_Voting: Eligible Voters',
+            ExtraFilter: `ElectionID = '${electionID}'`,
+            Fields: ['ID', 'PersonID'],
+            MaxRows: MAX_ATTENDEE_ROWS,
+            ResultType: 'simple',
+        },
+        contextUser
+    );
+    if (!eligibleRes.Success) {
+        LogError(`[Committees] Failed to load eligible voters for election ${electionID}; skipping tally broadcast.`);
+        return { ok: false, allowedPersonIDs: null };
+    }
+    const rows = eligibleRes.Results ?? [];
+    if (rows.length >= MAX_ATTENDEE_ROWS) {
+        LogError(`[Committees] Eligible voters query hit cap (${MAX_ATTENDEE_ROWS}) for election ${electionID}.`);
+    }
+    const allowed = new Set<string>(extractValidGuids(rows.map((r) => r.PersonID)).map((id) => id.toLowerCase()));
+    return { ok: true, allowedPersonIDs: allowed };
+}
+
+async function loadParticipatingVoterPersonIDs(
+    electionID: string,
+    contextUser: UserInfo,
+    rv: RunView
+): Promise<ElectionAudienceScope> {
+    const [eligibleRes, participationRes] = await rv.RunViews(
+        [
+            {
+                EntityName: 'MJ_BizApps_Voting: Eligible Voters',
+                ExtraFilter: `ElectionID = '${electionID}'`,
+                Fields: ['ID', 'PersonID'],
+                MaxRows: MAX_ATTENDEE_ROWS,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'MJ_BizApps_Voting: Participations',
+                ExtraFilter: `ElectionID = '${electionID}'`,
+                Fields: ['EligibleVoterID'],
+                MaxRows: MAX_ATTENDEE_ROWS,
+                ResultType: 'simple',
+            },
+        ],
+        contextUser
+    );
+    if (!eligibleRes?.Success || !participationRes?.Success) {
+        LogError(`[Committees] Failed to load voter participation for election ${electionID}; skipping tally broadcast.`);
+        return { ok: false, allowedPersonIDs: null };
+    }
+    const eligibleRows = (eligibleRes.Results ?? []) as EligibleVoterRow[];
+    const participationRows = (participationRes.Results ?? []) as ParticipationRow[];
+    if (eligibleRows.length >= MAX_ATTENDEE_ROWS || participationRows.length >= MAX_ATTENDEE_ROWS) {
+        LogError(`[Committees] Voter participation query hit cap (${MAX_ATTENDEE_ROWS}) for election ${electionID}.`);
+    }
+
+    const voterIdToPerson = new Map<string, string>();
+    for (const row of eligibleRows) {
+        if (row.ID && GUID_PATTERN.test(row.ID) && row.PersonID && GUID_PATTERN.test(row.PersonID)) {
+            voterIdToPerson.set(row.ID.toLowerCase(), row.PersonID.toLowerCase());
+        }
+    }
+    const participated = new Set<string>();
+    for (const row of participationRows) {
+        if (row.EligibleVoterID && GUID_PATTERN.test(row.EligibleVoterID)) {
+            const personID = voterIdToPerson.get(row.EligibleVoterID.toLowerCase());
+            if (personID) participated.add(personID);
+        }
+    }
+    return { ok: true, allowedPersonIDs: participated };
+}
+
+/**
+ * Batched cross-instance read-only dedup check against `MJ: User Notifications` for a set of motion IDs.
+ * Returns `null` on query failure so callers fall back cleanly.
+ */
+async function loadExistingNotifiedMotionIDs(
+    motionIDs: string[],
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<Set<string> | null> {
+    const validIDs = extractValidGuids(motionIDs);
+    if (validIDs.length === 0) {
+        return new Set<string>();
+    }
+    try {
+        const rv = RunView.FromMetadataProvider(md);
+        const queryUser = resolveSystemOrContextUser(contextUser);
+        const inList = validIDs.map((id) => `'${id}'`).join(',');
+        const existingRes = await rv.RunView<ExistingNotificationRow>(
+            {
+                EntityName: 'MJ: User Notifications',
+                ExtraFilter: `ResourceRecordID IN (${inList}) AND NotificationTypeID = '${COMMITTEE_NOTIFICATION_TYPE_IDS.MOTION_TALLY_CERTIFIED}'`,
+                Fields: ['ResourceRecordID'],
+                MaxRows: MAX_ROWS,
+                ResultType: 'simple',
+            },
+            queryUser
+        );
+        if (!existingRes.Success) {
+            return null;
+        }
+        return new Set<string>(
+            extractValidGuids((existingRes.Results ?? []).map((r) => r.ResourceRecordID)).map((id) => id.toLowerCase())
+        );
+    } catch {
+        return null;
+    }
+}
+
+async function loadMeetingCommitteeMap(
+    motions: MotionSyncRow[],
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    const meetingIDs = extractValidGuids(
+        motions.filter((m) => !m.CommitteeID || !GUID_PATTERN.test(m.CommitteeID)).map((m) => m.MeetingID)
+    );
+    if (meetingIDs.length === 0) {
+        return result;
+    }
+
+    const rv = RunView.FromMetadataProvider(md);
+    const inList = meetingIDs.map((id) => `'${id}'`).join(',');
+    const [govRes, linkRes] = await rv.RunViews(
+        [
+            {
+                EntityName: 'Committees: Meeting Governances',
+                ExtraFilter: `MeetingID IN (${inList})`,
+                Fields: ['MeetingID', 'CommitteeID'],
+                MaxRows: MAX_ROWS,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: MEETING_LINKS_ENTITY,
+                ExtraFilter: `MeetingID IN (${inList}) AND EntityID = '${COMMITTEES_ENTITY_ID}'`,
+                Fields: ['MeetingID', 'RecordID'],
+                MaxRows: MAX_ROWS,
+                ResultType: 'simple',
+            },
+        ],
+        contextUser
+    );
+    if (linkRes?.Success) {
+        for (const row of (linkRes.Results ?? []) as MeetingLinkCommitteeRow[]) {
+            if (row.MeetingID && row.RecordID && GUID_PATTERN.test(row.MeetingID) && GUID_PATTERN.test(row.RecordID)) {
+                result.set(row.MeetingID.toLowerCase(), row.RecordID);
+            }
+        }
+    }
+    if (govRes?.Success) {
+        for (const row of (govRes.Results ?? []) as MeetingGovernanceCommitteeRow[]) {
+            if (row.MeetingID && row.CommitteeID && GUID_PATTERN.test(row.MeetingID) && GUID_PATTERN.test(row.CommitteeID)) {
+                result.set(row.MeetingID.toLowerCase(), row.CommitteeID);
+            }
+        }
+    }
+    return result;
+}
+
+function resolveCommitteeIDFromMap(motionRow: MotionSyncRow, meetingCommitteeMap: Map<string, string>): string | null {
+    if (motionRow.CommitteeID && GUID_PATTERN.test(motionRow.CommitteeID)) {
+        return motionRow.CommitteeID;
+    }
+    if (motionRow.MeetingID && GUID_PATTERN.test(motionRow.MeetingID)) {
+        return meetingCommitteeMap.get(motionRow.MeetingID.toLowerCase()) ?? null;
+    }
+    return null;
+}
+
+async function loadCommitteeRosterContexts(
+    committeeIDs: string[],
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<Map<string, { name: string; memberPersonIDs: string[] }>> {
+    const contexts = new Map<string, { name: string; memberPersonIDs: string[] }>();
+    const validCommitteeIDs = extractValidGuids(committeeIDs);
+    if (validCommitteeIDs.length === 0) {
+        return contexts;
+    }
+
+    const rv = RunView.FromMetadataProvider(md);
+    const inList = validCommitteeIDs.map((id) => `'${id}'`).join(',');
+    const [commRes, termsRes] = await rv.RunViews(
+        [
+            {
+                EntityName: 'Committees: Committees',
+                ExtraFilter: `ID IN (${inList})`,
+                Fields: ['ID', 'Name'],
+                MaxRows: validCommitteeIDs.length,
+                ResultType: 'simple',
+            },
+            {
+                EntityName: 'Committees: Terms',
+                ExtraFilter: `ParentID IN (${inList}) AND ClosedAt IS NULL`,
+                Fields: ['ID', 'ParentID'],
+                MaxRows: MAX_ROWS,
+                ResultType: 'simple',
+            },
+        ],
+        contextUser
+    );
+
+    const names = new Map<string, string>();
+    if (commRes?.Success) {
+        for (const row of (commRes.Results ?? []) as CommitteeNameRow[]) {
+            if (row.ID && GUID_PATTERN.test(row.ID)) {
+                names.set(row.ID.toLowerCase(), row.Name);
+            }
+        }
+    }
+
+    const termToCommittee = new Map<string, string>();
+    if (termsRes?.Success) {
+        for (const t of (termsRes.Results ?? []) as TermParentRow[]) {
+            if (t.ID && t.ParentID && GUID_PATTERN.test(t.ID) && GUID_PATTERN.test(t.ParentID)) {
+                termToCommittee.set(t.ID.toLowerCase(), t.ParentID.toLowerCase());
+            }
+        }
+    }
+
+    const membersByCommittee = new Map<string, string[]>();
+    const allTermIDs = [...termToCommittee.keys()];
+    if (allTermIDs.length > 0) {
+        const chunks = chunkArray(allTermIDs);
+        const memberBatches = await rv.RunViews(
+            chunks.map((chunk) => ({
+                EntityName: 'Committees: Memberships',
+                ExtraFilter: `TermID IN (${chunk.map((id) => `'${id}'`).join(',')}) AND Status = 'Active'`,
+                Fields: ['TermID', 'PersonID'],
+                MaxRows: MAX_ROWS,
+                ResultType: 'simple' as const,
+            })),
+            contextUser
+        );
+        for (const batch of memberBatches) {
+            if (!batch.Success) continue;
+            for (const row of (batch.Results ?? []) as Array<{ TermID: string; PersonID: string }>) {
+                const commKey = row.TermID ? termToCommittee.get(row.TermID.toLowerCase()) : undefined;
+                if (commKey && row.PersonID && GUID_PATTERN.test(row.PersonID)) {
+                    const list = membersByCommittee.get(commKey) ?? [];
+                    list.push(row.PersonID);
+                    membersByCommittee.set(commKey, list);
+                }
+            }
+        }
+    }
+
+    for (const committeeID of validCommitteeIDs) {
+        const key = committeeID.toLowerCase();
+        contexts.set(key, {
+            name: names.get(key) ?? 'Committee',
+            memberPersonIDs: extractValidGuids(membersByCommittee.get(key) ?? []),
+        });
+    }
+    return contexts;
 }
 
 // ---------------------------------------------------------------------------
@@ -882,92 +1184,139 @@ export async function handleCommentSave(event: BaseEntityEvent): Promise<void> {
 
     const comment = event.baseEntity as mjBizAppsCommitteesCommentEntity;
     const contextUser = comment.ContextCurrentUser;
-    if (!contextUser) {
-        return;
-    }
-
     const committeeID = comment.CommitteeID;
-    if (!committeeID || !GUID_PATTERN.test(committeeID)) {
+    if (!contextUser || !committeeID || !GUID_PATTERN.test(committeeID)) {
         return;
     }
 
     const md = resolveMetadataProvider(comment);
+    const { candidatePersonIDs, activeMemberPersonIDs } = await loadCommentCandidateContext(
+        comment,
+        committeeID,
+        contextUser,
+        md
+    );
+    if (candidatePersonIDs.length === 0 || activeMemberPersonIDs.length === 0) {
+        return;
+    }
+
+    // Security invariant: only active committee members may receive committee comment previews.
+    const activeSet = new Set<string>(activeMemberPersonIDs.map((id) => id.toLowerCase()));
+    const committeeRecipients = candidatePersonIDs.filter((id) => activeSet.has(id.toLowerCase()));
+    if (committeeRecipients.length === 0) {
+        return;
+    }
+
+    const userIDsToNotify = await resolveAuthorizedCommentUserIDs(comment, committeeRecipients, contextUser, md);
+    if (userIDsToNotify.length === 0) {
+        return;
+    }
+
+    const payload = buildCommentNotificationPayload(comment, committeeID);
+    const deliveredCount = await sendCommitteeNotifications(userIDsToNotify, payload, contextUser, md);
+    LogStatus(
+        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.COMMENT_AND_MENTION}" to ${deliveredCount}/${userIDsToNotify.length} user(s)`
+    );
+}
+
+async function loadCommentCandidateContext(
+    comment: mjBizAppsCommitteesCommentEntity,
+    committeeID: string,
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<{ candidatePersonIDs: string[]; activeMemberPersonIDs: string[] }> {
     const authorPersonID = comment.PersonID;
-    const commentText = comment.CommentText ?? '';
-    const committeeName = comment.Committee || 'Committee';
-    const preview = commentText.length > 80 ? commentText.substring(0, 80) + '...' : commentText;
+    const mentionedPersonIDs = comment.MentionedPersonIDs
+        ? parseMentionedPersonIDs(comment.MentionedPersonIDs).filter((id) => !UUIDsEqual(id, authorPersonID))
+        : [];
+    const hasParent = Boolean(comment.ParentCommentID && GUID_PATTERN.test(comment.ParentCommentID));
+    if (!hasParent && mentionedPersonIDs.length === 0) {
+        return { candidatePersonIDs: [], activeMemberPersonIDs: [] };
+    }
 
-    const rawRecipientPersonIDs: string[] = [];
+    const rv = RunView.FromMetadataProvider(md);
+    const queries: Array<{
+        EntityName: string;
+        ExtraFilter: string;
+        Fields: string[];
+        MaxRows: number;
+        ResultType: 'simple';
+    }> = [
+        {
+            EntityName: 'Committees: Terms',
+            ExtraFilter: `ParentID = '${committeeID}' AND ClosedAt IS NULL`,
+            Fields: ['ID'],
+            MaxRows: MAX_ROWS,
+            ResultType: 'simple',
+        },
+    ];
+    if (hasParent) {
+        queries.push({
+            EntityName: 'Committees: Comments',
+            ExtraFilter: `ID = '${comment.ParentCommentID}'`,
+            Fields: ['ID', 'PersonID', 'CommitteeID'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        });
+    }
 
-    const parentCommentID = comment.ParentCommentID;
-    if (parentCommentID && GUID_PATTERN.test(parentCommentID)) {
-        const parentRow = await getParentCommentInfo(parentCommentID, contextUser, md);
-        const sameCommittee =
-            parentRow?.CommitteeID != null && UUIDsEqual(parentRow.CommitteeID, committeeID);
+    const [termsRes, parentRes] = await rv.RunViews(queries, contextUser);
+    const rawCandidates = [...mentionedPersonIDs];
+    if (hasParent && parentRes?.Success) {
+        const parentRow = ((parentRes.Results ?? []) as ParentCommentRow[])[0];
+        const sameCommittee = parentRow?.CommitteeID != null && UUIDsEqual(parentRow.CommitteeID, committeeID);
         if (
             sameCommittee &&
-            parentRow?.PersonID &&
+            parentRow.PersonID &&
             GUID_PATTERN.test(parentRow.PersonID) &&
             !UUIDsEqual(parentRow.PersonID, authorPersonID)
         ) {
-            rawRecipientPersonIDs.push(parentRow.PersonID);
+            rawCandidates.push(parentRow.PersonID);
         }
     }
 
-    const mentionedJSON = comment.MentionedPersonIDs;
-    if (mentionedJSON) {
-        for (const id of parseMentionedPersonIDs(mentionedJSON)) {
-            if (!UUIDsEqual(id, authorPersonID)) {
-                rawRecipientPersonIDs.push(id);
-            }
-        }
+    const candidatePersonIDs = extractValidGuids(rawCandidates);
+    if (candidatePersonIDs.length === 0 || !termsRes?.Success) {
+        return { candidatePersonIDs: [], activeMemberPersonIDs: [] };
     }
 
-    const candidateRecipientPersonIDs = extractValidGuids(rawRecipientPersonIDs);
-    if (candidateRecipientPersonIDs.length === 0) {
-        return;
-    }
+    const termIDs = extractValidGuids(((termsRes.Results ?? []) as Array<{ ID: string }>).map((t) => t.ID));
+    const activeMemberPersonIDs = await getActiveMemberPersonIDsForTerms(committeeID, termIDs, contextUser, rv);
+    return { candidatePersonIDs, activeMemberPersonIDs };
+}
 
-    // Security invariant: only active committee members may receive committee comment previews
-    // (prevents leaking confidential discussion previews to arbitrary @mentioned outsiders).
-    const activeMemberPersonIDs = await getCommitteeMemberPersonIDs(committeeID, contextUser, md);
-    const allowedPersonIDs = new Set<string>(activeMemberPersonIDs.map((id) => id.toLowerCase()));
-    let authorizedPersonIDs = candidateRecipientPersonIDs.filter((id) => allowedPersonIDs.has(id.toLowerCase()));
-    if (authorizedPersonIDs.length === 0) {
-        return;
-    }
-
-    // If the comment is attached to a meeting, verify meeting visibility: comments on non-Standard
-    // (e.g., Private) meetings may only notify invited attendees of that meeting.
+async function resolveAuthorizedCommentUserIDs(
+    comment: mjBizAppsCommitteesCommentEntity,
+    committeeRecipients: string[],
+    contextUser: UserInfo,
+    md: IMetadataProvider
+): Promise<string[]> {
+    // If attached to a meeting, check visibility: non-Standard meetings restrict notices to invited attendees.
+    let privateMeetingParticipants: InvitedParticipantsResult | null = null;
     const meetingID = comment.MeetingID;
     if (meetingID && GUID_PATTERN.test(meetingID)) {
         const meeting = await md.GetEntityObject<mjBizAppsTasksMeetingEntity>('MJ_BizApps_Tasks: Meetings', contextUser);
         if (!(await meeting.Load(meetingID))) {
-            return;
+            return [];
         }
         if (meeting.Visibility !== 'Standard') {
-            const participants = await getInvitedMeetingParticipants(
+            privateMeetingParticipants = await getInvitedMeetingParticipants(
                 meetingID,
                 meeting.OrganizerPersonID,
                 contextUser,
                 md
             );
-            if (!participants.ok) {
-                return;
-            }
-            authorizedPersonIDs = authorizedPersonIDs.filter((id) => participants.personIDs.has(id.toLowerCase()));
-            if (authorizedPersonIDs.length === 0) {
-                return;
+            if (!privateMeetingParticipants.ok) {
+                return [];
             }
         }
     }
 
-    // Resolve recipient PersonIDs (plus authorPersonID when valid) in one batch so we can
-    // also exclude the author if multiple Person records resolve to the same MJ UserID.
+    const authorPersonID = comment.PersonID;
     const lookupPersonIDs =
         authorPersonID && GUID_PATTERN.test(authorPersonID)
-            ? [...authorizedPersonIDs, authorPersonID]
-            : authorizedPersonIDs;
+            ? [...committeeRecipients, authorPersonID]
+            : committeeRecipients;
     const personToUser = await resolveUserIDMapForPeople(lookupPersonIDs, contextUser, md);
     const authorUserID =
         authorPersonID && GUID_PATTERN.test(authorPersonID)
@@ -975,81 +1324,59 @@ export async function handleCommentSave(event: BaseEntityEvent): Promise<void> {
             : null;
 
     const candidateUserIDs: string[] = [];
-    for (const personID of authorizedPersonIDs) {
+    for (const personID of committeeRecipients) {
         const userID = personToUser.get(personID.toLowerCase());
-        if (userID && (!authorUserID || !UUIDsEqual(userID, authorUserID))) {
-            candidateUserIDs.push(userID);
+        if (!userID || (authorUserID && UUIDsEqual(userID, authorUserID))) {
+            continue;
         }
-    }
-    const userIDsToNotify = extractValidGuids(candidateUserIDs);
-    if (userIDsToNotify.length === 0) {
-        return;
+        if (privateMeetingParticipants !== null) {
+            const matchedByPerson = privateMeetingParticipants.personIDs.has(personID.toLowerCase());
+            const matchedByUser = privateMeetingParticipants.userIDs.has(userID.toLowerCase());
+            if (!matchedByPerson && !matchedByUser) {
+                continue;
+            }
+        }
+        candidateUserIDs.push(userID);
     }
 
+    return extractValidGuids(candidateUserIDs);
+}
+
+function buildCommentNotificationPayload(
+    comment: mjBizAppsCommitteesCommentEntity,
+    committeeID: string
+): Omit<Edge10SendNotificationParams, 'userId'> {
+    const commentText = comment.CommentText ?? '';
+    const committeeName = comment.Committee || 'Committee';
+    const preview = commentText.length > 80 ? commentText.substring(0, 80) + '...' : commentText;
     const authorName = comment.Person || 'Someone';
-    const notifTitle = `New comment in ${committeeName}`;
-    const notifMessage = `${authorName} commented: "${preview}"`;
     const hasCommentId = Boolean(comment.ID && GUID_PATTERN.test(comment.ID));
     const resourceEntityName = hasCommentId ? 'Committees: Comments' : 'Committees: Committees';
     const resourceRecordId = hasCommentId ? comment.ID : committeeID;
 
-    const deliveredCount = await sendCommitteeNotifications(
-        userIDsToNotify,
-        {
-            typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.COMMENT_AND_MENTION,
-            title: notifTitle,
-            message: notifMessage,
-            resourceRecordId,
-            resourceEntityName,
-            resourceConfiguration: {
-                entity: resourceEntityName,
-                recordId: resourceRecordId,
-                committeeId: committeeID,
-                meetingId: comment.MeetingID ?? undefined,
-                committeeName,
-            },
-            priority: 'Normal',
-            needsAction: false,
-            templateData: {
-                commentId: comment.ID,
-                committeeId: committeeID,
-                committeeName,
-                authorName,
-                preview,
-            },
+    return {
+        typeNameOrId: COMMITTEE_NOTIFICATION_TYPE_IDS.COMMENT_AND_MENTION,
+        title: `New comment in ${committeeName}`,
+        message: `${authorName} commented: "${preview}"`,
+        resourceRecordId,
+        resourceEntityName,
+        resourceConfiguration: {
+            entity: resourceEntityName,
+            recordId: resourceRecordId,
+            committeeId: committeeID,
+            meetingId: comment.MeetingID ?? undefined,
+            committeeName,
         },
-        contextUser,
-        md
-    );
-    LogStatus(
-        `[Committees] Sent "${COMMITTEE_NOTIFICATION_TYPES.COMMENT_AND_MENTION}" to ${deliveredCount}/${userIDsToNotify.length} user(s)`
-    );
-}
-
-async function getParentCommentInfo(
-    commentID: string,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<ParentCommentRow | null> {
-    if (!GUID_PATTERN.test(commentID)) {
-        return null;
-    }
-    const rv = RunView.FromMetadataProvider(md);
-    const result = await rv.RunView<ParentCommentRow>(
-        {
-            EntityName: 'Committees: Comments',
-            ExtraFilter: `ID='${commentID}'`,
-            Fields: ['ID', 'PersonID', 'CommitteeID'],
-            ResultType: 'simple',
-            MaxRows: 1,
+        priority: 'Normal',
+        needsAction: false,
+        templateData: {
+            commentId: comment.ID,
+            committeeId: committeeID,
+            committeeName,
+            authorName,
+            preview,
         },
-        contextUser
-    );
-
-    if (!result.Success || !result.Results || result.Results.length === 0) {
-        return null;
-    }
-    return result.Results[0];
+    };
 }
 
 function parseMentionedPersonIDs(json: string): string[] {
@@ -1068,71 +1395,6 @@ function parseMentionedPersonIDs(json: string): string[] {
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function getCommitteeName(
-    committeeID: string,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<string> {
-    if (!GUID_PATTERN.test(committeeID)) return 'Committee';
-    const rv = RunView.FromMetadataProvider(md);
-    const commRes = await rv.RunView<CommitteeNameRow>(
-        {
-            EntityName: 'Committees: Committees',
-            ExtraFilter: `ID = '${committeeID}'`,
-            Fields: ['Name'],
-            MaxRows: 1,
-            ResultType: 'simple',
-        },
-        contextUser
-    );
-    return commRes.Success ? (commRes.Results?.[0]?.Name ?? 'Committee') : 'Committee';
-}
-
-async function resolveCommitteeIDForMotionRow(
-    motionRow: MotionSyncRow,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<string | null> {
-    if (motionRow.CommitteeID && GUID_PATTERN.test(motionRow.CommitteeID)) {
-        return motionRow.CommitteeID;
-    }
-    if (!motionRow.MeetingID || !GUID_PATTERN.test(motionRow.MeetingID)) {
-        return null;
-    }
-
-    const rv = RunView.FromMetadataProvider(md);
-    const [govRes, linkRes] = await rv.RunViews(
-        [
-            {
-                EntityName: 'Committees: Meeting Governances',
-                ExtraFilter: `MeetingID = '${motionRow.MeetingID}'`,
-                Fields: ['CommitteeID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-            {
-                EntityName: MEETING_LINKS_ENTITY,
-                ExtraFilter: `MeetingID = '${motionRow.MeetingID}' AND EntityID = '${COMMITTEES_ENTITY_ID}'`,
-                Fields: ['RecordID'],
-                MaxRows: 1,
-                ResultType: 'simple',
-            },
-        ],
-        contextUser
-    );
-    const govCommitteeID = govRes?.Success
-        ? (((govRes.Results ?? []) as MeetingGovernanceCommitteeRow[])[0]?.CommitteeID ?? null)
-        : null;
-    if (govCommitteeID && GUID_PATTERN.test(govCommitteeID)) {
-        return govCommitteeID;
-    }
-
-    const linkCommitteeID = linkRes?.Success
-        ? (((linkRes.Results ?? []) as MeetingLinkCommitteeRow[])[0]?.RecordID ?? null)
-        : null;
-    return linkCommitteeID && GUID_PATTERN.test(linkCommitteeID) ? linkCommitteeID : null;
-}
-
 /**
  * Returns lower-cased PersonID and UserID sets for everyone listed on
  * `MJ_BizApps_Tasks: Meeting Attendees` (plus `organizerPersonID`).
@@ -1150,7 +1412,6 @@ async function getInvitedMeetingParticipants(
     if (!GUID_PATTERN.test(meetingID)) {
         return { ok: false, personIDs, userIDs };
     }
-
     if (organizerPersonID && GUID_PATTERN.test(organizerPersonID)) {
         personIDs.add(organizerPersonID.toLowerCase());
     }
@@ -1166,7 +1427,6 @@ async function getInvitedMeetingParticipants(
         },
         contextUser
     );
-
     if (!attendeesRes.Success) {
         LogError(
             `[Committees] Failed to load meeting attendees on meeting ${meetingID}: ${
@@ -1175,8 +1435,12 @@ async function getInvitedMeetingParticipants(
         );
         return { ok: false, personIDs, userIDs };
     }
+    const rows = attendeesRes.Results ?? [];
+    if (rows.length >= MAX_ATTENDEE_ROWS) {
+        LogError(`[Committees] Meeting attendee query hit cap (${MAX_ATTENDEE_ROWS}) on meeting ${meetingID}.`);
+    }
 
-    for (const row of attendeesRes.Results ?? []) {
+    for (const row of rows) {
         if (row.PersonID && GUID_PATTERN.test(row.PersonID)) {
             personIDs.add(row.PersonID.toLowerCase());
         }
@@ -1184,7 +1448,6 @@ async function getInvitedMeetingParticipants(
             userIDs.add(row.UserID.toLowerCase());
         }
     }
-
     return { ok: true, personIDs, userIDs };
 }
 
@@ -1217,39 +1480,7 @@ async function getActiveMemberPersonIDsForTerms(
             rawPersonIDs.push(row.PersonID);
         }
     }
-
     return extractValidGuids(rawPersonIDs);
-}
-
-/**
- * Returns unique valid PersonIDs for all active members in open Terms of a committee.
- * Two-step RLS-safe resolution (Terms -> Memberships).
- */
-async function getCommitteeMemberPersonIDs(
-    committeeID: string,
-    contextUser: UserInfo,
-    md: IMetadataProvider
-): Promise<string[]> {
-    if (!GUID_PATTERN.test(committeeID)) return [];
-    const rv = RunView.FromMetadataProvider(md);
-
-    const termsRes = await rv.RunView<{ ID: string }>(
-        {
-            EntityName: 'Committees: Terms',
-            ExtraFilter: `ParentID = '${committeeID}' AND ClosedAt IS NULL`,
-            Fields: ['ID'],
-            MaxRows: MAX_ROWS,
-            ResultType: 'simple',
-        },
-        contextUser
-    );
-    if (!termsRes.Success) {
-        LogError(`[Committees] Failed to load open terms for committee ${committeeID}: ${termsRes.ErrorMessage}`);
-        return [];
-    }
-
-    const termIDs = extractValidGuids((termsRes.Results ?? []).map((t) => t.ID));
-    return getActiveMemberPersonIDsForTerms(committeeID, termIDs, contextUser, rv);
 }
 
 /**
@@ -1280,9 +1511,6 @@ async function resolveUserIDMapForPeople(
     }
 }
 
-/**
- * Resolves many PersonIDs to unique MJ UserIDs in one batch, through BizApps Common's resolver.
- */
 async function getLinkedUserIDsForPeople(
     personIDs: string[],
     contextUser: UserInfo,
@@ -1294,8 +1522,8 @@ async function getLinkedUserIDsForPeople(
 
 /**
  * Dispatches notifications for deduplicated recipients through `NotificationEngine.Instance.SendNotification(...)`
- * with bounded concurrency (max 10 in-flight sends per wave). Never writes directly to `MJ: User Notifications`.
- * Returns the count of successfully delivered notifications.
+ * using the System user (preventing first-caller preference cache latch / RLS bypass) with bounded concurrency
+ * (max 10 in-flight sends per wave). Never writes directly to `MJ: User Notifications`.
  */
 async function sendCommitteeNotifications(
     userIDs: string[],
@@ -1308,20 +1536,17 @@ async function sendCommitteeNotifications(
         return 0;
     }
 
-    await NotificationEngine.Instance.Config(false, contextUser, md);
+    const engineUser = resolveSystemOrContextUser(contextUser);
+    await NotificationEngine.Instance.Config(false, engineUser, md);
 
     let deliveredCount = 0;
-    const batches = chunkArray(uniqueUserIDs, NOTIFICATION_CONCURRENCY);
-    for (const batch of batches) {
+    for (const batch of chunkArray(uniqueUserIDs, NOTIFICATION_CONCURRENCY)) {
         const results = await Promise.allSettled(
             batch.map(async (userId) => {
-                const payload: Edge10SendNotificationParams = {
-                    ...baseParams,
-                    userId,
-                };
+                const payload: Edge10SendNotificationParams = { ...baseParams, userId };
                 const res = await NotificationEngine.Instance.SendNotification(
                     payload as SendNotificationParams,
-                    contextUser
+                    engineUser
                 );
                 if (!res.success) {
                     LogError(
@@ -1333,7 +1558,6 @@ async function sendCommitteeNotifications(
                 return res.success;
             })
         );
-
         for (let i = 0; i < results.length; i++) {
             const outcome = results[i];
             if (outcome.status === 'fulfilled' && outcome.value) {
@@ -1347,7 +1571,6 @@ async function sendCommitteeNotifications(
             }
         }
     }
-
     return deliveredCount;
 }
 

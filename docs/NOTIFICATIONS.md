@@ -34,7 +34,8 @@ Accordingly, `bizapps-committees` requires no `ActionCompletedAt` stamping hooks
 ### 1. Meeting Invitation Deduplication & Visibility Allow-List (`MJ_BizApps_Tasks`)
 - When a `Scheduled` meeting is linked to a committee via `MJ_BizApps_Tasks: Meeting Links`, `handleMeetingLinkSave` checks an explicit visibility allow-list (`meeting.Visibility === 'Standard'`). Any restricted visibility (`Private`, etc.) skips roster broadcast so attendee-only meetings never leak.
 - Committee name, open terms, and `MJ_BizApps_Tasks: Meeting Attendees` are fetched in a single batched `RunViews` call. If the attendee lookup fails, the handler fails closed (skips broadcast) rather than risking duplicate floods.
-- Any committee member whose `PersonID` matches an attendee row or `Meeting.OrganizerPersonID`, OR whose resolved `UserID` matches an attendee row's `UserID` or the acting user, is excluded before sending `Committees: Meeting Scheduled`.
+- **Save-ordering contract**: callers creating both `Meeting Attendees` and `Meeting Links` for a scheduled meeting should persist `Meeting Attendees` before creating `Meeting Links` so attendee deduplication sees the complete invitee list.
+- Any committee member whose `PersonID` matches an attendee row or `Meeting.OrganizerPersonID`, OR whose resolved `UserID` matches an attendee row's `UserID` or the acting user, is excluded before sending `Committees: Meeting Scheduled` (with `allowFallbackEmail: true` for branded email delivery).
 - Result: members already receiving core Tasks' `Meeting Invitation` are never double-notified; uninvited active committee members still learn the meeting was placed on the committee schedule.
 
 ### 2. Comment & Mention Authorization & Deduplication
@@ -52,7 +53,8 @@ Accordingly, `bizapps-committees` requires no `ActionCompletedAt` stamping hooks
 
 ### 4. Direct-Write Elimination & Bounded Fan-Out
 - Previously, `CommitteeNotificationHandler.ts` created rows directly via `md.GetEntityObject<MJUserNotificationEntity>('MJ: User Notifications', contextUser)` in `createNotificationsForUsers(...)`.
-- That helper has been replaced by `sendCommitteeNotifications(...)`, which initializes `NotificationEngine.Instance.Config(false, contextUser, md)` and dispatches each deduplicated recipient in bounded concurrency batches (10 concurrent sends) through `NotificationEngine.Instance.SendNotification(...)` with `Promise.allSettled` error isolation.
+- That helper has been replaced by `sendCommitteeNotifications(...)`, which resolves the System user (preventing first-caller preference-cache latching and ensuring recipient preferences are respected), initializes `NotificationEngine.Instance.Config(false, engineUser, md)`, and dispatches each deduplicated recipient in bounded concurrency batches (10 concurrent sends) through `NotificationEngine.Instance.SendNotification(...)` with `Promise.allSettled` error isolation.
+- **Edge 10 metadata note**: `metadata/notification-types/.committees-notification-types.json` seeds Edge 10 Unified Inbox columns (`DefaultPriority`, `DefaultNeedsAction`, `WrapInBrandKit`); target host databases must have Edge 10 migrations applied before running `mj sync push` on `notification-types`.
 
 ---
 

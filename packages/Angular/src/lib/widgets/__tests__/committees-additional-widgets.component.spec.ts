@@ -41,6 +41,8 @@ vi.mock('@memberjunction/core', async (importOriginal) => {
         ...actual,
         RunView: {
             FromMetadataProvider: () => ({
+                RunView: async (params: RunViewParams, contextUser?: unknown) =>
+                    (await H.runViews([params], contextUser))[0],
                 RunViews: H.runViews,
             }),
         },
@@ -621,7 +623,6 @@ describe('Additional Committees dashboard widgets', () => {
                 .mockResolvedValueOnce([
                     okResult([{ ID: TERM_A, ParentID: COMMITTEE_A, Status: 'Active', PlannedCloseAt: '2028-06-30T00:00:00Z' }]),
                     okResult([{ ID: ROLE_CHAIR, Name: 'Chair', IsVotingRole: true, IsOfficer: true }]),
-                    okResult([{ ID: PERSON_UUID }]),
                 ])
                 .mockResolvedValueOnce([
                     okResult([{ ID: MEM_A, TermID: TERM_A, PersonID: PERSON_UUID, RoleID: ROLE_CHAIR, Role: 'Chair', Status: 'Active', RenewalIntent: null }]),
@@ -633,7 +634,7 @@ describe('Additional Committees dashboard widgets', () => {
             expect(widget.Summary.OfficerSeatCount).toBe(1);
 
             const stage1 = H.runViews.mock.calls[4][0] as RunViewParams[];
-            expect(stage1.map((q) => q.EntityName)).toEqual([ENTITY_TERMS, ENTITY_ROLES, ENTITY_PEOPLE]);
+            expect(stage1.map((q) => q.EntityName)).toEqual([ENTITY_TERMS, ENTITY_ROLES]);
             const stage2 = H.runViews.mock.calls[5][0] as RunViewParams[];
             expect(stage2[0].EntityName).toBe(ENTITY_MEMBERSHIPS);
 

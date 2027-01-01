@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { CompositeKey, Metadata, RunView, type RunViewParams } from '@memberjunction/core';
+import { CompositeKey, LogError, Metadata, RunView, type RunViewParams } from '@memberjunction/core';
 import { GraphQLDataProvider } from '@memberjunction/graphql-dataprovider';
 import { NavigationService } from '@memberjunction/ng-shared';
+import { ResolveUserIDsForPeople } from '@mj-biz-apps/common-entities';
 import {
     CommitteeHealthService,
     CommitteeTaskService,
@@ -245,11 +246,6 @@ interface RawDistributionQueryRow {
 interface RawSpaceItemQueryRow {
     RecordID: string;
     Band: SpaceBand;
-}
-
-interface RawPersonUserQueryRow {
-    ID: string;
-    LinkedUserID: string | null;
 }
 
 let activeServiceInstance: CommitteeSpaceDataService | null = null;
@@ -672,24 +668,18 @@ export class CommitteeSpaceDataService {
             }
         }
 
-        // Resolve LinkedUserIDs for active term memberships to compute SyncSeats preview
+        // Resolve linked MJ user IDs for active term memberships to compute SyncSeats preview
         const activeMemberships = activeTerm
             ? memberships.filter((m) => m.TermID.toLowerCase() === activeTerm.ID.toLowerCase() && m.Status === 'Active')
             : memberships.filter((m) => m.Status === 'Active');
 
         const personIds = [...new Set(activeMemberships.map((m) => m.PersonID).filter((id) => UUID_PATTERN.test(id)))];
-        const linkedUserByPersonId = new Map<string, string | null>();
+        let linkedUserByPersonId = new Map<string, string>();
         if (personIds.length > 0) {
-            const peopleRes = await rv.RunView<RawPersonUserQueryRow>({
-                EntityName: 'MJ_BizApps_Common: People',
-                ExtraFilter: `ID IN (${personIds.map((id) => `'${id}'`).join(',')})`,
-                Fields: ['ID', 'LinkedUserID'],
-                ResultType: 'simple',
-            });
-            if (peopleRes.Success) {
-                for (const p of peopleRes.Results ?? []) {
-                    linkedUserByPersonId.set(p.ID.toLowerCase(), p.LinkedUserID ?? null);
-                }
+            try {
+                linkedUserByPersonId = await ResolveUserIDsForPeople(personIds, Metadata.Provider);
+            } catch (err) {
+                LogError(`[CommitteeSpaceDataService] Failed to resolve users for people: ${err instanceof Error ? err.message : String(err)}`);
             }
         }
 

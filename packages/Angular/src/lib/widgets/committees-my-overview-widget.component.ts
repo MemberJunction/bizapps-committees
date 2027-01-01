@@ -32,7 +32,6 @@ import {
     DEFAULT_WIDGET_MAX_ITEMS,
     ENTITY_COMMITTEES,
     ENTITY_MEMBERSHIPS,
-    ENTITY_PEOPLE,
     ENTITY_ROLES,
     ENTITY_TERMS,
     IsNonEmptyValidUuid,
@@ -99,10 +98,6 @@ export interface MyOverviewRoleRow {
     readonly Name: string;
     readonly IsVotingRole: boolean;
     readonly IsOfficer: boolean;
-}
-
-interface RawPersonIdRow {
-    readonly ID: string;
 }
 
 /** Presentation view model for one committee seat row. */
@@ -502,18 +497,6 @@ export class CommitteesMyOverviewWidgetComponent extends BaseCommitteesWidgetCom
                 );
             }
 
-            let personIndex: number | null = null;
-            if (scope.Kind === 'user' && CanReadWidgetEntity(provider, ENTITY_PEOPLE)) {
-                personIndex =
-                    stage1Queries.push({
-                        EntityName: ENTITY_PEOPLE,
-                        ExtraFilter: `LinkedUserID = ${QuoteValidatedUuid(scope.UserId)}`,
-                        Fields: ['ID'],
-                        MaxRows: 1,
-                        ResultType: 'simple',
-                    }) - 1;
-            }
-
             const stage1Results = await rv.RunViews(stage1Queries, provider.CurrentUser);
             if (requestId !== this.activeRequestId) return;
 
@@ -544,10 +527,8 @@ export class CommitteesMyOverviewWidgetComponent extends BaseCommitteesWidgetCom
             }
 
             let personFilter = '';
-            if (personIndex !== null) {
-                const personRes = stage1Results[personIndex];
-                const personRows = personRes?.Success ? ((personRes.Results ?? []) as RawPersonIdRow[]) : [];
-                const personId = personRows[0]?.ID;
+            if (scope.Kind === 'user') {
+                const personId = scopeRes.ResolvedPersonId;
                 if (!IsNonEmptyValidUuid(personId)) {
                     this.Summary = BuildMyCommitteesOverviewSummary({
                         memberships: [],

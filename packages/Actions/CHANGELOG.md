@@ -1,5 +1,18 @@
 # @mj-biz-apps/committees-actions
 
+## 7.4.0
+
+### Minor Changes
+
+- 911508c: Add V202612301832**v7.4.x**Metadata_Sync metadata sync migration for next.
+
+### Patch Changes
+
+- Updated dependencies [6fd5cdc]
+- Updated dependencies [0d8b98e]
+  - @mj-biz-apps/committees-entities@7.4.0
+  - @mj-biz-apps/committees-core@7.4.0
+
 ## 7.3.0
 
 ### Patch Changes
